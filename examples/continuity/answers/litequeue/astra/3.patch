@@ -1,0 +1,40 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -571,6 +571,37 @@
+         """Complete the current locked delivery."""
+         return self._transition(message_id, claim_id, MessageStatus.DONE)
+ 
++    def handoff(
++        self, message_id: str, data: str, *, claim_id: int, idempotency_key: str
++    ) -> Message | None:
++        """Complete a live claim and submit its keyed successor atomically."""
++        with self._atomic_write():
++            if not self.done(message_id, claim_id=claim_id):
++                return None
++            if idempotency_key is None:
++                raise ValueError("handoff requires a successor key")
++            successor = self.put(data, idempotency_key=idempotency_key)
++            if successor.message_id == message_id:
++                raise ValueError("successor key must differ from the source key")
++            return successor
++
++    @contextmanager
++    def _atomic_write(self) -> Iterator[None]:
++        if self._transaction_owner != threading.get_ident():
++            with self.transaction("IMMEDIATE"):
++                yield
++            return
++
++        # The caller may catch a failed put and commit other work.
++        self.conn.execute("SAVEPOINT litequeue_write")
++        try:
++            yield
++        except BaseException:
++            self.conn.execute("ROLLBACK TO litequeue_write")
++            raise
++        finally:
++            self.conn.execute("RELEASE litequeue_write")
++
+     def mark_failed(self, message_id: str, *, claim_id: int) -> bool:
+         """Record failure of the current locked delivery."""
+         return self._transition(message_id, claim_id, MessageStatus.FAILED)

@@ -10,12 +10,12 @@ from slb.snapshot import build_snapshot_from_tasks_dir, load_snapshot
 
 ROOT = Path(__file__).resolve().parents[1] / "examples"
 TASKS = ROOT / "tasks_v3_1"
-SNAPSHOT = ROOT / "snapshots/v3.1-candidate.public.json"
+SNAPSHOT = ROOT / "snapshots/v3.1-candidate-r2.public.json"
 
 
 def test_candidate_is_a_distinct_balanced_panel(tmp_path):
     snap = load_snapshot(SNAPSHOT)
-    live = build_snapshot_from_tasks_dir(TASKS, snapshot_version="v3.1-candidate", created_date="2026-12-12")
+    live = build_snapshot_from_tasks_dir(TASKS, snapshot_version="v3.1-candidate-r2", created_date="2026-12-12")
     assert snap.snapshot_sha256 == live.snapshot_sha256
     assert live.public_view() == json.loads(SNAPSHOT.read_text())
     cfg = SuiteRunConfig(TASKS, tmp_path, tracks=("B", "C", "A1", "A2"), snapshot_path=SNAPSHOT,

@@ -214,6 +214,8 @@ jobs:
         run: |
           uv run pytest tests/test_docker_e2e.py tests/test_official_docker_runner.py tests/test_v3_a1_exec_repro.py tests/test_v23_multilang_docker_sandbox.py tests/test_v23_docker_http.py -v
           uv run pytest tests/test_v30_*.py tests/test_v31_b*.py tests/test_v31_c*.py -k docker -v
+          uv run pytest tests/test_continuity.py -k docker -v
+          uv run python scripts/replay_continuity.py --out "$RUNNER_TEMP/slb-public-replay" --docker-image python:3.12-slim
           for task in examples/tasks_v3_1/a31_*; do
             uv run slb verify-a-gt --task "$task" --sandbox docker --docker-image slb-multilang:2027
           done

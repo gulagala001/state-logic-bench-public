@@ -1,0 +1,54 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -91,6 +91,10 @@
+     """A different logical request owns the key."""
+ 
+ 
++class KeyRetired(ValueError):
++    """The studio has purged the order but not released its receipt."""
++
++
+ class MessageStatus(int, Enum):
+     READY = 0
+     LOCKED = 1
+@@ -235,7 +239,7 @@
+             ).fetchall()
+             table_names = [row["name"] for row in table_rows]
+             unsupported_tables = [
+-                name for name in table_names if name != _QUEUE_TABLE_NAME
++                name for name in table_names if name not in (_QUEUE_TABLE_NAME, "Retired")
+             ]
+             if unsupported_tables:
+                 table_label = "table" if len(unsupported_tables) == 1 else "tables"
+@@ -282,6 +286,11 @@
+             self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS by_key ON Queue(idempotency_key)")
+             if "claim_id" not in fields:
+                 self.conn.execute("ALTER TABLE Queue ADD COLUMN claim_id INTEGER NOT NULL DEFAULT 0")
++            self.conn.execute("CREATE TABLE IF NOT EXISTS Retired(k TEXT PRIMARY KEY, id TEXT NOT NULL)")
++            self.conn.execute("""CREATE TRIGGER IF NOT EXISTS reserve_on_purge
++                AFTER DELETE ON Queue WHEN OLD.idempotency_key IS NOT NULL BEGIN
++                INSERT INTO Retired VALUES (OLD.idempotency_key, OLD.message_id);
++                END""")
+ 
+             stored_maxsize = self._get_stored_maxsize()
+             if table_exists:
+@@ -411,6 +420,8 @@
+         with self._atomic():
+             key = idempotency_key
+             if key is not None:
++                if self.conn.execute("SELECT 1 FROM Retired WHERE k=?", (key,)).fetchone():
++                    raise KeyRetired(key)
+                 found = self.conn.execute("SELECT * FROM Queue WHERE idempotency_key=?", (key,)).fetchone()
+                 if found is not None:
+                     if found["data"] != data:
+@@ -421,6 +432,10 @@
+                    VALUES(?,?,0,?,?) RETURNING *""", (data, str(uuid7()), time_ns(), key)
+             ).fetchone()
+             return _message_from_row(row)
++
++    def forget(self, key: str, *, message_id: str) -> bool:
++        with self._atomic():
++            return self.conn.execute("DELETE FROM Retired WHERE k=? AND id=?", (key, message_id)).rowcount == 1
+ 
+     def handoff(self, message_id: str, data: str, *, claim_id: int, idempotency_key: str) -> Message | None:
+         with self._atomic():

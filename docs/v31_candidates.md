@@ -1,6 +1,6 @@
 # v3.1 候选题：会做，还是能交付？
 
-[12 道候选题](../examples/tasks_v3_1/)使用[独立快照](../examples/snapshots/v3.1-candidate.public.json)，不改变正式榜。每种语言各有三道题。一次完整试跑需要 **16 份作答、24 份判分报告**：B 每题一份，C 每题同一份代码判三档，A 每题独立作答两次。
+[12 道候选题](../examples/tasks_v3_1/)使用[独立快照](../examples/snapshots/v3.1-candidate-r2.public.json)，不改变正式榜。每种语言各有三道题。一次完整试跑需要 **16 份作答、24 份判分报告**：B 每题一份，C 每题同一份代码判三档，A 每题独立作答两次。
 
 | 语言 | B：从零设计 | C：补全原型 | A：先理解，再独立修复 |
 |---|---|---|---|
@@ -10,6 +10,14 @@
 | Rust | 切歌、预加载和迟到回调相撞 | 多设备改重复日程，重启后仍能识别冲突 | Ratatui 跨帧残影 |
 
 每道 B、C 题附有选题依据（`sources.md`）和两种参考实现。A 的上游来源、基准版本、修复和回归检查见各题的 `task.json`。盲测请用 `slb export` 或 `slb run`，不要把题库目录交给答题者。
+
+## 倒计时裁判勘误（候选 R2，非正式榜）
+
+[A2 工单](../examples/tasks_v3_1/a31_go_bubbles_timer_lifecycle/a2_prompt.md)要求到期后不能重启。冻结库的 `Start` 注释也只承诺没有效果，原库没有要求调用方观察特定返回值的测试。返回值可以被程序观察，但它不是这份工单承诺的用户效果。[A1](../examples/tasks_v3_1/a31_go_bubbles_timer_lifecycle/a1_scenarios.json)明确问了命令本身，A2 独立导出看不到这条要求。不能把 A1 的契约借给 A2。
+
+原 `TestExpiredStart` 把返回非空命令一律判错，反而会漏掉直接修改剩余时间后返回空值的错误。R2 经由公开的命令、消息和 `Update` 检查倒计时、调度、报警及相邻计时器。[判例](../tests/test_v31_a_go_bubbles_timer_lifecycle.py)包含两种无害命令、四种有害行为和上游补丁；原库仍须失败。修复并不宣布其他题已经消除误判。
+
+[原快照](../examples/snapshots/v3.1-candidate.public.json)与[原始题包](https://github.com/gulagala001/state-logic-bench-public/tree/d683b074cd8f7934ed173e62d32001048cad60d5/examples/tasks_v3_1)保留，旧报告不覆盖、不与 R2 混排。复判旧提交不是新的盲测。
 
 ## 首轮试答：没有拉开差距
 
@@ -48,7 +56,7 @@ for task in examples/tasks_v3_1/a31_*; do
 done
 ```
 
-要预览整套调度，在 [README](../README.md) 的 `slb run --dry-run` 示例中将题库改为 `examples/tasks_v3_1`、快照改为 `examples/snapshots/v3.1-candidate.public.json`，使用新的输出目录。保留两个联合计分开关。
+要预览整套调度，在 [README](../README.md) 的 `slb run --dry-run` 示例中将题库改为 `examples/tasks_v3_1`、快照改为 `examples/snapshots/v3.1-candidate-r2.public.json`，使用新的输出目录。保留两个联合计分开关。
 
 ## 结果的适用范围
 
@@ -66,7 +74,7 @@ Go 租约题现记录实际心跳间隔。对照实验在未注入故障时延�
 
 ```sh
 uv run --frozen python scripts/audit_discrimination.py \
-  --snapshot examples/snapshots/v3.1-candidate.public.json \
+  --snapshot examples/snapshots/v3.1-candidate-r2.public.json \
   --run first=../bench-eval-vault/first --run second=../bench-eval-vault/second
 ```
 

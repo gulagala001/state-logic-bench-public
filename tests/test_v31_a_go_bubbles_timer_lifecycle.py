@@ -65,3 +65,38 @@ def test_only_fixing_start_still_loses_time(tmp_path):
         "proof/clock_test.go::TestLateReplay", "proof/clock_test.go::TestPrematureAlarm",
     }
     assert evidence["p2p"] == dict.fromkeys(META["a2"]["p2p_tests"], "NOT_RUN")
+
+
+@pytest.mark.parametrize(
+    ("expired", "should_pass"),
+    [
+        # Moving the guard to Update is valid. Returning a no-op command is too.
+        ("return m.startStop(true)", True),
+        ("return func() tea.Msg { return nil }", True),
+        ("m.Timeout = m.Interval; return nil", False),
+        ("return m.tick()", False),
+        ("return func() tea.Msg { return TimeoutMsg{ID: m.id} }", False),
+        ("return func() tea.Msg { return StartStopMsg{running: true} }", False),
+    ],
+)
+def test_expired_start_judges_dashboard_effects(tmp_path, expired, should_pass):
+    """Controls and direct mutations distinguish a no-op from a restart."""
+    def run(*args, **kwargs):
+        return subprocess.run(args, cwd=tmp_path, capture_output=True, text=True, timeout=90, **kwargs)
+
+    run("git", "clone", "--no-local", str(TASK / "repo_bare"), ".", check=True)
+    run("git", "apply", str(TASK / "ground_truth.patch"), str(TASK / "test.patch"), check=True)
+    src = tmp_path / "timer/timer.go"
+    code = src.read_text().replace("if m.running == msg.running {", "if m.Timedout() || m.running == msg.running {")
+    guard = "if v && m.Timedout() {\n\t\treturn nil\n\t}"
+    assert guard in code
+    code = code.replace(guard, "")
+    call = "func (m *Model) Start() tea.Cmd {"
+    assert call in code
+    src.write_text(code.replace(call, call + "\n if m.Timedout() { " + expired + " }"))
+    result = run("go", "test", "-mod=vendor", "-count=1", "./proof")
+    log = result.stdout + result.stderr
+    if should_pass:
+        assert result.returncode == 0, log
+    else:
+        assert result.returncode == 1 and "--- FAIL: TestExpiredStart " in log, log

@@ -1,9 +1,9 @@
 diff --git a/proof/clock_test.go b/proof/clock_test.go
 new file mode 100644
-index 0000000..24ca551
+index 0000000..bdd1a6b
 --- /dev/null
 +++ b/proof/clock_test.go
-@@ -0,0 +1,135 @@
+@@ -0,0 +1,178 @@
 +package timer_test
 +
 +import (
@@ -74,8 +74,51 @@ index 0000000..24ca551
 +func TestExpiredStart(t *testing.T) {
 +	m := clock(1)
 +	done, _ := m.Update(m.Init()())
-+	if done.Start() != nil {
-+		t.Fatal("expired timer issued a start command")
++	other := clock(4)
++	other, _ = other.Update(other.Stop()())
++	id := done.ID()
++	unchanged := func() {
++		t.Helper()
++		if done.ID() != id || done.Timeout != 0 || done.Running() || !done.Timedout() {
++			t.Fatal("expired timer changed")
++		}
++		if other.Timeout != 4 || other.Running() {
++			t.Fatal("expired timer affected a paused neighbour")
++		}
++	}
++	// A command can simply carry a control message to Update. Drive the
++	// dashboard, rejecting observable ticks and alarms, not the envelope.
++	var deliver func(tea.Cmd)
++	deliver = func(cmd tea.Cmd) {
++		t.Helper()
++		if cmd == nil {
++			return
++		}
++		msg := cmd()
++		unchanged()
++		switch batch := msg.(type) {
++		case nil:
++			return
++		case tea.BatchMsg:
++			for _, child := range batch {
++				deliver(child)
++			}
++		case timer.TickMsg, timer.TimeoutMsg:
++			t.Fatalf("expired start emitted %T", msg)
++		default:
++			var work, neighbour tea.Cmd
++			done, work = done.Update(msg)
++			other, neighbour = other.Update(msg)
++			unchanged()
++			deliver(work)
++			deliver(neighbour)
++		}
++	}
++	for range 2 {
++		start := done.Start()
++		unchanged()
++		deliver(start)
++		unchanged()
 +	}
 +}
 +func TestOtherTimer(t *testing.T) {

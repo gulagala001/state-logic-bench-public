@@ -1,0 +1,109 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -91,6 +91,10 @@
+     """An existing request key was reused with different data."""
+ 
+ 
++class KeyRetired(ValueError):
++    """The keyed message was pruned and its reservation has not been released."""
++
++
+ class MessageStatus(int, Enum):
+     READY = 0
+     LOCKED = 1
+@@ -181,7 +185,7 @@
+           `cached_statements`, and `autocommit`; passing one raises ValueError.
+ 
+         Each database can contain only one LiteQueue queue, stored in the fixed
+-        "Queue" table. Other tables are not supported.
++        "Queue" table. "LiteQueueRetiredKeys" stores reservations after pruning.
+ 
+         One LiteQueue instance can be shared between threads when SQLite was
+         compiled in serialized mode, as in standard CPython builds. LiteQueue
+@@ -234,8 +238,12 @@
+                 """
+             ).fetchall()
+             table_names = [row["name"] for row in table_rows]
++            table_exists = _QUEUE_TABLE_NAME in table_names
++            supported_tables = {_QUEUE_TABLE_NAME}
++            if table_exists:
++                supported_tables.add("LiteQueueRetiredKeys")
+             unsupported_tables = [
+-                name for name in table_names if name != _QUEUE_TABLE_NAME
++                name for name in table_names if name not in supported_tables
+             ]
+             if unsupported_tables:
+                 table_label = "table" if len(unsupported_tables) == 1 else "tables"
+@@ -249,8 +257,6 @@
+                     "https://github.com/litements/litequeue/blob/main/docs/"
+                     "migrate_single_queue.md"
+                 )
+-
+-            table_exists = bool(table_names)
+ 
+             # int == bool in SQLite
+             # will have rowid as primary key by default
+@@ -293,6 +299,24 @@
+                 f'CREATE INDEX IF NOT EXISTS "Queue_status_message_id_idx" '
+                 f"ON {self.table}(status, message_id)"
+             )
++
++            # The trigger makes retirement part of the same DELETE statement,
++            # including when prune runs inside a caller-owned transaction.
++            self.conn.execute("""
++                CREATE TABLE IF NOT EXISTS LiteQueueRetiredKeys (
++                    idempotency_key TEXT PRIMARY KEY,
++                    message_id TEXT NOT NULL
++                ) WITHOUT ROWID
++            """)
++            self.conn.execute(f"""
++                CREATE TRIGGER IF NOT EXISTS Queue_retire_key
++                AFTER DELETE ON {self.table}
++                WHEN OLD.idempotency_key IS NOT NULL
++                BEGIN
++                    INSERT INTO LiteQueueRetiredKeys (idempotency_key, message_id)
++                    VALUES (OLD.idempotency_key, OLD.message_id);
++                END
++            """)
+ 
+             stored_maxsize = self._get_stored_maxsize()
+             if table_exists:
+@@ -434,6 +458,13 @@
+                         )
+                     return _message_from_row(row)
+ 
++                retired = self.conn.execute(
++                    "SELECT 1 FROM LiteQueueRetiredKeys WHERE idempotency_key = ?",
++                    (idempotency_key,),
++                ).fetchone()
++                if retired is not None:
++                    raise KeyRetired("idempotency_key belongs to a pruned message")
++
+             message_id = str(uuid7())
+             now = time_ns()
+             self.conn.execute(
+@@ -725,7 +756,7 @@
+ 
+     def prune(self, include_failed: bool = True) -> None:
+         """
+-        Delete `DONE` messages.
++        Delete `DONE` messages, retaining their keys until forget() releases them.
+ 
+         If `include_failed` is True, the messages in `FAILED` state will be deleted too.
+         """
+@@ -738,6 +769,15 @@
+                 self.conn.execute(
+                     f"DELETE FROM {self.table} WHERE status IN ({MessageStatus.DONE.value})"
+                 )
++
++    def forget(self, key: str, *, message_id: str) -> bool:
++        """Release a retired key only for the exact message that was pruned."""
++        with self._write_connection_lock:
++            cursor = self.conn.execute(
++                "DELETE FROM LiteQueueRetiredKeys WHERE idempotency_key = ? AND message_id = ?",
++                (key, message_id),
++            )
++            return cursor.rowcount == 1
+ 
+     def vacuum(self) -> None:
+         """

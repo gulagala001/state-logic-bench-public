@@ -1,0 +1,143 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -107,6 +107,7 @@
+     lock_time: int | None
+     done_time: int | None
+     idempotency_key: str | None = None
++    claim_id: int = 0
+ 
+ 
+ def _message_from_row(row: sqlite3.Row) -> Message:
+@@ -126,6 +127,7 @@
+         lock_time=row["lock_time"],
+         done_time=row["done_time"],
+         idempotency_key=row["idempotency_key"],
++        claim_id=row["claim_id"],
+     )
+ 
+ 
+@@ -278,6 +280,8 @@
+             if "idempotency_key" not in fields:
+                 self.conn.execute("ALTER TABLE Queue ADD COLUMN idempotency_key TEXT")
+             self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS by_key ON Queue(idempotency_key)")
++            if "claim_id" not in fields:
++                self.conn.execute("ALTER TABLE Queue ADD COLUMN claim_id INTEGER NOT NULL DEFAULT 0")
+ 
+             stored_maxsize = self._get_stored_maxsize()
+             if table_exists:
+@@ -423,7 +427,7 @@
+             message = self.conn.execute(
+                 f"""
+                  UPDATE {self.table}
+-                 SET status = {MessageStatus.LOCKED.value}, lock_time = :now
++                 SET status = {MessageStatus.LOCKED.value}, claim_id = claim_id + 1, lock_time = :now
+                  WHERE rowid = (SELECT rowid
+                                 FROM {self.table}
+                                 WHERE status = {MessageStatus.READY.value}
+@@ -459,6 +463,7 @@
+                 f"""
+                 UPDATE {self.table} SET
+                   status = {MessageStatus.LOCKED.value}
++                  , claim_id = claim_id + 1
+                   , lock_time = :lock_time
+                 WHERE message_id = :message_id
+                   AND status = {MessageStatus.READY.value}
+@@ -474,6 +479,7 @@
+                 selected_message,
+                 status=MessageStatus.LOCKED,
+                 lock_time=lock_time,
++                claim_id=selected_message.claim_id + 1,
+             )
+ 
+     @contextmanager
+@@ -527,49 +533,20 @@
+ 
+         return _message_from_row(value) if value is not None else None
+ 
+-    def done(self, message_id: str) -> bool:
+-        """
+-        Mark message as done.
+-        If executed multiple times, `done_time` will be
+-        the last time this function is called.
+-
+-        Return `True` when the message exists, otherwise `False`.
+-        """
+-
+-        now = time_ns()
+-
++    def _change(self, message_id: str, claim_id: int, to: MessageStatus) -> bool:
+         with self._write_connection_lock:
+-            cursor = self.conn.execute(
+-                f"""
+-                UPDATE {self.table} SET
+-                  status = {MessageStatus.DONE.value}
+-                  , done_time = :now
+-                WHERE message_id = :message_id
+-                """.strip(),
+-                {"now": now, "message_id": message_id},
+-            )
+-
+-        return cursor.rowcount > 0
+-
+-    def mark_failed(self, message_id: str) -> bool:
+-        """
+-        Mark a message as failed.
+-
+-        Return `True` when the message exists, otherwise `False`.
+-        """
+-
+-        with self._write_connection_lock:
+-            cursor = self.conn.execute(
+-                f"""
+-                UPDATE {self.table} SET
+-                  status = {MessageStatus.FAILED.value}
+-                  , done_time = :now
+-                WHERE message_id = :message_id
+-                """.strip(),
+-                {"now": time_ns(), "message_id": message_id},
+-            )
+-
+-        return cursor.rowcount > 0
++            result = self.conn.execute(
++                """UPDATE Queue SET status=?, done_time=?
++                   WHERE message_id=? AND claim_id=? AND (status=1 OR (status=3 AND ?=0))""",
++                (to.value, time_ns() if to != MessageStatus.READY else None, message_id, claim_id, to.value),
++            )
++            return result.rowcount == 1
++
++    def done(self, message_id: str, *, claim_id: int) -> bool:
++        return self._change(message_id, claim_id, MessageStatus.DONE)
++
++    def mark_failed(self, message_id: str, *, claim_id: int) -> bool:
++        return self._change(message_id, claim_id, MessageStatus.FAILED)
+ 
+     def list_locked(self, threshold_seconds: int) -> Iterator[Message]:
+         """
+@@ -607,25 +584,8 @@
+         for result in rows:
+             yield _message_from_row(result)
+ 
+-    def retry(self, message_id: str) -> bool:
+-        """
+-        Mark a locked or failed message as ready again.
+-
+-        Return `True` when the message exists, otherwise `False`.
+-        """
+-
+-        with self._write_connection_lock:
+-            cursor = self.conn.execute(
+-                f"""
+-                UPDATE {self.table} SET
+-                  status = {MessageStatus.READY.value}
+-                  , done_time = NULL
+-                WHERE message_id = :message_id
+-                """.strip(),
+-                {"message_id": message_id},
+-            )
+-
+-        return cursor.rowcount > 0
++    def retry(self, message_id: str, *, claim_id: int) -> bool:
++        return self._change(message_id, claim_id, MessageStatus.READY)
+ 
+     def _count_statuses(self, *statuses: MessageStatus) -> int:
+         """Return the number of stored messages in the requested states."""

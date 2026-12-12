@@ -1,0 +1,122 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -98,6 +98,10 @@
+     """An idempotency key was reused for different data."""
+ 
+ 
++class KeyRetired(ValueError):
++    """An idempotency key was pruned and has not been released."""
++
++
+ @dataclass(frozen=True, slots=True)
+ class Message:
+     data: str
+@@ -134,6 +138,7 @@
+ type PopFunction = Callable[[], Message | None]
+ 
+ _QUEUE_TABLE_NAME = "Queue"
++_RETIRED_KEYS_TABLE_NAME = "LiteQueueRetiredKeys"
+ _READ_CONNECTION_POOL_SIZE = 10
+ _MANAGED_CONNECTION_OPTIONS = {
+     "autocommit",
+@@ -234,8 +239,9 @@
+                 """
+             ).fetchall()
+             table_names = [row["name"] for row in table_rows]
++            supported_tables = {_QUEUE_TABLE_NAME, _RETIRED_KEYS_TABLE_NAME}
+             unsupported_tables = [
+-                name for name in table_names if name != _QUEUE_TABLE_NAME
++                name for name in table_names if name not in supported_tables
+             ]
+             if unsupported_tables:
+                 table_label = "table" if len(unsupported_tables) == 1 else "tables"
+@@ -294,6 +300,15 @@
+             self.conn.execute(
+                 f'CREATE UNIQUE INDEX IF NOT EXISTS "Queue_idempotency_key_unique_idx" '
+                 f"ON {self.table}(idempotency_key) WHERE idempotency_key IS NOT NULL"
++            )
++            self.retired_keys_table = f'"{_RETIRED_KEYS_TABLE_NAME}"'
++            self.conn.execute(
++                f"""CREATE TABLE IF NOT EXISTS {self.retired_keys_table}
++                (
++                  idempotency_key TEXT PRIMARY KEY
++                  , message_id TEXT NOT NULL
++                )
++                """
+             )
+ 
+             stored_maxsize = self._get_stored_maxsize()
+@@ -442,6 +457,17 @@
+ 
+     def _put_keyed(self, data: str, idempotency_key: str) -> Message:
+         """Reserve a key while the caller holds the write transaction."""
++        retired = self.conn.execute(
++            f"SELECT 1 FROM {self.retired_keys_table} "
++            "WHERE idempotency_key = :idempotency_key",
++            {"idempotency_key": idempotency_key},
++        ).fetchone()
++        if retired is not None:
++            raise KeyRetired(
++                f"Idempotency key {idempotency_key!r} was retired by prune(); "
++                "release it with forget() before reusing it"
++            )
++
+         existing = self.conn.execute(
+             f"SELECT * FROM {self.table} WHERE idempotency_key = :idempotency_key",
+             {"idempotency_key": idempotency_key},
+@@ -810,14 +836,48 @@
+         If `include_failed` is True, the messages in `FAILED` state will be deleted too.
+         """
+         with self._write_connection_lock:
+-            if include_failed:
+-                self.conn.execute(
+-                    f"DELETE FROM {self.table} WHERE status IN ({MessageStatus.DONE.value}, {MessageStatus.FAILED.value})"
+-                )
++            if self._transaction_owner == threading.get_ident():
++                self.conn.execute("SAVEPOINT litequeue_prune")
++                try:
++                    self._prune(include_failed)
++                except BaseException:
++                    self.conn.execute("ROLLBACK TO litequeue_prune")
++                    raise
++                finally:
++                    self.conn.execute("RELEASE litequeue_prune")
+             else:
+-                self.conn.execute(
+-                    f"DELETE FROM {self.table} WHERE status IN ({MessageStatus.DONE.value})"
+-                )
++                with self.transaction(mode="IMMEDIATE"):
++                    self._prune(include_failed)
++
++    def _prune(self, include_failed: bool) -> None:
++        """Remove selected jobs and retire their keys in one write transaction."""
++        statuses = [MessageStatus.DONE.value]
++        if include_failed:
++            statuses.append(MessageStatus.FAILED.value)
++        placeholders = ", ".join("?" for _ in statuses)
++        self.conn.execute(
++            f"""
++            INSERT INTO {self.retired_keys_table} (idempotency_key, message_id)
++            SELECT idempotency_key, message_id FROM {self.table}
++            WHERE idempotency_key IS NOT NULL
++              AND status IN ({placeholders})
++            """,
++            statuses,
++        )
++        self.conn.execute(
++            f"DELETE FROM {self.table} WHERE status IN ({placeholders})",
++            statuses,
++        )
++
++    def forget(self, key: str, *, message_id: str) -> bool:
++        """Release the retired reservation for an exact key/message ID pair."""
++        with self._write_connection_lock:
++            cursor = self.conn.execute(
++                f"DELETE FROM {self.retired_keys_table} "
++                "WHERE idempotency_key = :key AND message_id = :message_id",
++                {"key": key, "message_id": message_id},
++            )
++        return cursor.rowcount > 0
+ 
+     def vacuum(self) -> None:
+         """

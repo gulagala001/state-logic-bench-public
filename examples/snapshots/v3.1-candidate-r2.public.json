@@ -1,0 +1,221 @@
+{
+  "schema_version": "0.1",
+  "view": "public",
+  "snapshot_version": "v3.1-candidate-r2",
+  "created_date": "2026-12-12",
+  "parent_version": null,
+  "parent_snapshot_sha256": null,
+  "revision_notes": "",
+  "entries": [
+    {
+      "task_id": "a31_go_bubbles_timer_lifecycle",
+      "track": "A1",
+      "family": "oss_bubbles_timer_lifecycle",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-20",
+      "content_sha256": "fcc71789f153ff957673caa8a0140b90f725636fa94c52fd6b3272bc54e07a33",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a31_py_fastapi_dependency_lifecycle",
+      "track": "A1",
+      "family": "oss_fastapi_dependency_lifecycle",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-13",
+      "content_sha256": "e1c9c7704574b29bdd37aef77c5fabb5c2fd4c698b72ec9c7ba0d56a1ce6f4ae",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a31_rs_ratatui_frame_damage",
+      "track": "A1",
+      "family": "oss_ratatui_frame_damage",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-11",
+      "content_sha256": "43973b4e1a7aae47fc88d892a22f86de348237af9ab5e5c065b0fdeac00942b8",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a31_ts_tanstack_streamed_query_cancellation",
+      "track": "A1",
+      "family": "oss_tanstack_streamed_query_cancellation",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-02",
+      "content_sha256": "3bba5a45b056dc6b67d3ad49b1344f08c19c4f765e9ef97ddcf05a64f3144074",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a31_go_bubbles_timer_lifecycle",
+      "track": "A2",
+      "family": "oss_bubbles_timer_lifecycle",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-20",
+      "content_sha256": "fcc71789f153ff957673caa8a0140b90f725636fa94c52fd6b3272bc54e07a33",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a31_py_fastapi_dependency_lifecycle",
+      "track": "A2",
+      "family": "oss_fastapi_dependency_lifecycle",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-13",
+      "content_sha256": "e1c9c7704574b29bdd37aef77c5fabb5c2fd4c698b72ec9c7ba0d56a1ce6f4ae",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a31_rs_ratatui_frame_damage",
+      "track": "A2",
+      "family": "oss_ratatui_frame_damage",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-11",
+      "content_sha256": "43973b4e1a7aae47fc88d892a22f86de348237af9ab5e5c065b0fdeac00942b8",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a31_ts_tanstack_streamed_query_cancellation",
+      "track": "A2",
+      "family": "oss_tanstack_streamed_query_cancellation",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-02",
+      "content_sha256": "3bba5a45b056dc6b67d3ad49b1344f08c19c4f765e9ef97ddcf05a64f3144074",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "b31_go_incremental_build_graph",
+      "track": "B",
+      "family": "incremental_build_graph",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-12-12",
+      "content_sha256": "f1b142ff06cfb3ff3ef9e2e792950c8296c2331dcc41a42c076d66dc409f83fe",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b31_py_agent_handoff_inbox",
+      "track": "B",
+      "family": "agent_handoff_inbox",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-12",
+      "content_sha256": "fb0ae86c5dadd0f192b4b340ec28a50fdf4e4115ec3538901a2ad1a84ed2b8f2",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b31_rs_playback_queue",
+      "track": "B",
+      "family": "playlist_handoff",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-12",
+      "content_sha256": "ce6190393128d35195b43692810a8f644676ab4aef7ff58fa7f6224e9b44f5fe",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b31_ts_storyboard_selective_history",
+      "track": "B",
+      "family": "storyboard_selective_history",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-12",
+      "content_sha256": "d2df4590a46390f5d7f99a5857d6bf9b4e115067a87d1a4128033afb9e0b1d90",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "c31_go_rotating_log_relay",
+      "track": "C",
+      "family": "rotating_log_relay",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-12-12",
+      "content_sha256": "5cbc92f12d7ff94c825a6e529e8e165558c01585973efd7c2b7a67fd138724c5",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c31_py_workspace_change_review",
+      "track": "C",
+      "family": "workspace_change_review",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-12-12",
+      "content_sha256": "a621d5e63bb8226e83493ab8734c3f594da683ca43b98197100c9c47bda7dc43",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c31_rs_recurring_calendar",
+      "track": "C",
+      "family": "recurring_calendar",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-12-12",
+      "content_sha256": "6c04b3c4884d23b1b292682a2af7fd3e04f127a3fb2383d878763e310bf70f77",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c31_ts_offline_bookmark_forest",
+      "track": "C",
+      "family": "offline_bookmark_merge",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-12",
+      "content_sha256": "eafa29c37f84d6286dfee2c987654d4bc33bb598812114c3ac85fa21adb4c825",
+      "is_private_anchor": false,
+      "retired": false
+    }
+  ],
+  "public_snapshot_sha256": "2bf28dd23c105abbbbe30e1b528600e90d98aecd13794c52eb3486957882fc6b",
+  "snapshot_sha256": "cc1f21fe317abe86b92632a578b7780596bab85c3fcd6326c323dd448d1b0512",
+  "active_count": 16,
+  "active_entry_count": 16,
+  "retired_entry_count": 0,
+  "private_anchor_count": 0,
+  "by_track": {
+    "A1": 4,
+    "A2": 4,
+    "B": 4,
+    "C": 4
+  },
+  "by_quadrant": {
+    "business_collab_server": 1,
+    "client_interaction": 10,
+    "system_tools_lang": 5
+  },
+  "family_tier_distribution": {
+    "family_count": 12,
+    "family_tier_counts": {
+      "tier_1": 0,
+      "tier_2": 0,
+      "tier_3": 12
+    },
+    "family_tier_ratios": {
+      "tier_1": 0.0,
+      "tier_2": 0.0,
+      "tier_3": 1.0
+    }
+  }
+}

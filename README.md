@@ -8,6 +8,14 @@ implementation uses an explicit state machine.
 [中文实测报告](docs/release_report_v2027.03.0.md) ·
 [Per-task results](web/src/data/v3Results.json) · [Citation](CITATION.cff)
 
+**[Four releases, one live installation · 中文结果与复现](docs/continuity/README.md)** ·
+[Design and referee audit](docs/continuity/method.md)
+
+A queue starts with real pending work. Customers retain receipts as the agent
+ships four changes to the same tree. Two migration faults passed on fresh data
+but lost orders or identities in the installed history. Both contestant
+configurations delivered this one project; it is a research trial, not a ranking.
+
 The public v3 release contains **48 active problems** (16 per track) and 42
 archived problems. In the 12-problem delta, agents passed the understanding
 test but missed the independent fix seven times. Only nine problems have
@@ -52,7 +60,7 @@ Select one row. The runner checks bundle digests before running; no manual copyi
 | --- | --- | --- | ---: |
 | Active v3 | `examples` | `v2027.03.0.public.json` | 48 / 64 / 96 |
 | v3 delta | `examples/tasks_v3_0` | `v2027.03.0_delta.public.json` | 12 / 17 / 27 |
-| Research only | `examples/tasks_v3_1` | `v3.1-candidate.public.json` | 12 / 16 / 24 |
+| Research only | `examples/tasks_v3_1` | `v3.1-candidate-r2.public.json` | 12 / 16 / 24 |
 
 From the repository root, verify the active roster without launching Docker
 or contacting a model. Expect **64 scheduled**.

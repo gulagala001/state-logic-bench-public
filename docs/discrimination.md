@@ -40,7 +40,7 @@ uv run --frozen pytest tests/test_discrimination.py tests/test_v30_release_resul
 
 ```sh
 uv run --frozen python scripts/audit_discrimination.py --repeated \
-  --snapshot examples/snapshots/v3.1-candidate.public.json \
+  --snapshot examples/snapshots/v3.1-candidate-r2.public.json \
   --run alpha=../bench-eval-vault/alpha1 --run beta=../bench-eval-vault/beta1 \
   --run alpha=../bench-eval-vault/alpha2 --run beta=../bench-eval-vault/beta2
 ```

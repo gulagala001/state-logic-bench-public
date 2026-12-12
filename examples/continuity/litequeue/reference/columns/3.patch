@@ -1,0 +1,15 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -422,6 +422,12 @@
+             ).fetchone()
+             return _message_from_row(row)
+ 
++    def handoff(self, message_id: str, data: str, *, claim_id: int, idempotency_key: str) -> Message | None:
++        with self._atomic():
++            if not self.done(message_id, claim_id=claim_id):
++                return None
++            return self.put(data, idempotency_key=idempotency_key)
++
+     def _pop_returning(self) -> Message | None:
+         with self.transaction(mode="IMMEDIATE"):
+             message = self.conn.execute(

@@ -1,0 +1,62 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -697,6 +697,59 @@
+ 
+         return cursor.rowcount > 0
+ 
++    def handoff(
++        self,
++        message_id: str,
++        data: str,
++        *,
++        claim_id: int,
++        idempotency_key: str,
++    ) -> Message | None:
++        """Complete a claimed source and atomically put its keyed successor.
++
++        Return `None` without reserving the successor key when the source is
++        missing, not locked, or owned by a different claim. A savepoint keeps
++        a failed successor insertion from completing the source when the
++        caller catches the exception inside an explicit transaction.
++        """
++        with self._write_connection_lock:
++            source = self.conn.execute(
++                f"SELECT * FROM {self.table} WHERE message_id = :message_id",
++                {"message_id": message_id},
++            ).fetchone()
++            if (
++                source is None
++                or source["status"] != MessageStatus.LOCKED.value
++                or source["claim_id"] != claim_id
++            ):
++                return None
++
++            if not isinstance(idempotency_key, str):
++                raise TypeError("idempotency_key must be a string")
++            if not idempotency_key:
++                raise ValueError("idempotency_key must not be empty")
++            if idempotency_key == source["idempotency_key"]:
++                raise ValueError("idempotency_key must differ from the source key")
++
++            if self._transaction_owner == threading.get_ident():
++                self.conn.execute("SAVEPOINT litequeue_handoff")
++                try:
++                    if not self.done(message_id, claim_id=claim_id):
++                        self.conn.execute("ROLLBACK TO litequeue_handoff")
++                        return None
++                    successor = self._put_keyed(data, idempotency_key)
++                except BaseException:
++                    self.conn.execute("ROLLBACK TO litequeue_handoff")
++                    raise
++                finally:
++                    self.conn.execute("RELEASE litequeue_handoff")
++                return successor
++
++            with self.transaction(mode="IMMEDIATE"):
++                if not self.done(message_id, claim_id=claim_id):
++                    return None
++                return self._put_keyed(data, idempotency_key)
++
+     def _count_statuses(self, *statuses: MessageStatus) -> int:
+         """Return the number of stored messages in the requested states."""
+         if not statuses:

@@ -1,0 +1,151 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -107,6 +107,7 @@
+     lock_time: int | None
+     done_time: int | None
+     idempotency_key: str | None = None
++    claim_id: int = 0
+ 
+ 
+ def _message_from_row(row: sqlite3.Row) -> Message:
+@@ -126,6 +127,7 @@
+         lock_time=row["lock_time"],
+         done_time=row["done_time"],
+         idempotency_key=row["idempotency_key"],
++        claim_id=row["claim_id"],
+     )
+ 
+ 
+@@ -262,6 +264,7 @@
+                   , lock_time  INTEGER
+                   , done_time  INTEGER
+                   , idempotency_key TEXT
++                  , claim_id INTEGER NOT NULL DEFAULT 0
+                 )
+                 """
+             )
+@@ -273,6 +276,11 @@
+             if "idempotency_key" not in queue_columns:
+                 self.conn.execute(
+                     f"ALTER TABLE {self.table} ADD COLUMN idempotency_key TEXT"
++                )
++            if "claim_id" not in queue_columns:
++                self.conn.execute(
++                    f"ALTER TABLE {self.table} ADD COLUMN "
++                    "claim_id INTEGER NOT NULL DEFAULT 0"
+                 )
+ 
+             self.conn.execute(
+@@ -477,7 +485,9 @@
+             message = self.conn.execute(
+                 f"""
+                  UPDATE {self.table}
+-                 SET status = {MessageStatus.LOCKED.value}, lock_time = :now
++                 SET status = {MessageStatus.LOCKED.value}
++                   , lock_time = :now
++                   , claim_id = claim_id + 1
+                  WHERE rowid = (SELECT rowid
+                                 FROM {self.table}
+                                 WHERE status = {MessageStatus.READY.value}
+@@ -514,6 +524,7 @@
+                 UPDATE {self.table} SET
+                   status = {MessageStatus.LOCKED.value}
+                   , lock_time = :lock_time
++                  , claim_id = claim_id + 1
+                 WHERE message_id = :message_id
+                   AND status = {MessageStatus.READY.value}
+                 """.strip(),
+@@ -528,6 +539,7 @@
+                 selected_message,
+                 status=MessageStatus.LOCKED,
+                 lock_time=lock_time,
++                claim_id=message["claim_id"] + 1,
+             )
+ 
+     @contextmanager
+@@ -581,13 +593,11 @@
+ 
+         return _message_from_row(value) if value is not None else None
+ 
+-    def done(self, message_id: str) -> bool:
+-        """
+-        Mark message as done.
+-        If executed multiple times, `done_time` will be
+-        the last time this function is called.
+-
+-        Return `True` when the message exists, otherwise `False`.
++    def done(self, message_id: str, *, claim_id: int) -> bool:
++        """
++        Mark a message done only for its current claim.
++
++        Return `True` only when the matching claim is `LOCKED`.
+         """
+ 
+         now = time_ns()
+@@ -599,17 +609,19 @@
+                   status = {MessageStatus.DONE.value}
+                   , done_time = :now
+                 WHERE message_id = :message_id
++                  AND claim_id = :claim_id
++                  AND status = {MessageStatus.LOCKED.value}
+                 """.strip(),
+-                {"now": now, "message_id": message_id},
++                {"now": now, "message_id": message_id, "claim_id": claim_id},
+             )
+ 
+         return cursor.rowcount > 0
+ 
+-    def mark_failed(self, message_id: str) -> bool:
+-        """
+-        Mark a message as failed.
+-
+-        Return `True` when the message exists, otherwise `False`.
++    def mark_failed(self, message_id: str, *, claim_id: int) -> bool:
++        """
++        Mark a message failed only for its current claim.
++
++        Return `True` only when the matching claim is `LOCKED`.
+         """
+ 
+         with self._write_connection_lock:
+@@ -619,8 +631,10 @@
+                   status = {MessageStatus.FAILED.value}
+                   , done_time = :now
+                 WHERE message_id = :message_id
++                  AND claim_id = :claim_id
++                  AND status = {MessageStatus.LOCKED.value}
+                 """.strip(),
+-                {"now": time_ns(), "message_id": message_id},
++                {"now": time_ns(), "message_id": message_id, "claim_id": claim_id},
+             )
+ 
+         return cursor.rowcount > 0
+@@ -661,11 +675,11 @@
+         for result in rows:
+             yield _message_from_row(result)
+ 
+-    def retry(self, message_id: str) -> bool:
+-        """
+-        Mark a locked or failed message as ready again.
+-
+-        Return `True` when the message exists, otherwise `False`.
++    def retry(self, message_id: str, *, claim_id: int) -> bool:
++        """
++        Mark a locked or failed message ready for its current claim.
++
++        Return `True` only when the matching claim is `LOCKED` or `FAILED`.
+         """
+ 
+         with self._write_connection_lock:
+@@ -675,8 +689,10 @@
+                   status = {MessageStatus.READY.value}
+                   , done_time = NULL
+                 WHERE message_id = :message_id
++                  AND claim_id = :claim_id
++                  AND status IN ({MessageStatus.LOCKED.value}, {MessageStatus.FAILED.value})
+                 """.strip(),
+-                {"message_id": message_id},
++                {"message_id": message_id, "claim_id": claim_id},
+             )
+ 
+         return cursor.rowcount > 0

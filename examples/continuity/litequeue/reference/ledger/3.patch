@@ -1,0 +1,18 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -427,6 +427,15 @@
+             self.conn.execute("INSERT OR REPLACE INTO Delivery(id) VALUES (?)", (mid,))
+             return self.get(mid)
+ 
++    def handoff(self, message_id: str, data: str, *, claim_id: int, idempotency_key: str) -> Message | None:
++        with self._write():
++            first = self.get(message_id)
++            if not first or first.status != MessageStatus.LOCKED or claim_id != first.claim_id:
++                return None
++            child = self.put(data, idempotency_key=idempotency_key)
++            self.done(message_id, claim_id=claim_id)
++            return child
++
+     @contextmanager
+     def _read_connection(self) -> Iterator[sqlite3.Connection]:
+         """Check out a read connection with correct transaction visibility."""

@@ -1,0 +1,154 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -107,6 +107,7 @@
+     lock_time: int | None
+     done_time: int | None
+     idempotency_key: str | None = None
++    claim_id: int = 0
+ 
+ 
+ def _message_from_row(row: sqlite3.Row) -> Message:
+@@ -126,6 +127,7 @@
+         lock_time=row["lock_time"],
+         done_time=row["done_time"],
+         idempotency_key=row["idempotency_key"],
++        claim_id=row["claim_id"],
+     )
+ 
+ 
+@@ -233,7 +235,7 @@
+             ).fetchall()
+             table_names = [row["name"] for row in table_rows]
+             unsupported_tables = [
+-                name for name in table_names if name not in (_QUEUE_TABLE_NAME, "Bindings")
++                name for name in table_names if name not in (_QUEUE_TABLE_NAME, "Bindings", "Delivery")
+             ]
+             if unsupported_tables:
+                 table_label = "table" if len(unsupported_tables) == 1 else "tables"
+@@ -276,8 +278,11 @@
+ 
+             self.conn.execute("""CREATE TABLE IF NOT EXISTS Bindings(
+                 id TEXT PRIMARY KEY, receipt TEXT UNIQUE NOT NULL)""")
+-            self._projection = """CREATE TEMP VIEW Current AS SELECT q.*, b.receipt AS idempotency_key
+-                FROM Queue q LEFT JOIN Bindings b ON b.id=q.message_id"""
++            self.conn.execute("""CREATE TABLE IF NOT EXISTS Delivery(
++                serial INTEGER PRIMARY KEY AUTOINCREMENT, id TEXT UNIQUE NOT NULL)""")
++            self._projection = """CREATE TEMP VIEW Current AS SELECT q.*, b.receipt AS idempotency_key,
++                coalesce(d.serial, 0) AS claim_id FROM Queue q LEFT JOIN Bindings b ON b.id=q.message_id
++                LEFT JOIN Delivery d ON d.id=q.message_id"""
+ 
+ 
+             stored_maxsize = self._get_stored_maxsize()
+@@ -419,6 +424,7 @@
+                 return None
+             mid = first.message_id
+             self.conn.execute("UPDATE Queue SET status=1, lock_time=? WHERE message_id=?", (time_ns(), mid))
++            self.conn.execute("INSERT OR REPLACE INTO Delivery(id) VALUES (?)", (mid,))
+             return self.get(mid)
+ 
+     @contextmanager
+@@ -472,49 +478,25 @@
+ 
+         return _message_from_row(value) if value is not None else None
+ 
+-    def done(self, message_id: str) -> bool:
+-        """
+-        Mark message as done.
+-        If executed multiple times, `done_time` will be
+-        the last time this function is called.
+-
+-        Return `True` when the message exists, otherwise `False`.
+-        """
+-
+-        now = time_ns()
+-
+-        with self._write_connection_lock:
+-            cursor = self.conn.execute(
+-                f"""
+-                UPDATE {self.table} SET
+-                  status = {MessageStatus.DONE.value}
+-                  , done_time = :now
+-                WHERE message_id = :message_id
+-                """.strip(),
+-                {"now": now, "message_id": message_id},
+-            )
+-
+-        return cursor.rowcount > 0
+-
+-    def mark_failed(self, message_id: str) -> bool:
+-        """
+-        Mark a message as failed.
+-
+-        Return `True` when the message exists, otherwise `False`.
+-        """
+-
+-        with self._write_connection_lock:
+-            cursor = self.conn.execute(
+-                f"""
+-                UPDATE {self.table} SET
+-                  status = {MessageStatus.FAILED.value}
+-                  , done_time = :now
+-                WHERE message_id = :message_id
+-                """.strip(),
+-                {"now": time_ns(), "message_id": message_id},
+-            )
+-
+-        return cursor.rowcount > 0
++    def _change(self, message_id: str, claim_id: int, to: MessageStatus) -> bool:
++        with self._write():
++            item = self.get(message_id)
++            if not item or claim_id != item.claim_id:
++                return False
++            if item.status != MessageStatus.LOCKED and not (
++                item.status == MessageStatus.FAILED and to == MessageStatus.READY
++            ):
++                return False
++            end = None if to == MessageStatus.READY else time_ns()
++            self.conn.execute("UPDATE Queue SET status=?, done_time=? WHERE message_id=?",
++                              (to.value, end, message_id))
++            return True
++
++    def done(self, message_id: str, *, claim_id: int) -> bool:
++        return self._change(message_id, claim_id, MessageStatus.DONE)
++
++    def mark_failed(self, message_id: str, *, claim_id: int) -> bool:
++        return self._change(message_id, claim_id, MessageStatus.FAILED)
+ 
+     def list_locked(self, threshold_seconds: int) -> Iterator[Message]:
+         """
+@@ -552,25 +534,8 @@
+         for result in rows:
+             yield _message_from_row(result)
+ 
+-    def retry(self, message_id: str) -> bool:
+-        """
+-        Mark a locked or failed message as ready again.
+-
+-        Return `True` when the message exists, otherwise `False`.
+-        """
+-
+-        with self._write_connection_lock:
+-            cursor = self.conn.execute(
+-                f"""
+-                UPDATE {self.table} SET
+-                  status = {MessageStatus.READY.value}
+-                  , done_time = NULL
+-                WHERE message_id = :message_id
+-                """.strip(),
+-                {"message_id": message_id},
+-            )
+-
+-        return cursor.rowcount > 0
++    def retry(self, message_id: str, *, claim_id: int) -> bool:
++        return self._change(message_id, claim_id, MessageStatus.READY)
+ 
+     def _count_statuses(self, *statuses: MessageStatus) -> int:
+         """Return the number of stored messages in the requested states."""
+@@ -629,6 +594,7 @@
+         with self._write():
+             self.conn.execute("DELETE FROM Queue WHERE status=2 OR (status=3 AND ?)", (include_failed,))
+             self.conn.execute("DELETE FROM Bindings WHERE id NOT IN (SELECT message_id FROM Queue)")
++            self.conn.execute("DELETE FROM Delivery WHERE id NOT IN (SELECT message_id FROM Queue)")
+ 
+     def vacuum(self) -> None:
+         """

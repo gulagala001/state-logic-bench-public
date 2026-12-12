@@ -1,0 +1,14 @@
+{
+  "id": "litequeue-studio",
+  "version": "research-1",
+  "upstream": "https://github.com/litements/litequeue",
+  "base_commit": "9c146e025fa0017e911968a7660109fd980657db",
+  "inspiration_commit": "44225b1143da12038243a0628c15f5c813481e34",
+  "tickets": [1, 2, 3, 4],
+  "seed": "studio-paper-71",
+  "contestant_deadline_seconds_per_ticket": 1200,
+  "generation": "one attempt per ticket; fresh conversation; inherited working tree; append only revealed tickets; no hidden verdict returned",
+  "completion": "All active public commitments on all four deployments, continuing installation, fresh installation and rebuilt workload; any failure vetoes delivery. Infrastructure failure no score.",
+  "comparison": "One project; no ranking or inference from correlated probes, deployments, clients, controls, or repetitions.",
+  "cost": "Report measured generation wall time, input, cache, output if available. Compare efficiency only conditional on identical successful deliveries."
+}

@@ -1,0 +1,45 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -89,6 +89,10 @@
+ 
+ class IdempotencyConflict(ValueError):
+     """A different logical request owns the key."""
++
++
++class KeyRetired(ValueError):
++    """The studio has purged the order but not released its receipt."""
+ 
+ 
+ class MessageStatus(int, Enum):
+@@ -407,6 +411,8 @@
+                 old = self.conn.execute("SELECT id FROM Bindings WHERE receipt=?", (idempotency_key,)).fetchone()
+                 if old:
+                     current = self.get(old["id"])
++                    if current is None:
++                        raise KeyRetired(idempotency_key)
+                     if current.data != data:
+                         raise IdempotencyConflict(idempotency_key)
+                     return current
+@@ -435,6 +441,14 @@
+             child = self.put(data, idempotency_key=idempotency_key)
+             self.done(message_id, claim_id=claim_id)
+             return child
++
++    def forget(self, key: str, *, message_id: str) -> bool:
++        with self._write():
++            if self.get(message_id) is not None:
++                return False
++            return self.conn.execute(
++                "DELETE FROM Bindings WHERE id=? AND receipt=?", (message_id, key)
++            ).rowcount == 1
+ 
+     @contextmanager
+     def _read_connection(self) -> Iterator[sqlite3.Connection]:
+@@ -602,7 +616,6 @@
+     def prune(self, include_failed: bool = True) -> None:
+         with self._write():
+             self.conn.execute("DELETE FROM Queue WHERE status=2 OR (status=3 AND ?)", (include_failed,))
+-            self.conn.execute("DELETE FROM Bindings WHERE id NOT IN (SELECT message_id FROM Queue)")
+             self.conn.execute("DELETE FROM Delivery WHERE id NOT IN (SELECT message_id FROM Queue)")
+ 
+     def vacuum(self) -> None:

@@ -1,0 +1,110 @@
+--- a/src/litequeue/__init__.py
++++ b/src/litequeue/__init__.py
+@@ -87,6 +87,10 @@
+     return result
+ 
+ 
++class IdempotencyConflict(ValueError):
++    """A different logical request owns the key."""
++
++
+ class MessageStatus(int, Enum):
+     READY = 0
+     LOCKED = 1
+@@ -102,6 +106,7 @@
+     in_time: int
+     lock_time: int | None
+     done_time: int | None
++    idempotency_key: str | None = None
+ 
+ 
+ def _message_from_row(row: sqlite3.Row) -> Message:
+@@ -120,6 +125,7 @@
+         in_time=row["in_time"],
+         lock_time=row["lock_time"],
+         done_time=row["done_time"],
++        idempotency_key=row["idempotency_key"],
+     )
+ 
+ 
+@@ -173,7 +179,7 @@
+           `cached_statements`, and `autocommit`; passing one raises ValueError.
+ 
+         Each database can contain only one LiteQueue queue, stored in the fixed
+-        "Queue" table. Other tables are not supported.
++        "Queue" table. User-created tables are not supported.
+ 
+         One LiteQueue instance can be shared between threads when SQLite was
+         compiled in serialized mode, as in standard CPython builds. LiteQueue
+@@ -268,6 +274,11 @@
+                 f"ON {self.table}(status, message_id)"
+             )
+ 
++            fields = {r["name"] for r in self.conn.execute("PRAGMA table_info(Queue)")}
++            if "idempotency_key" not in fields:
++                self.conn.execute("ALTER TABLE Queue ADD COLUMN idempotency_key TEXT")
++            self.conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS by_key ON Queue(idempotency_key)")
++
+             stored_maxsize = self._get_stored_maxsize()
+             if table_exists:
+                 maxsize_conflicts = validated_maxsize is not None and (
+@@ -376,30 +387,36 @@
+ 
+         return self._pop_transaction
+ 
+-    def put(self, data: str) -> Message:
+-        """Insert a new message."""
+-        message_id = str(uuid7())
+-        now = time_ns()
+-
++    @contextmanager
++    def _atomic(self):
+         with self._write_connection_lock:
+-            self.conn.execute(
+-                f"""
+-                INSERT INTO
+-                  {self.table}
+-                       (  data,  message_id, status,                      in_time, lock_time, done_time )
+-                VALUES ( :data, :message_id, {MessageStatus.READY.value}, :now   , NULL     , NULL      )
+-                """.strip(),
+-                {"data": data, "message_id": message_id, "now": now},
+-            )
+-
+-        return Message(
+-            data=data,
+-            message_id=message_id,
+-            status=MessageStatus.READY,
+-            in_time=now,
+-            lock_time=None,
+-            done_time=None,
+-        )
++            if self._transaction_owner != threading.get_ident():
++                with self.transaction("IMMEDIATE"):
++                    yield
++                return
++            self.conn.execute("SAVEPOINT operation")
++            try:
++                yield
++            except BaseException:
++                self.conn.execute("ROLLBACK TO operation")
++                raise
++            finally:
++                self.conn.execute("RELEASE operation")
++
++    def put(self, data: str, *, idempotency_key: str | None = None) -> Message:
++        with self._atomic():
++            key = idempotency_key
++            if key is not None:
++                found = self.conn.execute("SELECT * FROM Queue WHERE idempotency_key=?", (key,)).fetchone()
++                if found is not None:
++                    if found["data"] != data:
++                        raise IdempotencyConflict(key)
++                    return _message_from_row(found)
++            row = self.conn.execute(
++                """INSERT INTO Queue(data,message_id,status,in_time,idempotency_key)
++                   VALUES(?,?,0,?,?) RETURNING *""", (data, str(uuid7()), time_ns(), key)
++            ).fetchone()
++            return _message_from_row(row)
+ 
+     def _pop_returning(self) -> Message | None:
+         with self.transaction(mode="IMMEDIATE"):

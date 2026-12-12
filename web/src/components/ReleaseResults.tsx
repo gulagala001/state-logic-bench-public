@@ -79,6 +79,8 @@ function SharedOutcomes({ lang, bank, onSelectTask }: Props) {
     ? { mixed: '部分通过', all: '全部通过', none: '均未通过' }
     : { mixed: 'Mixed', all: 'All passed', none: 'None passed' }
   const mixed = shared.filter(t => t.group === 'mixed').length
+  // Even a unanimous sweep of the discordant pairs has two possible directions.
+  const smallestP = Math.min(1, 2 ** (1 - mixed))
   const all = shared.filter(t => t.group === 'all').length
   const none = shared.length - mixed - all
   return (
@@ -98,6 +100,13 @@ function SharedOutcomes({ lang, bank, onSelectTask }: Props) {
         <ChevronDown aria-hidden="true" className="size-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
       <div className="border-t border-border px-4 py-3">
+        {smallestP >= 0.05 && (
+          <p className="mb-2 font-medium leading-5">
+            {zh
+              ? `只有 ${mixed} 题可能拉开分数。即使同一方独赢这 ${mixed} 题，双侧精确检验的 p 值也不会低于 ${smallestP}，不足以确定稳定排名。`
+              : `Only ${mixed} tasks can separate these scores. Even a sweep has a two-sided exact p-value of at least ${smallestP}. This sample cannot establish a stable ranking.`}
+          </p>
+        )}
         <p className="mb-3 leading-5 text-muted-foreground">
           {zh ? `${data.snapshot} 单轮小样本。每题列出通过配置数 / 总配置数，不代表统计区分度。C 需三档全过，A 需理解和修复都通过。`
             : `${data.snapshot} · One trial, small sample. These are pass counts, not estimates of item discrimination. C requires all three checks; A requires both parts.`}
@@ -382,6 +391,9 @@ export function ReleaseResults(props: Props) {
       <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-xs text-brand">
         <a className="hover:underline" href={`${PROJECT_URL}/blob/main/docs/release_report_${data.snapshot}.md`}>
           {zh ? '查看发布报告' : 'Release report'}
+        </a>
+        <a className="hover:underline" href={`${PROJECT_URL}/blob/main/docs/discrimination.md`}>
+          {zh ? '哪些差距可信？' : 'Which gaps hold up?'}
         </a>
         <a className="hover:underline" href={`${PROJECT_URL}/blob/main/web/src/data/v3Results.json`}>
           {zh ? '逐题数据 · JSON' : 'Task results · JSON'}

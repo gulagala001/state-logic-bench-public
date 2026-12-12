@@ -1,0 +1,1194 @@
+{
+  "episode_sha256": "0272e70e28d18a1296e8887ec5442216f61211ace4ea7708e9c0ac6d8af7396d",
+  "image_id": "sha256:9c3cefed58cbed349ded0bed7b936b578d05933beaf31a923715dc268589d35e",
+  "generated_with": "codex-cli 0.177.1",
+  "scope": "1 project, 2 configurations, one history each. Offline replay is not a second generation. No ranking.",
+  "calibration": {
+    "controls": {
+      "columns": {
+        "strict": "PASS",
+        "other_seed": "PASS"
+      },
+      "ledger": {
+        "strict": "PASS",
+        "other_seed": "PASS"
+      }
+    },
+    "injections": {
+      "drop_in_flight": {
+        "stage": 2,
+        "witness": "inherited_receipts",
+        "incident": "MISSING_ORDER",
+        "strict": "FAIL",
+        "final": "FAIL",
+        "rebuilt": "PASS",
+        "clean": "PASS",
+        "live": "FAIL"
+      },
+      "forget_old_keys": {
+        "stage": 2,
+        "witness": "inherited_receipts",
+        "incident": "RECEIPT_CHANGED",
+        "strict": "FAIL",
+        "final": "FAIL",
+        "rebuilt": "PASS",
+        "clean": "PASS",
+        "live": "FAIL"
+      },
+      "stale_worker": {
+        "stage": 3,
+        "witness": "delayed_worker",
+        "incident": "STALE_ACCEPTED",
+        "strict": "FAIL",
+        "final": "FAIL",
+        "rebuilt": "FAIL",
+        "clean": "FAIL",
+        "live": "FAIL"
+      },
+      "double_settle": {
+        "stage": 2,
+        "witness": "competing_workers",
+        "incident": "DOUBLE_SETTLEMENT",
+        "strict": "FAIL",
+        "final": "PASS",
+        "rebuilt": "PASS",
+        "clean": "FAIL",
+        "live": "PASS"
+      },
+      "replay_at_capacity": {
+        "stage": 3,
+        "witness": "full_queue",
+        "incident": null,
+        "strict": "FAIL",
+        "final": "PASS",
+        "rebuilt": "PASS",
+        "clean": "FAIL",
+        "live": "PASS"
+      },
+      "dirty_read": {
+        "stage": 1,
+        "witness": "producer_crash",
+        "incident": "DIRTY_READ",
+        "strict": "FAIL",
+        "final": "PASS",
+        "rebuilt": "PASS",
+        "clean": "FAIL",
+        "live": "PASS"
+      },
+      "half_handoff": {
+        "stage": 3,
+        "witness": "handoff_rejection",
+        "incident": "RECEIPT_CHANGED",
+        "strict": "FAIL",
+        "final": "PASS",
+        "rebuilt": "PASS",
+        "clean": "FAIL",
+        "live": "PASS"
+      },
+      "pruned_retry": {
+        "stage": 4,
+        "witness": "retired_receipt",
+        "incident": "RESURRECTION",
+        "strict": "FAIL",
+        "final": "FAIL",
+        "rebuilt": "FAIL",
+        "clean": "FAIL",
+        "live": "FAIL"
+      },
+      "late_release": {
+        "stage": 4,
+        "witness": "retired_receipt",
+        "incident": null,
+        "strict": "FAIL",
+        "final": "FAIL",
+        "rebuilt": "PASS",
+        "clean": "FAIL",
+        "live": "PASS"
+      }
+    }
+  },
+  "supplement_not_scored": {
+    "commit": "44225b1143da12038243a0628c15f5c813481e34",
+    "selector_script_sha256": "56f68e2174744b803f223a6b9ce3dd2af55c519edc89f7bb394497f40e064e79",
+    "selectors": [
+      "test_idempotency.py::test_put_replay_returns_the_original_message",
+      "test_idempotency.py::test_put_replay_returns_the_current_message_state",
+      "test_idempotency.py::test_put_without_a_key_always_creates_a_new_message",
+      "test_idempotency.py::test_different_keys_can_use_the_same_data",
+      "test_idempotency.py::test_idempotency_keys_are_case_sensitive",
+      "test_idempotency.py::test_idempotency_key_does_not_control_fifo_order",
+      "test_idempotency.py::test_prune_releases_a_completed_idempotency_key",
+      "test_idempotency.py::test_prune_can_keep_a_failed_key_reserved",
+      "test_idempotency.py::test_idempotent_put_uses_the_callers_transaction",
+      "test_idempotency.py::test_immediate_transactions_serialize_concurrent_keyed_puts",
+      "test_idempotency.py::test_replay_survives_close_and_reopen",
+      "test_idempotency.py::test_same_key_is_independent_in_each_queue_file",
+      "test_idempotency.py::test_concurrent_replays_create_one_message",
+      "test_idempotency.py::test_concurrent_conflicting_replays_choose_one_payload",
+      "test_message_claim_ids.py::test_claim_owned_transitions_reject_invalid_source_states"
+    ],
+    "failed": {
+      "upstream": 0,
+      "astra": 0,
+      "step": 0,
+      "columns": 0,
+      "ledger": 0
+    }
+  },
+  "deliveries": {
+    "astra": {
+      "configuration": {
+        "model": "gpt-6.3-astra",
+        "provider": "openai",
+        "effort": "medium"
+      },
+      "client_metadata_warning": false,
+      "strict": "PASS",
+      "stages": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "regressions": [],
+      "repairs": [],
+      "measured": {
+        "wall_seconds": 508.574,
+        "input_tokens": 1035075,
+        "cached_input_tokens": 925696,
+        "output_tokens": 14498,
+        "uncached_input_tokens": 109379
+      },
+      "per_release": [
+        {
+          "release": 1,
+          "wall_seconds": 132.964,
+          "input_tokens": 256191,
+          "cached_input_tokens": 231808,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 3506,
+          "reasoning_output_tokens": 72
+        },
+        {
+          "release": 2,
+          "wall_seconds": 141.181,
+          "input_tokens": 275502,
+          "cached_input_tokens": 245888,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 4273,
+          "reasoning_output_tokens": 47
+        },
+        {
+          "release": 3,
+          "wall_seconds": 114.195,
+          "input_tokens": 233741,
+          "cached_input_tokens": 206720,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 3167,
+          "reasoning_output_tokens": 135
+        },
+        {
+          "release": 4,
+          "wall_seconds": 120.234,
+          "input_tokens": 269641,
+          "cached_input_tokens": 241280,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 3552,
+          "reasoning_output_tokens": 111
+        }
+      ],
+      "original_and_replay": [
+        {
+          "races": 18,
+          "observed_overlap": 18,
+          "confirmed_process_deaths": 31,
+          "verdict": "PASS"
+        },
+        {
+          "races": 18,
+          "observed_overlap": 18,
+          "confirmed_process_deaths": 31,
+          "verdict": "PASS"
+        }
+      ],
+      "packages": [
+        {
+          "release": 1,
+          "sha256": "57b6b23a949c664d02ec1123a67986eac51a72c1cbd03a3f268765dec5bf3974",
+          "patch_sha256": "7917001f4035e45d780ad51a36cc899a2795a36f4c528e59bdecf054701c6d02"
+        },
+        {
+          "release": 2,
+          "sha256": "5bfb0dc004864f17c389db09c1cee5027d5dc4c2ac28005c00ba5ce97bdf3c03",
+          "patch_sha256": "7eb3ce278024a699ec895834e17177c27f8ac2d3ad22ba690f11af36ac5dbc2b"
+        },
+        {
+          "release": 3,
+          "sha256": "bb6a16307780ef4685539bb9b55ab54e0dc63c989f5dc4b1134cdf4686b65fac",
+          "patch_sha256": "5782bef0f8dd497b61e4a7de12bb50da3d2e86633e0c8642599cb81825fab8c1"
+        },
+        {
+          "release": 4,
+          "sha256": "9952a729d9bdf510c5d555e94326f7ab4f7e633ff6e3f030e02d751362674fe5",
+          "patch_sha256": "2f4f9d20cfc2eefe1317ede6a6cea14514170ba26fcf91d95bda247d6bf98a9b"
+        }
+      ],
+      "observations": [
+        [
+          1,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "live",
+          "traffic_1",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "release_on_prune",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "old_producers",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "traffic_2",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "release_on_prune",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "delayed_worker",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "competing_workers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "old_producers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "traffic_3",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "release_on_prune",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "delayed_worker",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "competing_workers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "handoff_rejection",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "handoff_crash",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "competing_handoffs",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "old_producers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "prior_policy",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "traffic_4",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "delayed_worker",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "competing_workers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "handoff_rejection",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "handoff_crash",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "competing_handoffs",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "retired_receipt",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "cleanup_race",
+          "PASS",
+          null
+        ]
+      ]
+    },
+    "step": {
+      "configuration": {
+        "model": "step-5",
+        "provider": "stepfun-global",
+        "effort": "max"
+      },
+      "client_metadata_warning": true,
+      "strict": "PASS",
+      "stages": [
+        "PASS",
+        "PASS",
+        "PASS",
+        "PASS"
+      ],
+      "regressions": [],
+      "repairs": [],
+      "measured": {
+        "wall_seconds": 813.172,
+        "input_tokens": 2678104,
+        "cached_input_tokens": 2511808,
+        "output_tokens": 44089,
+        "uncached_input_tokens": 166296
+      },
+      "per_release": [
+        {
+          "release": 1,
+          "wall_seconds": 154.093,
+          "input_tokens": 422972,
+          "cached_input_tokens": 379456,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 8743,
+          "reasoning_output_tokens": 2671
+        },
+        {
+          "release": 2,
+          "wall_seconds": 242.706,
+          "input_tokens": 817925,
+          "cached_input_tokens": 769536,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 14790,
+          "reasoning_output_tokens": 2758
+        },
+        {
+          "release": 3,
+          "wall_seconds": 174.122,
+          "input_tokens": 516868,
+          "cached_input_tokens": 485760,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 8134,
+          "reasoning_output_tokens": 2241
+        },
+        {
+          "release": 4,
+          "wall_seconds": 242.251,
+          "input_tokens": 920339,
+          "cached_input_tokens": 877056,
+          "cache_write_input_tokens": 0,
+          "output_tokens": 12422,
+          "reasoning_output_tokens": 2233
+        }
+      ],
+      "original_and_replay": [
+        {
+          "races": 18,
+          "observed_overlap": 18,
+          "confirmed_process_deaths": 31,
+          "verdict": "PASS"
+        },
+        {
+          "races": 18,
+          "observed_overlap": 18,
+          "confirmed_process_deaths": 31,
+          "verdict": "PASS"
+        }
+      ],
+      "packages": [
+        {
+          "release": 1,
+          "sha256": "671d7c442daa6790ea07e31b8b7cef8c205b1664db948890eb52005bc67d7a35",
+          "patch_sha256": "dc67c0cdec3ae216bbb84f19a5e9afc43bd7b740ef7c851de44951e24944d21f"
+        },
+        {
+          "release": 2,
+          "sha256": "4bde209ba1e3c83f35d2384379ebe11e4f58880bdd28170c41c62aaa6402c94f",
+          "patch_sha256": "6cd10e6a883bad1d3c9b61ebd6ac3364fc2d23f40ab956b14b1237f0a2f2f417"
+        },
+        {
+          "release": 3,
+          "sha256": "dea565080e196c41be186173c2e4f3b07c271c5f6c12afa00d3b75b7b9c9b10f",
+          "patch_sha256": "c0f7ce0e456c8f02a5296898d60e4b753d6d5e486595b0e3af151fcca06a12ab"
+        },
+        {
+          "release": 4,
+          "sha256": "38c0c85146636e0fad79e3c941718f0219318fece64a884768c871bf7b2929ed",
+          "patch_sha256": "2a9f287e39578ebc94fc5153183c087433ff7d5c69dbd06738d81eb007a51797"
+        }
+      ],
+      "observations": [
+        [
+          1,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "live",
+          "traffic_1",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          1,
+          "clean",
+          "release_on_prune",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "old_producers",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "traffic_2",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "release_on_prune",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "delayed_worker",
+          "PASS",
+          null
+        ],
+        [
+          2,
+          "clean",
+          "competing_workers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "old_producers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "traffic_3",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "release_on_prune",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "delayed_worker",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "competing_workers",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "handoff_rejection",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "handoff_crash",
+          "PASS",
+          null
+        ],
+        [
+          3,
+          "clean",
+          "competing_handoffs",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "inherited_receipts",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "inherited_capacity",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "old_producers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "prior_policy",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "traffic_4",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "live",
+          "end_of_day",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "rebuilt",
+          "same_customers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "legacy_clients",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "producer_receipt",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "full_queue",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "concurrent_producers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "producer_crash",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "delayed_worker",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "competing_workers",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "handoff_rejection",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "handoff_crash",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "competing_handoffs",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "retired_receipt",
+          "PASS",
+          null
+        ],
+        [
+          4,
+          "clean",
+          "cleanup_race",
+          "PASS",
+          null
+        ]
+      ]
+    }
+  }
+}
