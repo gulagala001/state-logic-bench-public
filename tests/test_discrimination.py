@@ -176,14 +176,15 @@ def editor_runs(tmp_path_factory):
     manifest.write_text(json.dumps(snapshot.public_view()))
     for name in ("reference_a", "reference_b"):
         contestant = ContestantSpec(
-            command_template=(sys.executable, "-c", "import shutil,sys; shutil.copytree(*sys.argv[1:])",
+            command_template=(sys.executable, "-c", "import shutil,sys; print(sys.argv[2]); shutil.copytree(*sys.argv[1:])",
                               str(task / name), "{output_path}"),
             model=name, harness="trusted-fixture",
         )
-        run_benchmark_suite(contestant, SuiteRunConfig(
-            tasks_dir=task.parent, out_dir=root / name, tracks=("C",), track_c_joint=True,
-            snapshot_path=manifest,
-        ))
+        for out in (root / name, root / f"fresh-{name}" / "one"):
+            run_benchmark_suite(contestant, SuiteRunConfig(
+                tasks_dir=task.parent, out_dir=out, tracks=("C",), track_c_joint=True,
+                snapshot_path=manifest,
+            ))
     return root
 
 
@@ -296,3 +297,94 @@ def test_runner_cannot_pool_unverified_evidence(runner_copy, damage):
     assert result.returncode == 2 and "invalid runner evidence" in result.stderr
     assert "private-test-label" not in result.stderr and str(runner_copy) not in result.stderr
     assert not result.stdout
+
+
+def test_repeated_results_count_tasks_not_attempts(monkeypatch):
+    monkeypatch.syspath_prepend(str(ROOT / "scripts"))
+    from audit_discrimination import replication
+
+    def pair(left, right):
+        return [{"id": "alpha", "outcomes": left}, {"id": "beta", "outcomes": right}]
+
+    data = {"tasks": {"design": "B", "delivery": "C", "repo": "A", "gap": "B"}, "rounds": [
+        pair({"design": "P", "delivery": "PPP", "repo": "PP", "gap": "P"},
+             {"design": "F", "delivery": "PPF", "repo": "PI", "gap": "F"}),
+        pair({"design": "P", "delivery": "FPP", "repo": "PP", "gap": "P"},
+             {"design": "F", "delivery": "PPP", "repo": "PF", "gap": "?"}),
+    ]}
+    report = replication(data)
+    assert report["excluded"] == ["gap"]
+    assert report["changed_tasks"] == {"alpha": ["delivery"], "beta": ["delivery"]}
+    assert report["by_round"] == {"alpha": [3, 2], "beta": [0, 1]}
+    assert report["pairs"] == [{
+        "model_a": "alpha", "model_b": "beta", "always_only_a": ["design", "repo"],
+        "always_only_b": [], "reversals": ["delivery"], "more_passes_a": 2,
+        "more_passes_b": 0, "ties": 1, "sign_test_p": 0.5,
+    }]
+    data["rounds"][1][0]["id"] = "other"
+    with pytest.raises(ValueError, match="same configuration"):
+        replication(data)
+
+
+def test_repeated_runs_require_separate_generations_and_matching_policy(runner_copy):
+    import shutil
+
+    args = ["--repeated"]
+    for label, name in [("red", "reference_a"), ("blue", "reference_b")]:
+        shards = runner_copy / f"again-{name}"
+        shutil.copytree(runner_copy / name, shards / "one")
+        args.extend(["--run", f"{label}={shards}"])
+    # Neither a duplicated archive nor a missing second generation is a repeat.
+    for extra in (args, args[:-2]):
+        assert _run_cli(runner_copy, *extra).returncode == 2
+    args = [arg.replace("again-reference_", "fresh-reference_") for arg in args]
+    result = _run_cli(runner_copy, *args)
+    assert result.returncode == 0, result.stderr
+    assert str(runner_copy) not in result.stdout
+    assert json.loads(result.stdout)["by_round"] == {"red": [1, 1], "blue": [1, 1]}
+    root = runner_copy / "fresh-reference_a/one"
+    summary_path = root / "summary.json"
+    original = summary_path.read_bytes()
+    for change in ["cache", "revision", "config"]:
+        path = next((root / "reports/C_functional").glob("*.json"))
+        unchanged = path.read_bytes()
+        report = json.loads(unchanged)
+        if change == "cache":
+            report["runner_meta"]["cached"] = True
+        elif change == "revision":
+            report["verifier_revision"] += 1
+        else:
+            summary = json.loads(original)
+            summary["contestant"]["config"] = {"effort": "different"}
+            summary_path.write_text(json.dumps(summary))
+        path.write_text(json.dumps(report))
+        assert _run_cli(runner_copy, *args).returncode == 2
+        path.write_bytes(unchanged)
+        summary_path.write_bytes(original)
+
+
+def test_published_contrasts_are_rebuilt_and_correct_for_multiplicity():
+    result = subprocess.run([sys.executable, SCRIPT, "--release"], capture_output=True, text=True,
+                            check=True, timeout=20)
+    data = json.loads(result.stdout)
+    stored = json.loads((ROOT / "web/src/data/v3Results.json").read_text())["statistics"]
+    for name in ("common", "overlap"):
+        view = data[name]
+        assert view["tasks"] == stored[name]["tasks"]
+        pairs = {frozenset([p["model_a"], p["model_b"]]): p for p in view["pairs"]}
+        for row in stored[name]["pairs"]:
+            observed = pairs[frozenset([row["model_a"], row["model_b"]])]
+            assert round(observed["p_exact"], 6) == row["p_value"]
+    assert len(data["common"]["different"]) == 3
+    assert all(p["p_holm"] == 1 for p in data["common"]["pairs"])
+    overlap = data["overlap"]
+    assert len(overlap["different"]) == 29
+    # Hand-calculated from the exclusive wins for the six pairs. The two
+    # smallest raw p-values must be tied after the running-maximum step.
+    assert sorted(p["p_holm"] for p in overlap["pairs"]) == pytest.approx([
+        0.0003962516784667969, 0.0003962516784667969, 0.01030731201171875,
+        0.022613525390625, 0.359375, 0.7744140625,
+    ])
+    for track, subset in overlap["without_track"].items():
+        assert subset["passed"].keys() == overlap["passed"].keys()
+        assert subset["tasks"] == [t for t in overlap["tasks"] if t[0].upper() != track]

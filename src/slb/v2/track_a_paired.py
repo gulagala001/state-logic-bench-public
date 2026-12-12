@@ -1341,10 +1341,11 @@ def _protected_path(path: str, protected: frozenset[str]) -> str | None:
 def _test_suite(
     workspace: Path, bundle: PairedATaskBundle, tests: tuple[str, ...],
     budget: a2.A2Budget, deadline: float, sandbox: SandboxConfig | None = None,
+    *, selector_outcomes: dict[str, str] | None = None,
 ):
     return a2._run_test_suite_bounded(
         workspace, bundle.a2.test_command, tests, test_deadline_seconds=budget.test_deadline_seconds,
-        checker_deadline=deadline, sandbox_cfg=sandbox,
+        checker_deadline=deadline, sandbox_cfg=sandbox, selector_outcomes=selector_outcomes,
     )
 
 
@@ -1372,6 +1373,7 @@ def grade_paired_a2(
     touched: tuple[str, ...] = ()
     coverage: list[str] = []
     passed = {"f2p": 0, "p2p": 0}
+    evidence = a2._A2Evidence(cfg.f2p_tests, cfg.p2p_tests)
 
     def report(verdict, reason, *, kind=None, message=None, counterexample=None):
         result = VerificationReport(
@@ -1385,7 +1387,7 @@ def grade_paired_a2(
             ),
         )
         return {
-            **_report_metadata(bundle, "A2"), **result.to_dict(), "candidate_path": str(patch_path),
+            **_report_metadata(bundle, "A2"), **evidence.render(result), "candidate_path": str(patch_path),
             "isolation_mode": active.isolation_mode, "policy_overridden": policy != cfg.budget,
             "official_eligible": active.is_official_isolation and policy == cfg.budget
                                  and reason != TerminationReason.INFRA_ERROR,
@@ -1439,7 +1441,9 @@ def grade_paired_a2(
                               kind="EMPTY_CANDIDATE_PATCH", message="Patch did not change the pinned tree.")
             _apply_tests(workspace, git_env, inputs, deadline)
             for name, tests in (("f2p", cfg.f2p_tests), ("p2p", cfg.p2p_tests)):
-                status, rc, stdout, stderr, detail = _test_suite(workspace, bundle, tests, policy, deadline, active)
+                status, rc, stdout, stderr, detail = _test_suite(
+                    workspace, bundle, tests, policy, deadline, active, selector_outcomes=evidence.suites[name],
+                )
                 if status == "INFRA_ERROR":
                     return infra(f"{name.upper()}: {stderr or detail}")
                 if status == "CHECKER_TIMEOUT":

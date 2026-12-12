@@ -3,11 +3,12 @@
 import json
 import os
 import shutil
+import subprocess
 from pathlib import Path
 
 import pytest
 
-from slb.sandbox import SandboxConfig, check_docker_available
+from slb.sandbox import SandboxConfig, build_docker_client_env, check_docker_available
 from slb.v2.track_c_program import export_program_service_task, grade_program_service_task
 
 TASK = Path(__file__).resolve().parents[1] / "examples/tasks_v3_1/c31_rs_recurring_calendar"
@@ -87,14 +88,27 @@ def test_replacing_plan_must_not_resurrect_cancelled_instance(tmp_path):
     _reject(candidate, "functional", "wrong instances at revision 5", ["calendar_identity_and_count"])
 
 
-@pytest.mark.parametrize("ref", ["reference_a", "reference_b"])
-@pytest.mark.parametrize("profile", COVERAGE)
-def test_reference_docker(ref, profile):
+@pytest.fixture(scope="module")
+def calendar_sandbox():
     config = SandboxConfig(mode="docker")
     available, why = check_docker_available(config)
-    if not available and not os.getenv("SLB_REQUIRE_DOCKER_E2E"):
+    if available:
+        image = subprocess.run(
+            [config.docker_bin, "image", "inspect", "--format", "{{.Id}}", config.image],
+            capture_output=True, env=build_docker_client_env(), timeout=15, text=True,
+        )
+        available, why = image.returncode == 0, image.stderr
+    if not available:
+        if os.environ.get("SLB_REQUIRE_DOCKER_E2E") == "1":
+            pytest.fail(why)
         pytest.skip(why)
-    _accept(TASK / ref, profile, config)
+    return config
+
+
+@pytest.mark.parametrize("ref", ["reference_a", "reference_b"])
+@pytest.mark.parametrize("profile", COVERAGE)
+def test_reference_docker(ref, profile, calendar_sandbox):
+    _accept(TASK / ref, profile, calendar_sandbox)
 
 
 def test_bad_build_is_not_a_calendar_counterexample(tmp_path):

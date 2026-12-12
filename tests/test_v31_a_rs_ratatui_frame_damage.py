@@ -74,6 +74,13 @@ def test_incomplete_and_overeager_repairs(tmp_path, before, after, suite, failur
     counter = report["counterexample"]
     assert counter["failed_suite"] == suite and counter["returncode"] == 101, counter
     assert failure in counter["stdout_tail"], counter
+    stats = report["stats"]
+    observed = stats["selector_outcomes"][suite]
+    assert observed[f"tests/slb_display.rs::{failure}"] == "FAIL"
+    assert stats[f"{suite}_passed"] == sum(value == "PASS" for value in observed.values())
+    if suite == "f2p":
+        assert stats["f2p_passed"] == 4 and not report["coverage"]
+        assert stats["selector_outcomes"]["p2p"] == dict.fromkeys(META["a2"]["p2p_tests"], "NOT_RUN")
     if suite == "p2p":
         assert report["stats"]["f2p_passed"] == 5
 

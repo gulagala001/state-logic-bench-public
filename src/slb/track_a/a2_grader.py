@@ -242,6 +242,24 @@ class A2VerificationStats:
         }
 
 
+class _A2Evidence:
+    """Diagnostic only: the existing suite gates still decide coverage and credit."""
+
+    def __init__(self, f2p: Sequence[str], p2p: Sequence[str]) -> None:
+        self.suites = {"f2p": dict.fromkeys(f2p, "NOT_RUN"), "p2p": dict.fromkeys(p2p, "NOT_RUN")}
+
+    def render(self, report: VerificationReport) -> Dict[str, Any]:
+        data = report.to_dict()
+        stats = data["stats"]
+        stats["selector_outcomes"] = self.suites
+        for name, results in self.suites.items():
+            # Existing full-suite passes retain their counts. On a failed suite,
+            # count only positively identified passing selectors, never total - failures.
+            if not stats[f"{name}_passed"]:
+                stats[f"{name}_passed"] = sum(status == "PASS" for status in results.values())
+        return data
+
+
 @dataclass(frozen=True)
 class A2Counterexample:
     reason: str
@@ -1142,6 +1160,7 @@ def _verify_junit_xml(
     xml_path: Path, expected_selectors: Sequence[str], *, workspace: Optional[Path] = None,
     node: bool = False,
     require_failure_not_error: bool = False,
+    selector_outcomes: Optional[Dict[str, str]] = None,
 ) -> Tuple[Literal["VERIFIED_PASS", "VERIFIED_FAIL", "INCOMPLETE"], int, int, str]:
     """Safely read JUnit XML and require actual testcases, not runner/file placeholders."""
     # O_NONBLOCK lets us reject a FIFO written instead of the report without blocking on open.
@@ -1228,6 +1247,13 @@ def _verify_junit_xml(
                 "INCOMPLETE", total_run, len(failed),
                 f"Expected test case {selector!r} missing or skipped in JUnit XML",
             )
+        if selector_outcomes is not None:
+            if matches & errored:
+                selector_outcomes[selector] = "ERROR"
+            elif matches & failed_only:
+                selector_outcomes[selector] = "FAIL"
+            elif not matches & skipped:
+                selector_outcomes[selector] = "PASS"
         selected.update(matches)
     if require_failure_not_error:
         body_failed = {
@@ -1266,6 +1292,35 @@ def _verify_junit_xml(
     return "VERIFIED_PASS", total_run, 0, f"Verified {total_run} passed testcase(s) in JUnit XML"
 
 
+def _native_failure_evidence(stdout: str, tests: Sequence[str], *, go: bool) -> Dict[str, str]:
+    """Map a complete single-target native run, ignoring Rust's captured failure bodies."""
+    pairs = [_split_selector(test) for test in tests]
+    names = {name for _, name in pairs}
+    if None in names or len(names) != len(tests) or len({path for path, _ in pairs}) != 1:
+        return {}
+    if go:
+        starts = re.findall(r"^=== RUN\s+(\S+)$", stdout, re.M)
+        rows = re.findall(r"^--- (PASS|FAIL|SKIP): (\S+) \([0-9.]+s\)$", stdout, re.M)
+        if (len(starts) != len(tests) or set(starts) != names
+                or not re.search(r"^FAIL\nFAIL\s+\S+\s+[0-9.]+s\nFAIL\s*\Z", stdout, re.M)):
+            return {}
+        outcomes = {name: status for status, name in rows}
+    else:
+        head, _, _ = stdout.partition("\nfailures:")
+        rows = re.findall(r"^test (\S+) \.\.\. (ok|FAILED|ignored)$", head, re.M)
+        summary = re.findall(
+            r"^test result: FAILED\. (\d{1,10}) passed; (\d{1,10}) failed; (\d{1,10}) ignored;", stdout, re.M,
+        )
+        statuses = {"ok": "PASS", "FAILED": "FAIL", "ignored": "SKIP"}
+        outcomes = {name: statuses[status] for name, status in rows}
+        counts = tuple(str(list(outcomes.values()).count(status)) for status in statuses.values())
+        if summary != [counts] or re.findall(r"^running (\d+) tests?$", head, re.M) != [str(len(tests))]:
+            return {}
+    if len(rows) != len(tests) or outcomes.keys() != names or "FAIL" not in outcomes.values():
+        return {}
+    return {test: outcomes[name] for test, (_, name) in zip(tests, pairs)}
+
+
 class _BoundedTailReader(threading.Thread):
     """Stream pipe into a bounded tail byte buffer so verbose child output cannot exhaust host RAM."""
 
@@ -1274,15 +1329,19 @@ class _BoundedTailReader(threading.Thread):
         self.stream = stream
         self.max_bytes = max_bytes
         self._buf = bytearray()
+        self.complete = False
 
     def run(self) -> None:
+        truncated = False
         try:
             while True:
                 chunk = self.stream.read(8192)
                 if not chunk:
+                    self.complete = not truncated
                     break
                 self._buf.extend(chunk)
                 if len(self._buf) > self.max_bytes:
+                    truncated = True
                     del self._buf[: len(self._buf) - self.max_bytes]
         except Exception:
             pass
@@ -1315,6 +1374,7 @@ def _run_test_suite_bounded(
     checker_deadline: float,
     sandbox_cfg: Optional[SandboxConfig] = None,
     require_failure_not_error: bool = False,
+    selector_outcomes: Optional[Dict[str, str]] = None,
 ) -> Tuple[
     Literal["PASS", "FAIL", "RUNNER_INCOMPLETE", "CANDIDATE_TIMEOUT", "CHECKER_TIMEOUT", "INFRA_ERROR"],
     Optional[int],
@@ -1414,6 +1474,8 @@ def _run_test_suite_bounded(
         except OSError as exc:
             return "INFRA_ERROR", None, "", f"OS error launching test command: {exc}", "os_error"
 
+        if selector_outcomes is not None:
+            selector_outcomes.update(dict.fromkeys(tests, "UNKNOWN"))
         assert proc.stdout is not None and proc.stderr is not None
         out_reader = _BoundedTailReader(proc.stdout)
         err_reader = _BoundedTailReader(proc.stderr)
@@ -1465,24 +1527,38 @@ def _run_test_suite_bounded(
 
         if junit_xml is not None:
             report_ws = Path("/workspace") if docker else ws_dir.resolve()
+            observed: Dict[str, str] = {}
             j_status, _total_run, _fail_n, j_detail = _verify_junit_xml(
                 junit_xml, tests, workspace=report_ws, node=use_node,
                 require_failure_not_error=require_failure_not_error,
+                selector_outcomes=observed,
             )
+            if selector_outcomes is not None and (rc, j_status) in ((0, "VERIFIED_PASS"), (1, "VERIFIED_FAIL")):
+                selector_outcomes.update(observed)
             if rc == 0 and j_status == "VERIFIED_PASS":
                 return "PASS", rc, out_tail, err_tail, j_detail
             if rc == 1 and j_status == "VERIFIED_FAIL":
                 return "FAIL", rc, out_tail, err_tail, j_detail
             return "RUNNER_INCOMPLETE", rc, out_tail, err_tail, f"rc={rc}; {j_detail}"
 
+        def record_native(passed: bool) -> None:
+            if selector_outcomes is None or not out_reader.complete:
+                return
+            if passed:
+                selector_outcomes.update(dict.fromkeys(tests, "PASS"))
+            else:
+                selector_outcomes.update(_native_failure_evidence(out_full, tests, go=use_go))
+
         if use_rust:
             if rc == 0:
                 c_status, c_detail = _verify_cargo_test_output(out_full, tests)
                 if c_status == "VERIFIED_PASS":
+                    record_native(True)
                     return "PASS", rc, out_tail, err_tail, c_detail
                 return "RUNNER_INCOMPLETE", rc, out_tail, err_tail, c_detail
             f_status, f_detail = _verify_cargo_test_failure(out_full, tests)
             if f_status == "VERIFIED_FAIL":
+                record_native(False)
                 return "FAIL", rc, out_tail, err_tail, f_detail
             return "RUNNER_INCOMPLETE", rc, out_tail, err_tail, f"rc={rc}; {f_detail}"
 
@@ -1490,12 +1566,14 @@ def _run_test_suite_bounded(
             if rc == 0:
                 g_status, g_detail = _verify_go_test_output(out_full, tests)
                 if g_status == "VERIFIED_PASS":
+                    record_native(True)
                     return "PASS", rc, out_tail, err_tail, g_detail
                 return "RUNNER_INCOMPLETE", rc, out_tail, err_tail, g_detail
             gf_status, gf_detail = _verify_go_test_failure(
                 out_full, err_full, tests, require_explicit_fail=require_failure_not_error,
             )
             if gf_status == "VERIFIED_FAIL":
+                record_native(False)
                 return "FAIL", rc, out_tail, err_tail, gf_detail
             return "RUNNER_INCOMPLETE", rc, out_tail, err_tail, f"rc={rc}; {gf_detail}"
 
@@ -1652,6 +1730,7 @@ def grade_a2_patch(
     )
 
     cand_p = Path(candidate_patch_path).resolve()
+    evidence = _A2Evidence(bundle.f2p_tests, bundle.p2p_tests)
 
     def _wrap(report: VerificationReport, *, force_inofficial: bool = False) -> Dict[str, Any]:
         official_ok = (
@@ -1670,7 +1749,7 @@ def grade_a2_patch(
             "policy_overridden": policy_overridden,
             "official_eligible": official_ok,
             "candidate_path": str(cand_p),
-            **report.to_dict(),
+            **evidence.render(report),
         }
 
     if active_sandbox.mode == "docker":
@@ -1915,6 +1994,7 @@ def grade_a2_patch(
             sandbox,
             bundle.test_command,
             bundle.f2p_tests,
+            selector_outcomes=evidence.suites["f2p"],
             test_deadline_seconds=bud.test_deadline_seconds,
             checker_deadline=checker_deadline,
             sandbox_cfg=active_sandbox,
@@ -2015,6 +2095,7 @@ def grade_a2_patch(
                 sandbox,
                 bundle.test_command,
                 bundle.p2p_tests,
+                selector_outcomes=evidence.suites["p2p"],
                 test_deadline_seconds=bud.test_deadline_seconds,
                 checker_deadline=checker_deadline,
                 sandbox_cfg=active_sandbox,

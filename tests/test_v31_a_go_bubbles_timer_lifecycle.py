@@ -59,3 +59,9 @@ def test_only_fixing_start_still_loses_time(tmp_path):
     report = grade_paired_a2(TASK, partial)
     assert report["verdict"] == "FAIL" and report["counterexample"]["failed_suite"] == "f2p", report
     assert report["counterexample"]["returncode"] == 1
+    assert report["coverage"] == [] and report["stats"]["f2p_passed"] == 4
+    evidence = report["stats"]["selector_outcomes"]
+    assert {s for s, result in evidence["f2p"].items() if result == "FAIL"} == {
+        "proof/clock_test.go::TestLateReplay", "proof/clock_test.go::TestPrematureAlarm",
+    }
+    assert evidence["p2p"] == dict.fromkeys(META["a2"]["p2p_tests"], "NOT_RUN")

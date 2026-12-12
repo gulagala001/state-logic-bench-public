@@ -385,9 +385,8 @@ def score_run(protocol: dict, reports: list[dict], delta: BenchmarkSnapshot, par
     }
 
 
-def cohort_statistics(rows: list[dict], current: BenchmarkSnapshot, delta: BenchmarkSnapshot) -> dict:
-    """Audit only common, fully observed rosters. Retained tasks never fill missing answers."""
-    stats = {}
+def cohort_inputs(rows: list[dict], current: BenchmarkSnapshot, delta: BenchmarkSnapshot):
+    """Return the joint outcome matrices before computing any summary statistics."""
     new, active = task_tracks(delta), task_tracks(current)
     retained = active.keys() - new.keys()
     observed, combined = {}, {}
@@ -407,12 +406,18 @@ def cohort_statistics(rows: list[dict], current: BenchmarkSnapshot, delta: Bench
     def shared(tasks: dict, roster: dict) -> dict:
         return {tid: tr for tid, tr in tasks.items() if all(tid in obs for obs in roster.values())}
 
-    for name, tracks, roster, snapshot in (
+    return (
         ("delta", new, observed, delta),
         ("common", shared(new, observed), observed, delta),
         ("active", active, combined, current),
         ("overlap", shared(active, combined), combined, current),
-    ):
+    )
+
+
+def cohort_statistics(rows: list[dict], current: BenchmarkSnapshot, delta: BenchmarkSnapshot) -> dict:
+    """Audit only common, fully observed rosters. Retained tasks never fill missing answers."""
+    stats = {}
+    for name, tracks, roster, snapshot in cohort_inputs(rows, current, delta):
         matrix, intervals = {}, {}
         for model, outcomes in roster.items():
             if not tracks or not tracks.keys() <= outcomes.keys():

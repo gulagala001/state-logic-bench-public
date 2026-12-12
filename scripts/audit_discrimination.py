@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+from hashlib import sha256
 from itertools import combinations
 import json
 from pathlib import Path
@@ -186,7 +187,127 @@ def audit(data: dict) -> dict:
     }
 
 
-def from_runs(snapshot_path: Path, runs: list[str]) -> dict:
+def _contrast(tasks, observed):
+    """One family of exact, task-paired tests; no imputation of component codes."""
+    vectors = {name: [int(row[t]) for t in tasks] for name, row in sorted(observed.items())}
+    mixed = [t for t, col in zip(tasks, zip(*vectors.values()), strict=True) if len(set(col)) > 1]
+    pairs = []
+    for a, b in combinations(vectors, 2):
+        test = exact_mcnemar(vectors[a], vectors[b])
+        pairs.append({"model_a": a, "model_b": b, "wins_a": test["wins_a"], "wins_b": test["wins_b"],
+                      "p_exact": test["p_value_exact"]})
+    adjusted = 0.0
+    for i, pair in enumerate(sorted(pairs, key=lambda r: r["p_exact"])):
+        adjusted = min(1.0, max(adjusted, (len(pairs) - i) * pair["p_exact"]))
+        pair["p_holm"] = adjusted
+    return {"tasks": sorted(tasks), "different": sorted(mixed), "pairs": pairs,
+            "passed": {k: sum(v) for k, v in vectors.items()}}
+
+
+def release_contrasts():
+    """Recalculate only from the bundled public snapshot and observed scorecard."""
+    from sync_v3_results import CURRENT, DELTA, cohort_inputs, task_tracks
+
+    data = parse_json_str(DEFAULT.read_text(encoding="utf-8"))
+    current, delta = load_snapshot(CURRENT), load_snapshot(DELTA)
+    tasks, _ = _cohort(data)
+    if (data["snapshotSha256"] != current.snapshot_sha256 or data["deltaSha256"] != delta.snapshot_sha256
+            or tasks != task_tracks(delta)):
+        raise ValueError("Published scorecard differs from the release manifest")
+    result = {}
+    for name, tracks, rows, _ in cohort_inputs(data["models"], current, delta):
+        if name not in ("common", "overlap"):
+            continue
+        result[name] = _contrast(tracks, rows)
+        result[name]["without_track"] = {
+            tr: _contrast({t: v for t, v in tracks.items() if v != tr}, rows) for tr in PARTS
+        }
+    result["limits"] = [
+        "Holm adjusts all pairs within each displayed roster, not across sensitivity analyses.",
+        "Track omissions are exploratory. Overlap includes historical scores and mixed environments.",
+        "These are configuration gaps in a single trial; they do not demonstrate repeatability.",
+    ]
+    return result
+
+
+def replication(data: dict) -> dict:
+    """Compare configurations across matched rounds. Each task has one vote."""
+    rounds = data.get("rounds")
+    if not isinstance(rounds, list) or len(rounds) < 2 or "models" in data or "tasks" not in data:
+        raise ValueError("Expected at least two rounds with one shared task roster")
+    observations = []
+    for models in rounds:
+        tasks, rows = _cohort({"tasks": data["tasks"], "models": models})
+        if observations and rows.keys() != observations[0].keys():
+            raise ValueError("All rounds need the same configuration labels")
+        observations.append(rows)
+    common = [t for t in tasks if all("?" not in v[t] for row in observations for v in row.values())]
+    if not common:
+        raise ValueError("No complete task across all rounds")
+    scores, flips, totals = {}, {}, {}
+    for name in rows:
+        scores[name] = {t: [int(set(r[name][t]) == {"P"}) for r in observations] for t in common}
+        flips[name] = [t for t, v in scores[name].items() if len(set(v)) > 1]
+        totals[name] = [sum(values) for values in zip(*scores[name].values(), strict=True)]
+    pairs = []
+    for a, b in combinations(rows, 2):
+        diffs = {t: [x - y for x, y in zip(scores[a][t], scores[b][t], strict=True)] for t in common}
+        # A sign test over whole tasks, not over repeated grades or attempts.
+        signs = exact_mcnemar([int(sum(v) > 0) for v in diffs.values()],
+                              [int(sum(v) < 0) for v in diffs.values()])
+        pairs.append({
+            "model_a": a, "model_b": b,
+            "always_only_a": [t for t, v in diffs.items() if min(v) > 0],
+            "always_only_b": [t for t, v in diffs.items() if max(v) < 0],
+            "reversals": [t for t, v in diffs.items() if min(v) < 0 < max(v)],
+            "more_passes_a": signs["wins_a"], "more_passes_b": signs["wins_b"],
+            "ties": len(common) - signs["discordant"], "sign_test_p": signs["p_value_exact"],
+        })
+    return {
+        "round_count": len(rounds), "common": common, "excluded": sorted(set(tasks) - set(common)),
+        "by_round": totals, "changed_tasks": flips, "pairs": pairs,
+        "limits": [
+            "One paired comparison per task. Any missing part excludes that task from all rounds.",
+            "Exact two-sided sign tests omit ties and assume independent tasks. P-values are unadjusted.",
+            "Repeated observations do not establish equivalence, generalization or independence.",
+        ],
+    }
+
+
+def _read_run(root: Path, *, allow_shards: bool):
+    # A run is either a direct suite or a directory of independent per-task
+    # runs. Read original reports, never follow cache_source from report text.
+    roots = [root]
+    if allow_shards and not (root / "summary.json").exists():
+        roots = sorted(root.iterdir())
+    reports = []
+    sources = {}
+    config = None
+    for source in roots:
+        if source.is_symlink() or (source / "adjudication").exists() or any(
+                (source / p).is_symlink() for p in ("summary.json", "reports")):
+            raise ValueError("Requires direct runner outputs, not corrections or links")
+        summary = parse_json_str((source / "summary.json").read_text(encoding="utf-8"))
+        stats = summary["runner_stats"]
+        settings = (stats["runner_isolation_mode"], stats["contestant_timeout_seconds"],
+                    stats["sandbox"], stats["contestant_sandbox"])
+        current = (summary["snapshot_sha256"], summary["contestant"], settings)
+        if config is not None and config != current:
+            raise ValueError("Incompatible shards")
+        config = current
+        shard = load_reports_from_paths([source / "reports"])
+        _count(summary["total_reports"], len(shard), "total_reports")
+        if not shard:
+            raise ValueError("Empty run")
+        for rep in shard:
+            sources[rep["task_id"], rep["track"]] = source
+        reports.extend(shard)
+    if config is None:
+        raise ValueError("Missing runner evidence")
+    return (*config, reports, sources)
+
+
+def from_runs(snapshot_path: Path, runs: list[str], *, repeated: bool = False) -> dict:
     """Load complete, unadjusted runner outputs, without publishing paths or submission data."""
     snapshot = load_snapshot(snapshot_path)
     if any(entry.is_private_anchor for entry in snapshot.entries):
@@ -197,30 +318,22 @@ def from_runs(snapshot_path: Path, runs: list[str]) -> dict:
                        for part in (PARTS["A"] if tr == "A" else (tr,))}:
         raise ValueError("Ambiguous or unpaired task roster")
     symbols = {"PASS": "P", "FAIL": "F", "INVALID": "I", "INCONCLUSIVE": "?"}
-    contracts, rows, fingerprints = {}, {}, set()
+    contracts, rows, contestants = {}, defaultdict(list), {}
+    log_digests = set()
     policy = None
     for run in runs:
         name, _, path = run.partition("=")
-        if not _label(name) or not path or name in rows:
+        if not _label(name) or not path or (not repeated and name in rows):
             raise ValueError("Expected distinct NAME=RUN_ROOT labels")
-        root = Path(path)
-        if (root / "adjudication").exists() or any((root / p).is_symlink() for p in ("summary.json", "reports")):
-            raise ValueError("Requires direct runner outputs, not corrections or links")
-        summary = parse_json_str((root / "summary.json").read_text(encoding="utf-8"))
-        contestant = summary["contestant"]
+        digest, contestant, settings, reports, sources = _read_run(Path(path), allow_shards=repeated)
         fp = contestant["fingerprint"]
-        if (summary["snapshot_sha256"] != snapshot.snapshot_sha256 or fp in fingerprints
-                or not re.fullmatch("[0-9a-f]{64}", fp)):
-            raise ValueError("Snapshot mismatch or duplicate contestant")
-        fingerprints.add(fp)
-        stats = summary["runner_stats"]
-        settings = (stats["runner_isolation_mode"], stats["contestant_timeout_seconds"], stats["sandbox"],
-                    stats["contestant_sandbox"])
+        if (digest != snapshot.snapshot_sha256 or not re.fullmatch("[0-9a-f]{64}", fp)
+                or any(key != name and item["fingerprint"] == fp for key, item in contestants.items())
+                or contestants.setdefault(name, contestant) != contestant):
+            raise ValueError("Snapshot mismatch, duplicate contestant or changed configuration")
         if policy is not None and settings != policy:
             raise ValueError("Mixed runner or grading policy")
         policy = settings
-        reports = load_reports_from_paths([root / "reports"])
-        _count(summary["total_reports"], len(reports), "total_reports")
         summarize_reports(reports, expected_roster=roster, require_content_digest=True, track_a_joint=True,
                           track_c_joint_profiles=DEFAULT_TRACK_C_JOINT_PROFILES)
         parts, invocations = {}, {}
@@ -228,7 +341,7 @@ def from_runs(snapshot_path: Path, runs: list[str]) -> dict:
             tid, track, meta = rep["task_id"], rep["track"], rep["runner_meta"]
             part = rep.get("program_profile") or rep.get("http_profile") or track
             isolation = ("in_process_formal" if track == "A1" and rep.get("a1_mode") != "exec_repro"
-                         else stats["sandbox"]["isolation_mode"])
+                         else settings[2]["isolation_mode"])
             if (part not in PARTS[tasks[tid]] or rep.get("policy_overridden")
                     or meta["sandbox_isolation_mode"] != isolation
                     or meta["runner_isolation_mode"] != policy[0]
@@ -237,6 +350,20 @@ def from_runs(snapshot_path: Path, runs: list[str]) -> dict:
                            for key in ("model", "harness", "version", "fingerprint"))):
                 raise ValueError("Mixed contestant settings or invalid grading component")
             parts[tid, part] = symbols[rep["verdict"]]
+            if repeated and (track != "C" or part == "functional"):
+                # Reject an archive replay as a second attempt, even if copied
+                # to a new path. Identical answers alone do not imply reuse.
+                folder = "C_functional" if track == "C" else track
+                source = sources[tid, track]
+                log = source / "logs" / folder / f"{tid}.log"
+                if (meta.get("cached") is not False or meta.get("cache_source")
+                        or log.resolve() != source.resolve() / "logs" / folder / f"{tid}.log"
+                        or not log.is_file() or not log.stat().st_size):
+                    raise ValueError("Missing original generation record")
+                key = (tid, track, sha256(log.read_bytes()).digest())
+                if key in log_digests:
+                    raise ValueError("Duplicate generation record")
+                log_digests.add(key)
             outcome = meta["contestant_outcome"]
             if invocations.setdefault((tid, track), outcome) != outcome:
                 raise ValueError("Conflicting outcomes for one invocation")
@@ -257,9 +384,14 @@ def from_runs(snapshot_path: Path, runs: list[str]) -> dict:
             if (type(revision) is not int or revision < 1
                     or contracts.setdefault((tid, part), contract) != contract):
                 raise ValueError("Inconsistent verifier versions")
-        rows[name] = {tid: "".join(parts[tid, p] for p in PARTS[tr]) for tid, tr in tasks.items()}
-    return {"tasks": tasks, "models": [{"id": k, "outcomes": v} for k, v in rows.items()],
-            "snapshot_sha256": snapshot.snapshot_sha256}
+        codes = {tid: "".join(parts[tid, p] for p in PARTS[tr]) for tid, tr in tasks.items()}
+        rows[name].append({"id": name, "outcomes": codes})
+    data = {"tasks": tasks, "snapshot_sha256": snapshot.snapshot_sha256}
+    if repeated:
+        data["rounds"] = [list(group) for group in zip(*rows.values(), strict=True)]
+    else:
+        data["models"] = [group[0] for group in rows.values()]
+    return data
 
 
 def main():
@@ -269,12 +401,23 @@ def main():
     parser.add_argument("--snapshot", type=Path, help="public snapshot for complete runner outputs")
     parser.add_argument("--run", action="append", metavar="NAME=RUN_ROOT",
                         help="repeat for each configuration; requires --snapshot instead of JSON")
+    parser.add_argument("--repeated", action="store_true",
+                        help="match each label's first, second, ... fresh run; requires original local logs")
+    parser.add_argument("--release", action="store_true",
+                        help="rebuild v3 shared and historical contrasts, with Holm and leave-one-track-out checks")
     args = parser.parse_args()
+    if args.release:
+        if args.input or args.snapshot or args.run or args.repeated:
+            parser.error("--release only uses the bundled public data")
+        print(json.dumps(release_contrasts(), indent=2, allow_nan=False))
+        return
+    if args.repeated and not args.run:
+        parser.error("--repeated requires --run")
     if args.snapshot or args.run:
         if args.input or not args.snapshot or len(args.run or []) < 2:
             parser.error("use either a scorecard or --snapshot with at least two --run NAME=RUN_ROOT")
         try:
-            data = from_runs(args.snapshot, args.run)
+            data = from_runs(args.snapshot, args.run, repeated=args.repeated)
         except (OSError, ValueError, IRValidationError, KeyError, TypeError, AttributeError):
             # Loader errors can include raw report values and local paths.
             parser.error("invalid runner evidence: check snapshot, complete reports, settings, digests and revisions")
@@ -284,10 +427,10 @@ def main():
         except (OSError, UnicodeError, IRValidationError) as exc:
             parser.error(str(exc))
     try:
-        report = audit(data)
+        report = replication(data) if isinstance(data, dict) and "rounds" in data else audit(data)
     except ValueError as exc:
         parser.error(str(exc))
-    if args.run:
+    if args.run or ("rounds" in data and "snapshot_sha256" in data):
         report["snapshot_sha256"] = data["snapshot_sha256"]
     print(json.dumps(report, ensure_ascii=False, indent=2, allow_nan=False))
 

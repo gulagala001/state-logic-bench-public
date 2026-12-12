@@ -12,7 +12,7 @@ The public v3 release contains **48 active problems** (16 per track) and 42
 archived problems. In the 12-problem delta, agents passed the understanding
 test but missed the independent fix seven times. Only nine problems have
 outcomes for all five configurations. These single trials do **not** establish
-a reliable model ranking.
+a reliable model ranking. [What separates these configurations?](docs/discrimination.md)
 
 | Track | What the agent gets | What a pass means |
 | --- | --- | --- |
@@ -115,7 +115,7 @@ uv run --frozen slb summarize \
 `uv run --frozen python scripts/audit_discrimination.py` compares only the v3
 tasks with results from every configuration. It reads the checked-in
 [scorecard](web/src/data/v3Results.json); no private archive or model is required.
-For your own reports, see `slb summarize --help`, `slb profile --help` and
+For repeated trials, see the [independent replication protocol](docs/discrimination.md). For your own reports, see `slb summarize --help`, `slb profile --help` and
 `slb audit-stats --help`.
 
 From `web/`, run `npm ci`, `npm run check:tasks`, then `npm run build` or

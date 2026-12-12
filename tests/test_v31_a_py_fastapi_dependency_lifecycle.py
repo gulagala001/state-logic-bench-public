@@ -94,3 +94,7 @@ def test_http_only_fix_is_not_a_complete_repair(tmp_path):
     report = grade_paired_a2(TASK, candidate)
     assert (report["verdict"], report["error_kind"]) == ("FAIL", "A2_F2P_FAIL"), report
     assert "test_websocket_preflight_unwinds_prior_loan" in report["counterexample"]["stdout_tail"]
+    assert report["stats"]["f2p_passed"] == 5 and not report["coverage"]
+    evidence = report["stats"]["selector_outcomes"]
+    assert evidence["f2p"]["tests/test_lifetime.py::test_websocket_preflight_unwinds_prior_loan"] == "FAIL"
+    assert set(evidence["p2p"].values()) == {"NOT_RUN"}

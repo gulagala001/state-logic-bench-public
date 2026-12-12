@@ -91,5 +91,12 @@ def test_incomplete_or_overeager_repairs_are_rejected(defect, suite, tmp_path):
     report = grade_paired_a2(TASK, partial)
     assert report["verdict"] == "FAIL" and report["counterexample"]["failed_suite"] == suite, report
     assert report["counterexample"]["returncode"] == 1
+    evidence = report["stats"]["selector_outcomes"]
+    assert report["stats"][f"{suite}_passed"] == len(META["a2"][f"{suite}_tests"]) - 1
+    failure = "unmount_warms_cache" if suite == "p2p" else "page_request_does_not_publish_after_cancel"
+    assert evidence[suite][f"slb-tests/feed.test.ts::{failure}"] == "FAIL"
     if suite == "p2p":
         assert report["stats"]["f2p_passed"] == 8
+        assert report["coverage"] == ["A2_F2P(8/8)"]
+    else:
+        assert set(evidence["p2p"].values()) == {"NOT_RUN"}
