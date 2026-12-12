@@ -1,0 +1,77 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a31_go_bubbles_timer_lifecycle",
+  "origin_date": "2026-11-20",
+  "family": "oss_bubbles_timer_lifecycle",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "1c808f4ab3790611b6a0e102e3bef79d2fe6a231",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "charmbracelet/bubbles",
+    "upstream_pr": 1012,
+    "upstream_url": "https://github.com/charmbracelet/bubbles/pull/1012",
+    "related_pr": "https://github.com/charmbracelet/bubbles/pull/922",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "base_commit": "7887706da59c5d2ae9c833c8186b2cb18ebfe1e5",
+    "merge_commit": "bf2f980607381f2e514a631e794c108290711ec0",
+    "production_files": [
+      "timer/timer.go"
+    ],
+    "freeze_recipe": "Complete tree before #922 with go mod vendor (Go 1.26.11), one parentless commit. Combined production diff through #1012 for timer/timer.go only. Exercises redundant scheduling and delayed subsequent callback delivery. Initial untagged callbacks outside replay contract."
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "mode": "exec_repro",
+    "repro_target_path": "timer/slb_repro_test.go",
+    "repro_test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-timeout=30s"
+    ],
+    "repro_test_selector": "timer/slb_repro_test.go::TestSLBTimerReplay",
+    "reference_repro_path": "a1_reference_repro_test.go"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "proof/clock_test.go::TestAlreadyActive",
+      "proof/clock_test.go::TestPause",
+      "proof/clock_test.go::TestRepeatResume",
+      "proof/clock_test.go::TestLateReplay",
+      "proof/clock_test.go::TestPrematureAlarm",
+      "proof/clock_test.go::TestExpiredStart"
+    ],
+    "p2p_tests": [
+      "proof/clock_test.go::TestOtherTimer",
+      "proof/clock_test.go::TestResumeProgress",
+      "proof/clock_test.go::TestAlarm",
+      "proof/clock_test.go::TestPausedInput"
+    ],
+    "test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-timeout=30s"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 90.0,
+      "max_wall_seconds": 300.0
+    }
+  }
+}

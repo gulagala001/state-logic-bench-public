@@ -1,0 +1,123 @@
+diff --git a/tornado/http1connection.py b/tornado/http1connection.py
+index 853c2e12e4..95c9ea5f51 100644
+--- a/tornado/http1connection.py
++++ b/tornado/http1connection.py
+@@ -106,17 +106,30 @@ def __init__(
+         max_body_size: int | None = None,
+         body_timeout: float | None = None,
+         decompress: bool = False,
++        idle_connection_timeout: float | None = None,
+     ) -> None:
+         """
+         :arg bool no_keep_alive: If true, always close the connection after
+             one request.
+         :arg int chunk_size: how much data to read into memory at once
+         :arg int max_header_size:  maximum amount of data for HTTP headers
+-        :arg float header_timeout: how long to wait for all headers (seconds)
++        :arg float header_timeout: how long to wait for all headers (seconds),
++            from the first byte of the message. Without
++            ``idle_connection_timeout``, this also includes the wait for the
++            first byte.
++        :arg float idle_connection_timeout: how long to wait for the first
++            byte of a message (seconds). `.HTTPServer` sets this, so that an
++            idle kept-alive connection can wait longer than a client may take
++            to send its headers. `.SimpleAsyncHTTPClient` doesn't, since it
++            doesn't reuse connections, so one timeout covers the whole wait
++            for a response's headers.
+         :arg int max_body_size: maximum amount of data for body
+         :arg float body_timeout: how long to wait while reading body (seconds)
+         :arg bool decompress: if true, decode incoming
+             ``Content-Encoding: gzip``
++
++        .. versionchanged:: 6.7
++           Added ``idle_connection_timeout``.
+         """
+         self.no_keep_alive = no_keep_alive
+         self.chunk_size = chunk_size or 65536
+@@ -125,6 +138,7 @@ def __init__(
+         self.max_body_size = max_body_size
+         self.body_timeout = body_timeout
+         self.decompress = decompress
++        self.idle_connection_timeout = idle_connection_timeout
+ 
+ 
+ class HTTP1Connection(httputil.HTTPConnection):
+@@ -223,6 +237,29 @@ async def _read_message_inner(
+     ) -> bool:
+         need_delegate_close = False
+         try:
++            if self.params.idle_connection_timeout is not None:
++                # Wait for the first byte separately, so that the header
++                # timeout starts when the message does. The lookahead matches
++                # an empty string once any byte is buffered, so nothing is
++                # consumed. ([\s\S] matches any byte; "." would not match a
++                # newline, which may come first since blank lines before a
++                # request are allowed.)
++                first_byte = self.stream.read_until_regex(rb"(?=[\s\S])")
++                if _is_done(first_byte):
++                    # Data was already buffered (as for pipelined requests),
++                    # so skip the cost of setting up a timeout.
++                    await first_byte
++                else:
++                    try:
++                        await gen.with_timeout(
++                            self.stream.io_loop.time()
++                            + self.params.idle_connection_timeout,
++                            first_byte,
++                            quiet_exceptions=iostream.StreamClosedError,
++                        )
++                    except TimeoutError:
++                        self.close()
++                        return False
+             header_future = self.stream.read_until_regex(
+                 b"\r?\n\r?\n", max_bytes=self.params.max_header_size
+             )
+diff --git a/tornado/httpserver.py b/tornado/httpserver.py
+index 6e46b4f623..f583252828 100644
+--- a/tornado/httpserver.py
++++ b/tornado/httpserver.py
+@@ -66,6 +66,14 @@ class HTTPServer(TCPServer, Configurable, httputil.HTTPServerConnectionDelegate)
+     argument.  These hosts will be skipped when parsing the ``X-Forwarded-For``
+     header.
+ 
++    ``idle_connection_timeout`` (default one hour) is how long a connection
++    may wait for the first byte of a request, either when it is new or
++    between requests on a kept-alive connection. Once the first byte has
++    arrived, the rest of the headers must arrive within ``header_timeout``
++    (default 60 seconds), so a client that sends its headers slowly can't
++    hold a connection for as long as an idle one. ``body_timeout`` limits the
++    time to read the body (by default it is unlimited).
++
+     To make this server serve SSL traffic, send the ``ssl_options`` keyword
+     argument with an `ssl.SSLContext` object. For compatibility with older
+     versions of Python ``ssl_options`` may also be a dictionary of keyword
+@@ -146,6 +154,11 @@ async def post_fork_main():
+ 
+     .. versionchanged:: 5.0
+        The ``io_loop`` argument has been removed.
++
++    .. versionchanged:: 6.7
++       Added the ``header_timeout`` argument. Previously,
++       ``idle_connection_timeout`` was the time limit for the whole header
++       block, so a request's headers could take up to an hour by default.
+     """
+ 
+     def __init__(self, *args: Any, **kwargs: Any) -> None:
+@@ -174,6 +187,7 @@ def initialize(
+         max_body_size: int | None = None,
+         max_buffer_size: int | None = None,
+         trusted_downstream: list[str] | None = None,
++        header_timeout: float | None = None,
+     ) -> None:
+         # This method's signature is not extracted with autodoc
+         # because we want its arguments to appear on the class
+@@ -186,7 +200,8 @@ def initialize(
+             decompress=decompress_request,
+             chunk_size=chunk_size,
+             max_header_size=max_header_size,
+-            header_timeout=idle_connection_timeout or 3600,
++            idle_connection_timeout=idle_connection_timeout or 3600,
++            header_timeout=header_timeout or 60,
+             max_body_size=max_body_size,
+             body_timeout=body_timeout,
+             no_keep_alive=no_keep_alive,

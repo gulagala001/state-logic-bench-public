@@ -1,0 +1,264 @@
+diff --git a/tests/test_slb_httpserver_header_idle_timeout.py b/tests/test_slb_httpserver_header_idle_timeout.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_slb_httpserver_header_idle_timeout.py
+@@ -0,0 +1,259 @@
++"""HTTP/1.1 timeout contract exercised through public APIs and loopback sockets."""
++from __future__ import annotations
++
++import asyncio
++import socket
++from contextlib import asynccontextmanager
++from functools import wraps
++
++from tornado import httputil
++from tornado.http1connection import HTTP1Connection, HTTP1ConnectionParameters
++from tornado.httpserver import HTTPServer
++from tornado.iostream import IOStream
++from tornado.netutil import bind_sockets
++
++
++HOST = "127.0.0.1"
++IO_BOUND = 1.5
++PART = b"GET /first HTTP/1.1\r\n"
++END = b"Host: localhost\r\n\r\n"
++GET = PART + END
++POST = (
++    b"POST /first HTTP/1.1\r\nHost: localhost\r\n"
++    b"Expect: 100-continue\r\nContent-Length: 1\r\n\r\n"
++)
++CONTINUE = b"HTTP/1.1 100 (Continue)\r\n\r\n"
++
++
++def on_loop(test):
++    @wraps(test)
++    def run():
++        asyncio.run(test())
++
++    return run
++
++
++async def send(writer, data):
++    writer.write(data)
++    await asyncio.wait_for(writer.drain(), IO_BOUND)
++
++
++async def read_headers(reader):
++    return await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), IO_BOUND)
++
++
++async def read_response(reader, expected):
++    raw = await read_headers(reader)
++    status, lines = raw.decode("latin1").split("\r\n", 1)
++    assert status == "HTTP/1.1 200 OK", raw
++    size = int(httputil.HTTPHeaders.parse(lines)["Content-Length"])
++    assert size == len(expected), raw
++    assert await asyncio.wait_for(reader.readexactly(size), IO_BOUND) == expected
++
++
++async def expect_eof(reader, upper_bound=0.65):
++    assert await asyncio.wait_for(reader.read(1), upper_bound) == b""
++
++
++@asynccontextmanager
++async def server_peer(**options):
++    def reply(request):
++        payload = request.path.encode("ascii") + request.body
++        request.connection.write_headers(
++            httputil.ResponseStartLine("HTTP/1.1", 200, "OK"),
++            httputil.HTTPHeaders({"Content-Length": str(len(payload))}),
++            payload,
++        )
++        request.connection.finish()
++
++    server = HTTPServer(reply, **options)
++    sockets = bind_sockets(0, HOST, family=socket.AF_INET)
++    server.add_sockets(sockets)
++    try:
++        reader, writer = await asyncio.wait_for(
++            asyncio.open_connection(HOST, sockets[0].getsockname()[1]), IO_BOUND
++        )
++        try:
++            yield reader, writer
++        finally:
++            writer.close()
++            await asyncio.wait_for(writer.wait_closed(), IO_BOUND)
++    finally:
++        server.stop()
++        await asyncio.wait_for(server.close_all_connections(), IO_BOUND)
++
++
++@on_loop
++async def test_idle_before_first_and_next_request_can_outlast_header_limit():
++    async with server_peer(idle_connection_timeout=2, header_timeout=0.16) as (reader, writer):
++        for _ in range(2):
++            await asyncio.sleep(0.34)
++            await send(writer, PART)
++            await asyncio.sleep(0.03)
++            await send(writer, END)
++            await read_response(reader, b"/first")
++
++
++@on_loop
++async def test_stalled_first_header_after_leading_newline_uses_header_limit():
++    async with server_peer(idle_connection_timeout=2, header_timeout=0.14) as (reader, writer):
++        # A blank line before a request is allowed, and its first byte counts.
++        await send(writer, b"\n")
++        await expect_eof(reader)
++
++
++@on_loop
++async def test_next_header_progress_does_not_extend_its_total_budget():
++    async with server_peer(idle_connection_timeout=2, header_timeout=0.38) as (reader, writer):
++        await send(writer, GET)
++        await read_response(reader, b"/first")
++        await send(writer, PART)
++        await asyncio.sleep(0.11)
++        await send(writer, b"Host: localhost\r\n")
++        await asyncio.sleep(0.11)
++        await send(writer, b"X-Progress: still incomplete\r\n")
++        # The total budget expires ~0.16s after the last fragment; a reset
++        # would allow another ~0.38s. Leave slack on both sides of the cutoff.
++        await expect_eof(reader, 0.27)
++
++
++@on_loop
++async def test_idle_limit_still_closes_when_shorter_than_header_limit():
++    async with server_peer(idle_connection_timeout=0.18, header_timeout=2) as (reader, writer):
++        await send(writer, GET)
++        await read_response(reader, b"/first")
++        await expect_eof(reader)
++
++
++@on_loop
++async def test_headers_may_finish_past_short_idle_limit_with_header_timeout_omitted():
++    async with server_peer(idle_connection_timeout=0.50) as (reader, writer):
++        await asyncio.sleep(0.24)
++        await send(writer, PART)
++        await asyncio.sleep(0.45)
++        await send(writer, END)
++        await read_response(reader, b"/first")
++
++
++@on_loop
++async def test_header_timeout_does_not_cut_off_request_body():
++    async with server_peer(idle_connection_timeout=2, header_timeout=0.14, body_timeout=1) as (
++        reader, writer
++    ):
++        await send(writer, POST)
++        assert await read_headers(reader) == CONTINUE
++        await asyncio.sleep(0.33)
++        await send(writer, b"b")
++        await read_response(reader, b"/firstb")
++
++
++@on_loop
++async def test_silent_keep_alive_expires_with_header_timeout_omitted():
++    async with server_peer(idle_connection_timeout=0.18) as (reader, writer):
++        await send(writer, GET)
++        await read_response(reader, b"/first")
++        await expect_eof(reader)
++
++
++@on_loop
++async def test_pipelined_requests_preserve_boundaries_and_connection_close():
++    async with server_peer() as (reader, writer):
++        await send(writer, GET + (
++            b"\r\nGET /second HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
++        ))
++        await read_response(reader, b"/first")
++        await read_response(reader, b"/second")
++        await expect_eof(reader)
++
++
++@on_loop
++async def test_body_timeout_still_ends_a_stalled_body():
++    async with server_peer(idle_connection_timeout=2, body_timeout=0.16) as (reader, writer):
++        await send(writer, POST)
++        assert await read_headers(reader) == CONTINUE
++        await expect_eof(reader)
++
++
++@on_loop
++async def test_max_header_size_still_closes_the_connection():
++    async with server_peer(max_header_size=128, idle_connection_timeout=2) as (reader, writer):
++        await send(writer, PART + b"Host: localhost\r\nX-Size: " + b"a" * 160 + b"\r\n\r\n")
++        await expect_eof(reader)
++
++
++class ResponseObserver(httputil.HTTPMessageDelegate):
++    def __init__(self):
++        self.codes = []
++        self.finished = False
++
++    def headers_received(self, start_line, headers):
++        self.codes.append(start_line.code)
++
++    def finish(self):
++        self.finished = True
++
++
++@asynccontextmanager
++async def response_peer(**options):
++    parameters = HTTP1ConnectionParameters(**options)
++    peers = asyncio.Queue()
++    listener = await asyncio.start_server(lambda r, w: peers.put_nowait((r, w)), HOST, 0)
++    stream = IOStream(socket.socket())
++    try:
++        await asyncio.wait_for(stream.connect(listener.sockets[0].getsockname()), IO_BOUND)
++        reader, writer = await asyncio.wait_for(peers.get(), IO_BOUND)
++        try:
++            conn = HTTP1Connection(stream, is_client=True, params=parameters)
++            await asyncio.wait_for(conn.write_headers(
++                httputil.RequestStartLine("GET", "/", "HTTP/1.1"),
++                httputil.HTTPHeaders({"Host": "localhost"}),
++            ), IO_BOUND)
++            conn.finish()
++            assert (await read_headers(reader)).startswith(b"GET / HTTP/1.1\r\n")
++            observer = ResponseObserver()
++            read = asyncio.ensure_future(conn.read_response(observer))
++            try:
++                yield observer, read, reader, writer
++            finally:
++                if not read.done():
++                    read.cancel()
++                await asyncio.gather(read, return_exceptions=True)
++        finally:
++            writer.close()
++            await asyncio.wait_for(writer.wait_closed(), IO_BOUND)
++    finally:
++        stream.close()
++        listener.close()
++        await listener.wait_closed()
++
++
++@on_loop
++async def test_client_mode_uses_independent_budgets_when_both_options_are_set():
++    options = dict(idle_connection_timeout=2, header_timeout=0.14)
++    async with response_peer(**options) as (observer, read, _, writer):
++        await asyncio.sleep(0.33)
++        assert not read.done()
++        await send(writer, b"HTTP/1.1 204 No Content\r\n\r\n")
++        assert await asyncio.wait_for(read, IO_BOUND) is True
++        assert observer.codes == [204] and observer.finished
++    async with response_peer(**options) as (observer, read, reader, writer):
++        await send(writer, b"HTTP/1.1 204 No Content\r\n")
++        await expect_eof(reader)
++        assert await asyncio.wait_for(read, IO_BOUND) is False
++        assert not observer.codes and not observer.finished
++
++
++@on_loop
++async def test_client_mode_idle_limit_applies_even_without_a_header_limit():
++    async with response_peer(idle_connection_timeout=0.16) as (observer, read, reader, _):
++        await expect_eof(reader)
++        assert await asyncio.wait_for(read, IO_BOUND) is False
++        assert not observer.codes and not observer.finished
++
++
++@on_loop
++async def test_client_mode_header_only_limit_includes_wait_for_first_byte():
++    async with response_peer(header_timeout=0.16) as (observer, read, reader, _):
++        await expect_eof(reader)
++        assert await asyncio.wait_for(read, IO_BOUND) is False
++        assert not observer.codes and not observer.finished

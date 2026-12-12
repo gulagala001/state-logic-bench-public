@@ -1,0 +1,83 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "typescript",
+  "task_id": "a30_oss_zod_union_shared_issue_coalesce",
+  "origin_date": "2026-11-22",
+  "family": "oss_zod_union_shared_issue_coalesce",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "68792ce2d57adc0b726a4d7f230bc40ab55ce44b",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "colinhacks/zod",
+    "upstream_pr": 6772,
+    "upstream_title": "fix(v4): report an issue every union option shares once, beside the union",
+    "upstream_url": "https://github.com/colinhacks/zod/pull/6772",
+    "merged_at": "2026-11-22T20:43:42Z",
+    "base_commit": "2a343ed2a4ffbea73fb83862ee1e317662292481",
+    "pr_head_commit": "8fe17ca883dbfaba4db944bff46bd82a99cd4d6f",
+    "merge_commit": "43f0ef43ff7ce8042f02ed92f21a6420ebe47aaa",
+    "merge_first_parent": "5c2b41f2d6f0f5b1fed1bfd66165b74580d60b82",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "packages/zod/src/v4/core/schemas.ts"
+    ],
+    "freeze_recipe": "Parentless snapshot of packages/zod/src and LICENSE from the merge first parent (includes #6768), plus the offline Node source resolver from a23. The source subtree is unchanged (Git tree 33c679064dd04a9290d1765a03e9a30fafe6328f). The reference patch is the production diff from that parent to the merge, not from the PR base."
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "mode": "exec_repro",
+    "repro_target_path": "slb-tests/slb-a1-repro.test.ts",
+    "repro_test_command": [
+      "node",
+      "--experimental-transform-types",
+      "--import=./slb-tests/resolve-zod-source.mjs",
+      "--test"
+    ],
+    "repro_test_selector": "slb-tests/slb-a1-repro.test.ts::repro_shared_union_issue_coalescing",
+    "reference_repro_path": "a1_reference_repro_test.ts"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "slb-tests/zod-union-shared-issue.test.ts::three_way_union_retains_exact_option_residuals",
+      "slb-tests/zod-union-shared-issue.test.ts::closest_option_reports_only_common_failures",
+      "slb-tests/zod-union-shared-issue.test.ts::recursive_union_reports_one_choice_per_failing_level",
+      "slb-tests/zod-union-shared-issue.test.ts::shared_cycle_reports_one_diagnostic_with_original_input",
+      "slb-tests/zod-union-shared-issue.test.ts::async_xor_coalesces_only_when_no_option_matches",
+      "slb-tests/zod-union-shared-issue.test.ts::wide_options_keep_ambiguous_field_paths_distinct",
+      "slb-tests/zod-union-shared-issue.test.ts::promoted_check_keeps_enclosing_refinement_live"
+    ],
+    "p2p_tests": [
+      "slb-tests/zod-union-shared-issue.test.ts::pairwise_agreement_is_not_unanimity",
+      "slb-tests/zod-union-shared-issue.test.ts::same_message_and_path_do_not_erase_distinct_constraints",
+      "slb-tests/zod-union-shared-issue.test.ts::nested_choices_with_different_alternatives_remain_separate",
+      "slb-tests/zod-union-shared-issue.test.ts::one_type_matching_option_keeps_its_own_check_failure",
+      "slb-tests/zod-union-shared-issue.test.ts::successful_union_keeps_first_matching_output",
+      "slb-tests/zod-union-shared-issue.test.ts::exclusive_union_preserves_match_results"
+    ],
+    "test_command": [
+      "node",
+      "--experimental-transform-types",
+      "--import=./slb-tests/resolve-zod-source.mjs",
+      "--test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

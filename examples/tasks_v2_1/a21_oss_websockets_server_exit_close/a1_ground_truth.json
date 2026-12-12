@@ -1,0 +1,384 @@
+{
+  "scenarios": {
+    "sync_stop_open": {
+      "base_outcome": "OPEN_AFTER_STOP",
+      "fixed_outcome": "GOING_AWAY_HANDSHAKE",
+      "violates_contract": true
+    },
+    "sync_context_exit_open": {
+      "base_outcome": "OPEN_AFTER_STOP",
+      "fixed_outcome": "GOING_AWAY_HANDSHAKE",
+      "violates_contract": true
+    },
+    "sync_pending_upgrade": {
+      "base_outcome": "UPGRADE_ACCEPTED",
+      "fixed_outcome": "UPGRADE_REJECTED_503",
+      "violates_contract": true
+    },
+    "sync_wait_for_handler": {
+      "base_outcome": "RETURNED_WITH_HANDLER_RUNNING",
+      "fixed_outcome": "WAITED_FOR_HANDLER",
+      "violates_contract": true
+    },
+    "sync_empty_stop": {
+      "base_outcome": "LISTENER_STOPPED",
+      "fixed_outcome": "LISTENER_STOPPED",
+      "violates_contract": false
+    },
+    "sync_peer_close": {
+      "base_outcome": "PEER_CLOSE_HANDSHAKE",
+      "fixed_outcome": "PEER_CLOSE_HANDSHAKE",
+      "violates_contract": false
+    },
+    "async_stop_open": {
+      "base_outcome": "GOING_AWAY_HANDSHAKE",
+      "fixed_outcome": "GOING_AWAY_HANDSHAKE",
+      "violates_contract": false
+    },
+    "async_pending_upgrade": {
+      "base_outcome": "UPGRADE_REJECTED_503",
+      "fixed_outcome": "UPGRADE_REJECTED_503",
+      "violates_contract": false
+    },
+    "async_wait_for_handler": {
+      "base_outcome": "WAITED_FOR_HANDLER",
+      "fixed_outcome": "WAITED_FOR_HANDLER",
+      "violates_contract": false
+    },
+    "async_listener_only": {
+      "base_outcome": "DRAINED_AFTER_PEER_CLOSE",
+      "fixed_outcome": "DRAINED_AFTER_PEER_CLOSE",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "sync_listener": [
+      "server.Server.socket",
+      "sync.server.Server.socket",
+      "websockets.sync.server.Server.socket",
+      "src.websockets.sync.server.Server.socket",
+      "self.socket",
+      "Server.socket"
+    ],
+    "sync_accept_wakeup": [
+      "Server.shutdown_watcher",
+      "server.Server.shutdown_watcher",
+      "sync.server.Server.shutdown_watcher",
+      "websockets.sync.server.Server.shutdown_watcher",
+      "src.websockets.sync.server.Server.shutdown_watcher",
+      "Server.shutdown_notifier",
+      "server.Server.shutdown_notifier",
+      "sync.server.Server.shutdown_notifier",
+      "websockets.sync.server.Server.shutdown_notifier",
+      "src.websockets.sync.server.Server.shutdown_notifier",
+      "shutdown_watcher",
+      "shutdown_notifier",
+      "self.shutdown_watcher",
+      "self.shutdown_notifier"
+    ],
+    "async_listener": [
+      "Server.server",
+      "server.Server.server",
+      "asyncio.server.Server.server",
+      "websockets.asyncio.server.Server.server",
+      "src.websockets.asyncio.server.Server.server",
+      "self.server"
+    ],
+    "async_connections_and_handlers": [
+      "Server.handlers",
+      "server.Server.handlers",
+      "asyncio.server.Server.handlers",
+      "websockets.asyncio.server.Server.handlers",
+      "src.websockets.asyncio.server.Server.handlers",
+      "handlers",
+      "self.handlers"
+    ],
+    "async_shutdown_task": [
+      "Server.close_task",
+      "server.Server.close_task",
+      "asyncio.server.Server.close_task",
+      "websockets.asyncio.server.Server.close_task",
+      "src.websockets.asyncio.server.Server.close_task",
+      "close_task",
+      "self.close_task"
+    ],
+    "async_shutdown_completion": [
+      "Server.closed_waiter",
+      "server.Server.closed_waiter",
+      "asyncio.server.Server.closed_waiter",
+      "websockets.asyncio.server.Server.closed_waiter",
+      "src.websockets.asyncio.server.Server.closed_waiter",
+      "closed_waiter",
+      "self.closed_waiter"
+    ],
+    "websocket_protocol_state": [
+      "Protocol.state",
+      "protocol.Protocol.state",
+      "websockets.protocol.Protocol.state",
+      "src.websockets.protocol.Protocol.state",
+      "Protocol._state",
+      "protocol.Protocol._state",
+      "websockets.protocol.Protocol._state",
+      "src.websockets.protocol.Protocol._state",
+      "protocol.state",
+      "self.protocol.state",
+      "ServerProtocol.state",
+      "websockets.server.ServerProtocol.state"
+    ]
+  },
+  "affected_entrypoints": {
+    "sync_accept_loop": [
+      "Server.serve_forever",
+      "server.Server.serve_forever",
+      "sync.server.Server.serve_forever",
+      "websockets.sync.server.Server.serve_forever",
+      "src.websockets.sync.server.Server.serve_forever",
+      "serve_forever"
+    ],
+    "sync_stop": [
+      "Server.shutdown",
+      "server.Server.shutdown",
+      "sync.server.Server.shutdown",
+      "websockets.sync.server.Server.shutdown",
+      "src.websockets.sync.server.Server.shutdown",
+      "shutdown"
+    ],
+    "sync_context_exit": [
+      "Server.__exit__",
+      "server.Server.__exit__",
+      "sync.server.Server.__exit__",
+      "websockets.sync.server.Server.__exit__",
+      "src.websockets.sync.server.Server.__exit__",
+      "__exit__"
+    ],
+    "async_stop": [
+      "server.Server.close",
+      "asyncio.server.Server.close",
+      "websockets.asyncio.server.Server.close",
+      "src.websockets.asyncio.server.Server.close"
+    ],
+    "async_stop_completion": [
+      "Server.wait_closed",
+      "server.Server.wait_closed",
+      "asyncio.server.Server.wait_closed",
+      "websockets.asyncio.server.Server.wait_closed",
+      "src.websockets.asyncio.server.Server.wait_closed"
+    ],
+    "sync_upgrade": [
+      "sync.server.ServerConnection.handshake",
+      "websockets.sync.server.ServerConnection.handshake",
+      "src.websockets.sync.server.ServerConnection.handshake"
+    ],
+    "async_upgrade": [
+      "asyncio.server.ServerConnection.handshake",
+      "websockets.asyncio.server.ServerConnection.handshake",
+      "src.websockets.asyncio.server.ServerConnection.handshake"
+    ]
+  },
+  "state_machine": {
+    "entity": "websocket_server_connection",
+    "required_states": [
+      "LISTENING_UPGRADE_PENDING",
+      "STOPPED_UPGRADE_PENDING",
+      "UPGRADE_REJECTED",
+      "LISTENING_OPEN",
+      "STOPPED_OPEN",
+      "STOPPED_CLOSING",
+      "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+      "STOPPED_WIRE_CLOSED_WAITING",
+      "RETURNED_EARLY_HANDLER_RUNNING",
+      "SHUTDOWN_COMPLETE"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "LISTENING_UPGRADE_PENDING",
+        "event": "finish_default_upgrade_while_listening",
+        "to_state": "LISTENING_OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_UPGRADE_PENDING",
+        "event": "sync_default_stop",
+        "to_state": "STOPPED_UPGRADE_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_UPGRADE_PENDING",
+        "event": "async_default_stop",
+        "to_state": "STOPPED_UPGRADE_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_UPGRADE_PENDING",
+        "event": "sync_finish_default_upgrade",
+        "to_state": "STOPPED_OPEN",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "STOPPED_UPGRADE_PENDING",
+        "event": "sync_finish_default_upgrade",
+        "to_state": "UPGRADE_REJECTED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "STOPPED_UPGRADE_PENDING",
+        "event": "async_finish_default_upgrade",
+        "to_state": "UPGRADE_REJECTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "sync_default_stop",
+        "to_state": "STOPPED_OPEN",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "sync_default_stop",
+        "to_state": "STOPPED_CLOSING",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "async_default_stop",
+        "to_state": "STOPPED_CLOSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "async_listener_only_stop",
+        "to_state": "STOPPED_OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_CLOSING",
+        "event": "acknowledge_server_close",
+        "to_state": "STOPPED_WIRE_CLOSED_WAITING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "peer_closes_normally",
+        "to_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_OPEN",
+        "event": "peer_closes_during_async_drain",
+        "to_state": "STOPPED_WIRE_CLOSED_WAITING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "sync_default_stop",
+        "to_state": "RETURNED_EARLY_HANDLER_RUNNING",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "sync_default_stop",
+        "to_state": "STOPPED_WIRE_CLOSED_WAITING",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "async_default_stop",
+        "to_state": "STOPPED_WIRE_CLOSED_WAITING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_WIRE_CLOSED_WAITING",
+        "event": "handler_returns",
+        "to_state": "SHUTDOWN_COMPLETE",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "STOPPED_UPGRADE_PENDING",
+        "event": "sync_finish_default_upgrade",
+        "to_state": "STOPPED_OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_UPGRADE_PENDING",
+        "event": "sync_finish_default_upgrade",
+        "to_state": "UPGRADE_REJECTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "sync_default_stop",
+        "to_state": "STOPPED_OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "sync_default_stop",
+        "to_state": "STOPPED_CLOSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "sync_default_stop",
+        "to_state": "RETURNED_EARLY_HANDLER_RUNNING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "sync_default_stop",
+        "to_state": "STOPPED_WIRE_CLOSED_WAITING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_UPGRADE_PENDING",
+        "event": "async_finish_default_upgrade",
+        "to_state": "STOPPED_OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "async_default_stop",
+        "to_state": "STOPPED_OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_OPEN",
+        "event": "async_listener_only_stop",
+        "to_state": "STOPPED_CLOSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_CLOSING",
+        "event": "acknowledge_server_close",
+        "to_state": "SHUTDOWN_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED_OPEN",
+        "event": "peer_closes_during_async_drain",
+        "to_state": "SHUTDOWN_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "async_default_stop",
+        "to_state": "RETURNED_EARLY_HANDLER_RUNNING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "async_default_stop",
+        "to_state": "SHUTDOWN_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+        "event": "sync_default_stop",
+        "to_state": "SHUTDOWN_COMPLETE",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "DEFAULT_SHUTDOWN_DRAINS_CONNECTIONS_AND_HANDLERS"
+  }
+}

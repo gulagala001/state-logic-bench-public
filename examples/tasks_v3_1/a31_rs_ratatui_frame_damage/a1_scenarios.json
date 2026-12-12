@@ -1,0 +1,61 @@
+{
+  "outcome_tokens": [
+    "NONE",
+    "W_0_1",
+    "W_0_1_3",
+    "W_1",
+    "W_1_3",
+    "W_5",
+    "W_5_6"
+  ],
+  "scenarios": [
+    {
+      "id": "plain",
+      "description": "Previous 2=森. Next 1=池."
+    },
+    {
+      "id": "moving_fill",
+      "description": "Previous 2=森. Next 1=池 with red background."
+    },
+    {
+      "id": "underline",
+      "description": "Previous 2=森 with UNDERLINED modifier. Next 1=池."
+    },
+    {
+      "id": "new_marker",
+      "description": "Previous 2=森. Next 1=池, 3=*."
+    },
+    {
+      "id": "stored_marker",
+      "description": "Previous 2=森, 3=*. Next 1=池, 3=*."
+    },
+    {
+      "id": "overlay",
+      "description": "Previous 2=森. Next 1=池 with red background; mark next 3 with Skip."
+    },
+    {
+      "id": "badge",
+      "description": "Previous 2=森. Next 1=O with blue background and ForcedWidth(2)."
+    },
+    {
+      "id": "ticker",
+      "description": "Previous 0=風 with red background, 2=森. Next 0=a, 1=池 with red background."
+    },
+    {
+      "id": "covered_head",
+      "description": "Previous 1=風, 2=森, 3=*. Next 1=池, 3=*."
+    },
+    {
+      "id": "unchanged",
+      "description": "Both frames have 0=風 with red background, 2=森."
+    },
+    {
+      "id": "next_row",
+      "description": "Height 2. Previous 5=雨, 6=q. Next 5=+, 6=q."
+    },
+    {
+      "id": "changed_row",
+      "description": "Height 2. Previous 5=雨, 6=q. Next 5=+, 6=v."
+    }
+  ]
+}

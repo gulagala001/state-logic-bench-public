@@ -1,0 +1,293 @@
+diff --git a/tests/test_slb_a2_smigrated_reset.py b/tests/test_slb_a2_smigrated_reset.py
+new file mode 100644
+index 0000000..99a7cbf
+--- /dev/null
++++ b/tests/test_slb_a2_smigrated_reset.py
+@@ -0,0 +1,287 @@
++"""Drive a real async RedisCluster against in-process RESP3 peers on loopback."""
++
++import asyncio
++from contextlib import asynccontextmanager
++
++import pytest
++
++from redis.asyncio import RedisCluster
++from redis.asyncio.retry import Retry
++from redis.backoff import NoBackoff
++from redis.event import EventDispatcher, MaintenanceCompletedEvent, MaintenanceStartedEvent
++from redis.exceptions import TimeoutError as RedisTimeoutError
++from redis.maint_notifications import MaintNotificationsConfig
++
++
++HOST = "127.0.0.1"
++# Slots: orders=105, alpha=865, events=9102.
++LOW, STAY, HIGH = b"orders", b"alpha", b"events"
++
++
++def resp(value):
++    if isinstance(value, bytes):
++        return b"$%d\r\n%s\r\n" % (len(value), value)
++    if isinstance(value, int):
++        return b":%d\r\n" % value
++    if isinstance(value, dict):
++        return b"%%%d\r\n" % len(value) + b"".join(
++            resp(k) + resp(v) for k, v in value.items()
++        )
++    return b"*%d\r\n" % len(value) + b"".join(map(resp, value))
++
++
++async def read_command(reader):
++    header = await reader.readline()
++    if not header:
++        return None
++    assert header.startswith(b"*"), header
++    command = []
++    for _ in range(int(header[1:])):
++        length = await reader.readline()
++        assert length.startswith(b"$"), length
++        command.append(await reader.readexactly(int(length[1:])))
++        assert await reader.readexactly(2) == b"\r\n"
++    return command
++
++
++class ClusterService:
++    def __init__(self):
++        self.servers = {}
++        self.peers = {}
++        self.tasks = []
++        self.push_on_get = {}
++        self.moved_through = -1
++        self.events = []
++        self.withhold = None
++
++    def listen(self, event):
++        self.events.append(event)
++
++    async def start(self):
++        for role in (b"source", b"neighbor", b"replacement"):
++            def accept(reader, writer, role=role):
++                self.peers[writer] = role
++                self.tasks.append(asyncio.create_task(self.serve(role, reader, writer)))
++
++            self.servers[role] = await asyncio.start_server(accept, HOST, 0)
++
++    def port(self, role):
++        return self.servers[role].sockets[0].getsockname()[1]
++
++    async def retire(self, role):
++        server = self.servers[role]
++        server.close()
++        for writer, node in list(self.peers.items()):
++            if node == role:
++                writer.close()
++        await server.wait_closed()
++
++    async def close(self):
++        for role in self.servers:
++            await self.retire(role)
++        await asyncio.gather(*self.tasks)
++
++    async def serve(self, role, reader, writer):
++        try:
++            while (cmd := await read_command(reader)) is not None:
++                if cmd == [b"GET", self.withhold]:
++                    # Keep the socket open but never send this reply.
++                    await reader.read()
++                    break
++                prefix = self.push_on_get.pop((role, cmd[1]), b"") if cmd[0] == b"GET" else b""
++                writer.write(prefix + self.reply(role, cmd))
++                await writer.drain()
++        except (OSError, asyncio.IncompleteReadError):
++            pass  # A retired endpoint or timed-out client closed its stream.
++        finally:
++            self.peers.pop(writer, None)
++            writer.close()
++            try:
++                await writer.wait_closed()
++            except OSError:
++                pass
++
++    def reply(self, role, cmd):
++        if cmd[0] == b"HELLO":
++            return resp({b"proto": 3, b"mode": b"cluster"})
++        if cmd[:2] in ([b"CLIENT", b"MAINT_NOTIFICATIONS"], [b"CLIENT", b"SETINFO"]):
++            return b"+OK\r\n"
++        if cmd == [b"PING"]:
++            return b"+PONG\r\n"
++        if cmd == [b"CLUSTER", b"SLOTS"]:
++            ranges = [
++                (0, self.moved_through, b"replacement"),
++                (self.moved_through + 1, 8191, b"source"),
++                (8192, 16383, b"neighbor"),
++            ]
++            return resp([
++                [lo, hi, [HOST.encode(), self.port(node), node]]
++                for lo, hi, node in ranges if lo <= hi
++            ])
++        if cmd == [b"COMMAND"]:
++            return resp([
++                [b"get", 2, [b"readonly"], 1, 1, 1, [b"@read"]],
++                [b"xread", -4, [b"readonly", b"movablekeys"], 0, 0, 0, [b"@read"]],
++            ])
++        if cmd[:3] == [b"COMMAND", b"GETKEYS", b"XREAD"]:
++            args = cmd[cmd.index(b"STREAMS") + 1:]
++            return resp(args[:len(args) // 2])
++        if cmd[0] == b"GET":
++            return resp(role)
++        if cmd[:2] == [b"XREAD", b"STREAMS"]:
++            return resp({cmd[2]: [[b"1-0", [b"served-by", role]]]})
++        return b"-ERR unsupported command: " + b" ".join(cmd) + b"\r\n"
++
++    def migration(self, through):
++        slots = f"0-{through}".encode()
++        source, dest = (f"{HOST}:{self.port(n)}".encode() for n in (b"source", b"replacement"))
++        return (
++            b">3\r\n" + resp(b"SMIGRATING") + resp(12) + resp(slots),
++            b">3\r\n" + resp(b"SMIGRATED") + resp(13) + resp([[source, dest, slots]]),
++        )
++
++    async def deliver(self, client, role, key, push):
++        # The push precedes the ordinary reply on the same stream. Receiving
++        # that reply witnesses delivery, without peeking at parser/handler tasks.
++        self.push_on_get[role, key] = push
++        assert await client.get(key) == role
++        assert (role, key) not in self.push_on_get
++
++    async def wait_for_slot_move(self, client):
++        # SMIGRATED's topology change need not run inline with push delivery.
++        async def moved():
++            while client.get_node_from_key(LOW).port != self.port(b"replacement"):
++                await asyncio.sleep(0)
++        await asyncio.wait_for(moved(), 3)
++        assert await client.get(LOW) == b"replacement"
++
++
++@asynccontextmanager
++async def cluster(*, timeout=2.0, relaxed=20.0):
++    service = ClusterService()
++    try:
++        await service.start()
++        dispatcher = EventDispatcher({
++            MaintenanceStartedEvent: [service], MaintenanceCompletedEvent: [service],
++        })
++        async with RedisCluster(
++            host=HOST, port=service.port(b"source"), protocol=3,
++            legacy_responses=False, socket_timeout=timeout,
++            socket_connect_timeout=2, retry=Retry(NoBackoff(), 0),
++            maint_notifications_config=MaintNotificationsConfig(
++                enabled=True, relaxed_timeout=relaxed, event_dispatcher=dispatcher,
++            ),
++        ) as client:
++            yield service, client
++    finally:
++        await service.close()
++
++
++def test_surviving_source_restores_read_deadline():
++    async def exercise():
++        async with cluster(timeout=0.4, relaxed=None) as (s, client):
++            start, end = s.migration(511)
++            await s.deliver(client, b"source", STAY, start)
++            assert len(s.events) == 1 and isinstance(s.events[0], MaintenanceStartedEvent)
++            s.moved_through = 511  # The source keeps STAY, but not LOW.
++            await s.deliver(client, b"source", STAY, end)
++            await s.wait_for_slot_move(client)
++            s.withhold = STAY
++            # A socket still relaxed to "block indefinitely" hits only the
++            # outer test guard, not the application's configured Redis timeout.
++            with pytest.raises(RedisTimeoutError):
++                await asyncio.wait_for(client.get(STAY), 2)
++    asyncio.run(exercise())
++
++
++def test_each_recipient_reports_its_own_completion_once():
++    async def exercise():
++        async with cluster() as (s, client):
++            start, end = s.migration(511)
++            for role, key in [(b"neighbor", HIGH), (b"source", STAY)]:
++                await s.deliver(client, role, key, start)
++            assert [type(e) for e in s.events] == [MaintenanceStartedEvent] * 2
++            source = s.events[1].connection
++            neighbor = s.events[0].connection
++            assert source is not neighbor
++            s.moved_through = 511
++            await s.deliver(client, b"source", STAY, end)
++            await s.wait_for_slot_move(client)
++            assert neighbor.socket_timeout == 20  # hasn't read the end yet
++            # The neighbor isn't named in this migration; it still needs its
++            # own completion even though the cluster already saw this push.
++            await s.deliver(client, b"neighbor", HIGH, end)
++            await s.deliver(client, b"neighbor", HIGH, end)
++            assert neighbor.socket_timeout == 2
++            assert neighbor.socket_connect_timeout == 2
++            assert source.socket_timeout == 2
++            assert [e.notification.id for e in s.events] == [12, 12, 13, 13]
++        pairs = [(type(e), e.connection) for e in s.events]
++        assert pairs == [
++            (MaintenanceStartedEvent, neighbor), (MaintenanceStartedEvent, source),
++            (MaintenanceCompletedEvent, source), (MaintenanceCompletedEvent, neighbor),
++        ]  # neither duplicate delivery nor teardown emits a second completion
++    asyncio.run(exercise())
++
++
++def test_xread_survives_loss_of_original_node():
++    async def exercise():
++        async with cluster() as (s, client):
++            _, end = s.migration(8191)
++            s.moved_through = 8191
++            await s.deliver(client, b"neighbor", HIGH, end)
++            await s.wait_for_slot_move(client)
++            await s.retire(b"source")
++            # Nontrivial key discovery must not depend on a retired endpoint;
++            # the XREAD itself must land at the owner of its stream.
++            assert await client.xread({LOW: "0"}) == {
++                LOW: [(b"1-0", {b"served-by": b"replacement"})]
++            }
++            assert await client.xread({HIGH: "0"}) == {
++                HIGH: [(b"1-0", {b"served-by": b"neighbor"})]
++            }
++    asyncio.run(exercise())
++
++
++def test_start_relaxes_only_the_receiving_node():
++    async def exercise():
++        async with cluster(timeout=0.4, relaxed=None) as (s, client):
++            start, _ = s.migration(511)
++            await s.deliver(client, b"source", STAY, start)
++            assert await client.get(STAY) == b"source"
++            assert len(s.events) == 1 and isinstance(s.events[0], MaintenanceStartedEvent)
++            conn = s.events[0].connection
++            assert conn.socket_timeout is None and conn.socket_connect_timeout is None
++            s.withhold = HIGH
++            with pytest.raises(RedisTimeoutError):
++                await asyncio.wait_for(client.get(HIGH), 2)
++            assert conn.socket_timeout is None
++    asyncio.run(exercise())
++
++
++def test_end_without_start_refreshes_without_completion_event():
++    async def exercise():
++        async with cluster() as (s, client):
++            _, end = s.migration(511)
++            assert await client.get(LOW) == b"source"
++            s.moved_through = 511
++            await s.deliver(client, b"neighbor", HIGH, end)
++            await s.wait_for_slot_move(client)
++            assert await client.get(STAY) == b"source"
++        assert not s.events
++    asyncio.run(exercise())
++
++
++def test_disabled_relaxation_keeps_migration_routing():
++    async def exercise():
++        async with cluster(relaxed=-1) as (s, client):
++            start, end = s.migration(8191)
++            await s.deliver(client, b"neighbor", HIGH, start)
++            s.moved_through = 8191
++            await s.deliver(client, b"neighbor", HIGH, end)
++            await s.wait_for_slot_move(client)
++            await s.retire(b"source")
++            assert await client.get(LOW) == b"replacement"
++            assert await client.get(HIGH) == b"neighbor"
++        assert not s.events
++    asyncio.run(exercise())

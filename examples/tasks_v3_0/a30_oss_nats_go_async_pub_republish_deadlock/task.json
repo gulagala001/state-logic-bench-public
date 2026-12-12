@@ -1,0 +1,80 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a30_oss_nats_go_async_pub_republish_deadlock",
+  "origin_date": "2026-12-08",
+  "family": "oss_nats_go_async_pub_republish_deadlock",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "base_commit": "71f86c956a512b90434d9c19a6bc3435b163e1dd",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "nats-io/nats.go",
+    "upstream_pr": 2298,
+    "upstream_title": "[FIXED] Deadlock when the async publish error handler republishes after an ack timeout",
+    "upstream_url": "https://github.com/nats-io/nats.go/pull/2298",
+    "merged_at": "2026-12-08T08:56:34Z",
+    "base_commit": "1be92d7e464b04eef42b6e2531c7b21020a1a402",
+    "pr_head_commit": "12855fc7f576e94fa3b7870d28d0d93c6f321196",
+    "merge_commit": "4e7947ae1a2cef472bba78bcdd96d3a85fccd668",
+    "merge_first_parent": "5e640dd9c4bc0df34dc162e4a6d3962d3ece8f78",
+    "license": "Apache-2.0",
+    "license_path": "LICENSE",
+    "production_files": [
+      "jetstream/publish.go",
+      "js.go"
+    ],
+    "freeze_recipe": "Start with the complete PR base tree, not the merge first parent. In a temporary copy, omit test/, jetstream/test/, micro/test/ and encoders/protobuf/ (packages whose dependencies upstream declares only in go_test.mod); run GOWORK=off GOTOOLCHAIN=local go mod vendor with Go 1.26.11 and the unmodified go.mod and go.sum. Add only the resulting vendor/ to the original base tree. Package one parentless commit. This vendors the pinned production dependencies used by all task selectors; no external test service, module download or go_test.mod override is needed. ground_truth.patch is the merge-first-parent diff restricted to production_files.",
+    "base_tree": "132d0bf70779623f03f209ea59cb2be5c22ceecb"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "mode": "exec_repro",
+    "repro_target_path": "jetstream/slb_a1_repro_test.go",
+    "repro_test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-timeout=30s"
+    ],
+    "repro_test_selector": "jetstream/slb_a1_repro_test.go::TestSLBA1ReproAsyncPubRepublishDeadlock",
+    "reference_repro_path": "a1_reference_repro_test.go"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "slbprobe/async_publish_test.go::TestSLBModernInlineRetry",
+      "slbprobe/async_publish_test.go::TestSLBLegacyInlineRetry",
+      "slbprobe/async_publish_test.go::TestSLBAtLimitInlineRetry",
+      "slbprobe/async_publish_test.go::TestSLBPendingBoundary"
+    ],
+    "p2p_tests": [
+      "slbprobe/async_publish_test.go::TestSLBDeferredRetry",
+      "slbprobe/async_publish_test.go::TestSLBNormalAck",
+      "slbprobe/async_publish_test.go::TestSLBConcurrentCleanup",
+      "slbprobe/async_publish_test.go::TestSLBTimeoutOnly"
+    ],
+    "test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-timeout=30s"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 60.0,
+      "max_wall_seconds": 120.0
+    }
+  }
+}

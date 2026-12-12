@@ -1,0 +1,214 @@
+{
+  "scenarios": {
+    "restore_existing_views": {
+      "base_outcome": "CALLER_RESTORED_PEER_EMPTY",
+      "fixed_outcome": "BOTH_HANDLES_RESTORED",
+      "violates_contract": true
+    },
+    "write_after_empty_failure": {
+      "base_outcome": "LATER_WRITES_STAY_LOCAL",
+      "fixed_outcome": "LATER_WRITES_SHARED",
+      "violates_contract": true
+    },
+    "reopen_and_match_after_failure": {
+      "base_outcome": "REOPEN_AND_STORAGE_MISS",
+      "fixed_outcome": "REOPEN_AND_STORAGE_AGREE",
+      "violates_contract": true
+    },
+    "single_handle_put_delete": {
+      "base_outcome": "SINGLE_HANDLE_WRITE_DELETE_OK",
+      "fixed_outcome": "SINGLE_HANDLE_WRITE_DELETE_OK",
+      "violates_contract": false
+    },
+    "successful_refresh": {
+      "base_outcome": "SUCCESSFUL_BATCH_SHARED",
+      "fixed_outcome": "SUCCESSFUL_BATCH_SHARED",
+      "violates_contract": false
+    },
+    "different_names": {
+      "base_outcome": "NAMES_ISOLATED",
+      "fixed_outcome": "NAMES_ISOLATED",
+      "violates_contract": false
+    },
+    "failed_batch_caller_atomicity": {
+      "base_outcome": "CALLER_HAS_NO_PARTIAL_RESULT",
+      "fixed_outcome": "CALLER_HAS_NO_PARTIAL_RESULT",
+      "violates_contract": false
+    },
+    "bad_http_status_before_apply": {
+      "base_outcome": "HTTP_REJECTION_LEAVES_VIEWS_UNCHANGED",
+      "fixed_outcome": "HTTP_REJECTION_LEAVES_VIEWS_UNCHANGED",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "named_list_registry": [
+      "CacheStorage.caches",
+      "caches",
+      "this.caches",
+      "cachestorage.js.CacheStorage.caches"
+    ],
+    "handle_list": [
+      "Cache.relevantRequestResponseList",
+      "relevantRequestResponseList",
+      "this.relevantRequestResponseList",
+      "cache.js.Cache.relevantRequestResponseList"
+    ],
+    "batch_backup": [
+      "backupCache",
+      "Cache.batchCacheOperations.backupCache",
+      "batchCacheOperations.backupCache"
+    ],
+    "batch_duplicate_candidates": [
+      "addedItems",
+      "Cache.batchCacheOperations.addedItems",
+      "batchCacheOperations.addedItems"
+    ]
+  },
+  "affected_entrypoints": {
+    "open": [
+      "CacheStorage.open",
+      "open",
+      "caches.open",
+      "cachestorage.js.CacheStorage.open"
+    ],
+    "storage_lookup": [
+      "CacheStorage.match",
+      "caches.match",
+      "cachestorage.js.CacheStorage.match"
+    ],
+    "fetch_and_submit_batch": [
+      "Cache.addAll",
+      "addAll",
+      "cache.js.Cache.addAll"
+    ],
+    "batch_apply": [
+      "Cache.batchCacheOperations",
+      "batchCacheOperations",
+      "cache.js.Cache.batchCacheOperations"
+    ],
+    "batch_query": [
+      "Cache.queryCache",
+      "queryCache",
+      "cache.js.Cache.queryCache"
+    ]
+  },
+  "state_machine": {
+    "entity": "named_cache_views",
+    "required_states": [
+      "unopened",
+      "shared_ready",
+      "preparing_batch",
+      "applying_batch",
+      "batch_failed",
+      "split_views"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "unopened",
+        "event": "open_name",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "shared_ready",
+        "event": "open_name",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "shared_ready",
+        "event": "put_or_delete",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "shared_ready",
+        "event": "start_add_all",
+        "to_state": "preparing_batch",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "preparing_batch",
+        "event": "fetches_and_validation_succeed",
+        "to_state": "applying_batch",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "preparing_batch",
+        "event": "fetch_or_validation_fails",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "applying_batch",
+        "event": "all_operations_applied",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "applying_batch",
+        "event": "late_duplicate_rejected",
+        "to_state": "batch_failed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "batch_failed",
+        "event": "rollback_after_apply_error",
+        "to_state": "split_views",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "batch_failed",
+        "event": "rollback_after_apply_error",
+        "to_state": "shared_ready",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "split_views",
+        "event": "put_or_delete",
+        "to_state": "split_views",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "split_views",
+        "event": "open_name",
+        "to_state": "split_views",
+        "status": "present_buggy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "batch_failed",
+        "event": "rollback_after_apply_error",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "batch_failed",
+        "event": "rollback_after_apply_error",
+        "to_state": "split_views",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "preparing_batch",
+        "event": "fetch_or_validation_fails",
+        "to_state": "split_views",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "split_views",
+        "event": "open_name",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "split_views",
+        "event": "put_or_delete",
+        "to_state": "shared_ready",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "same_name_views_survive_rejected_refresh"
+  }
+}

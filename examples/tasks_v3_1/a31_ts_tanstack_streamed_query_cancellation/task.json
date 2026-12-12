@@ -1,0 +1,87 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "typescript",
+  "task_id": "a31_ts_tanstack_streamed_query_cancellation",
+  "origin_date": "2026-11-02",
+  "family": "oss_tanstack_streamed_query_cancellation",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "2daae8e02294af201458bc80c1dfb39422c4d5fd",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "TanStack/query",
+    "upstream_pr": 12481,
+    "upstream_title": "fix(query-core): stop cancelled streamed queries from updating the cache",
+    "upstream_url": "https://github.com/TanStack/query/pull/12481",
+    "merged_at": "2026-11-02T12:20:06Z",
+    "base_commit": "4c04707036a3e902b83655790d42ff540ffa7ed3",
+    "pr_head_commit": "5ca88f0a0ef25857e26aecf3becc6bdd6407403e",
+    "merge_commit": "af0e0ef5fc04e9d232fdc3aebd24ffe528b256d7",
+    "merge_first_parent": "d0ff9aef5417e0ff5ffcdd23853901d59d30abbf",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "packages/query-core/src/infiniteQueryBehavior.ts",
+      "packages/query-core/src/query.ts",
+      "packages/query-core/src/streamedQuery.ts",
+      "packages/query-core/src/utils.ts"
+    ],
+    "freeze_recipe": "Parentless snapshot of packages/query-core/src (unchanged tree 13f74ef643d23d05282fbe053c010743dde91519) and LICENSE at the first parent, plus a Node 24 extensionless TS resolver. Production-only diff from that parent to the merge. The upstream framework-specific tests are not needed to run the native node:test suites."
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "mode": "exec_repro",
+    "repro_target_path": "slb-tests/slb-a1-repro.test.ts",
+    "repro_test_command": [
+      "node",
+      "--experimental-transform-types",
+      "--import=./slb-tests/resolve-source.mjs",
+      "--test"
+    ],
+    "repro_test_selector": "slb-tests/slb-a1-repro.test.ts::repro_cancelled_updates",
+    "reference_repro_path": "a1_reference_repro_test.ts"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "slb-tests/feed.test.ts::evicted_feed_does_not_return",
+      "slb-tests/feed.test.ts::cancelled_append_preserves_checkpoint",
+      "slb-tests/feed.test.ts::buffered_finish_is_not_a_new_commit",
+      "slb-tests/feed.test.ts::same_key_new_stream_owns_the_feed",
+      "slb-tests/feed.test.ts::settled_read_waiting_for_its_turn",
+      "slb-tests/feed.test.ts::deferred_wrapper_does_not_reopen",
+      "slb-tests/feed.test.ts::deferred_persister_does_not_reopen",
+      "slb-tests/feed.test.ts::page_request_does_not_publish_after_cancel"
+    ],
+    "p2p_tests": [
+      "slb-tests/feed.test.ts::unmount_warms_cache",
+      "slb-tests/feed.test.ts::unmount_cooperative_transport",
+      "slb-tests/feed.test.ts::live_reset",
+      "slb-tests/feed.test.ts::live_append",
+      "slb-tests/feed.test.ts::live_replace",
+      "slb-tests/feed.test.ts::cancelling_one_key_does_not_stop_a_neighbour"
+    ],
+    "test_command": [
+      "node",
+      "--experimental-transform-types",
+      "--import=./slb-tests/resolve-source.mjs",
+      "--test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

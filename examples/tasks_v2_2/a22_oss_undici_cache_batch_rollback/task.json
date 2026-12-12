@@ -1,0 +1,64 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "javascript",
+  "task_id": "a22_oss_undici_cache_batch_rollback",
+  "origin_date": "2026-11-23",
+  "family": "oss_undici_cache_batch_rollback",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "base_commit": "789001cdb570ae6fef93bcd18e3d65d13fc5ace6",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "nodejs/undici",
+    "upstream_pr": 6245,
+    "upstream_title": "fix(cache): restore backing list in place on failed batch operations",
+    "upstream_url": "https://github.com/nodejs/undici/pull/6245",
+    "merged_at": "2026-11-23T07:03:28Z",
+    "base_commit": "789001cdb570ae6fef93bcd18e3d65d13fc5ace6",
+    "merge_commit": "161e78eb364b80d0db5235ec9eff1ba862de6a93",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "lib/web/cache/cache.js"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "test/slb_cache_batch_rollback.test.js::rejected_refresh_preserves_existing_responses_for_both_handles",
+      "test/slb_cache_batch_rollback.test.js::rejected_refresh_on_empty_cache_does_not_break_later_shared_writes",
+      "test/slb_cache_batch_rollback.test.js::reopened_cache_and_storage_lookups_agree_after_rejection",
+      "test/slb_cache_batch_rollback.test.js::late_vary_duplicate_preserves_saved_variants_and_isolates_other_name"
+    ],
+    "p2p_tests": [
+      "test/slb_cache_batch_rollback.test.js::successful_refresh_commits_replacement_and_new_entry",
+      "test/slb_cache_batch_rollback.test.js::single_put_replaces_and_delete_removes",
+      "test/slb_cache_batch_rollback.test.js::named_caches_do_not_share_entries",
+      "test/slb_cache_batch_rollback.test.js::failed_batch_leaves_no_partial_results_in_its_caller",
+      "test/slb_cache_batch_rollback.test.js::http_rejection_preserves_old_responses_and_leaves_no_partial_batch"
+    ],
+    "test_command": [
+      "node",
+      "--test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

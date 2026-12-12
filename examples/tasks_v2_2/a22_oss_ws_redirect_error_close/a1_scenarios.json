@@ -1,0 +1,77 @@
+{
+  "outcome_tokens": [
+    "OPENS_ECHOES_AND_CLOSES",
+    "PROTOCOL_ERROR_THEN_CLOSED",
+    "REDIRECT_SYNTAX_ERROR_THEN_CLOSED",
+    "INITIAL_PROTOCOL_ERROR_THROWN",
+    "REDIRECT_LIMIT_ERROR_THEN_CLOSED",
+    "UNCAUGHT_PROTOCOL_ERROR_STILL_CONNECTING",
+    "UNEXPECTED_302_THEN_CLOSED"
+  ],
+  "scenarios": [
+    {
+      "id": "ws_to_wss",
+      "description": "Start with ws:// and an http.Agent, with followRedirects enabled. The loopback server replies with a 302 whose Location is a wss:// URL. Observe client events, the protocol error and the final readyState, or the process-level exception if there is one."
+    },
+    {
+      "id": "https_location",
+      "description": "Use the same starting options, but the 302 Location is an https:// URL. Observe whether/how the client fails and whether it ever opens."
+    },
+    {
+      "id": "later_incompatible_hop",
+      "description": "One loopback 302 first redirects to another ws:// path. That path sends a second 302 to wss:// with maxRedirects set to 2. Check both paths were visited and observe events, the error, and the final client state."
+    },
+    {
+      "id": "initial_incompatible_agent",
+      "description": "Call new WebSocket on a ws:// URL with an https.Agent and followRedirects enabled, inside a try/catch. Observe whether construction returns or throws and which error is delivered."
+    },
+    {
+      "id": "same_protocol_redirect",
+      "description": "Use http.Agent and followRedirects: true with a 302 to a second ws:// path on the fixture. That path accepts the upgrade and echoes messages. Send a payload and then close with code 1000."
+    },
+    {
+      "id": "redirects_disabled",
+      "description": "Use an http.Agent and followRedirects: false with a 302 to a working ws:// endpoint on the fixture. Do not install an unexpected-response listener. Observe events, the error and final state, and whether the destination is visited."
+    },
+    {
+      "id": "redirect_limit_exceeded",
+      "description": "With maxRedirects: 1 and followRedirects: true, the fixture sends successive 302s to a second path and then to a third, upgrade-capable path. Check which requests reach the fixture and observe the error and final state."
+    },
+    {
+      "id": "unsupported_redirect_scheme",
+      "description": "Start with a valid ws:// URL, an http.Agent and followRedirects enabled. The 302 Location is ftp://127.0.0.1/. Observe events, the type of error and final state."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "client_handshake_lifecycle",
+    "state_vocabulary": [
+      "not_started",
+      "first_request_setup",
+      "handshake_pending",
+      "redirect_request_setup",
+      "constructor_threw",
+      "escaped_exception",
+      "open",
+      "closing",
+      "closed"
+    ],
+    "event_vocabulary": [
+      "begin_construction",
+      "request_created",
+      "request_creation_throws",
+      "follow_redirect",
+      "target_url_rejected",
+      "refuse_redirect",
+      "redirect_limit_exceeded",
+      "upgrade_accepted",
+      "close_requested",
+      "finalize_close"
+    ],
+    "invariant_vocabulary": [
+      "redirect_setup_failure_closes_the_client",
+      "first_request_setup_failure_is_synchronous",
+      "redirect_limit_is_enforced",
+      "only_a_successful_upgrade_opens_the_client"
+    ]
+  }
+}

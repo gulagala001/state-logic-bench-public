@@ -1,0 +1,75 @@
+{
+  "outcome_tokens": [
+    "ACCEPT",
+    "REJECT_AT_EXPECTED_PATHS",
+    "REJECT",
+    "ACCEPT_WITH_SHARED_CYCLE",
+    "ACCEPT_FALLBACK"
+  ],
+  "scenarios": [
+    {
+      "id": "caught_field_failure",
+      "description": "Define N = z.object({ id: z.number(), get next() { return N.optional(); } }). Make x = { id: \"bad\" }, y = { id: 2, next: x }, and x.next = y. Evaluate z.object({ x: N.catch({ id: 0 }), y: N }).safeParse({ x, y }). If rejected, the expected issue path is y.next.id."
+    },
+    {
+      "id": "narrow_union_option",
+      "description": "Use the same N and a fresh invalid x ↔ y pair from caught_field_failure. Evaluate z.union([z.object({ x: N }), z.object({ y: N })]).safeParse({ x, y })."
+    },
+    {
+      "id": "caught_async_check_failure",
+      "description": "Use the same invalid pair, but make N.id z.unknown() and refine N itself with async node => { await Promise.resolve(); return typeof node.id === \"number\"; }. In the object schema x uses N.catch with a callback that returns { id: 0 } and resolves a promise. For y use z.preprocess with an async identity callback that awaits that promise before returning its input to N. Evaluate safeParseAsync({ x, y }). If rejected, the expected path is y.next."
+    },
+    {
+      "id": "wrapped_three_node_cycle",
+      "description": "Use N with a number id and next: z.preprocess(v => v, z.lazy(() => N)). Input is x → mid → y → x, with ids \"bad\", 3, and 2 respectively. Evaluate z.union([z.object({ x: N }), z.object({ y: N })]).safeParseAsync({ x, y }). None of the schema callbacks suspend."
+    },
+    {
+      "id": "valid_cycle_reused",
+      "description": "Use the schema and input from caught_field_failure with x.id changed to 1 before parsing. On success check that the output edges point to the exact objects at output.x and output.y."
+    },
+    {
+      "id": "fallback_only",
+      "description": "Use a fresh invalid pair and N from caught_field_failure. Evaluate N.catch({ id: 0 }).safeParse(x) with no other reference to the graph at the top level. On success check for the fallback { id: 0 }."
+    },
+    {
+      "id": "shared_field_failure",
+      "description": "Let both left and right point to the same acyclic object { id: \"bad\" }. Run z.object({ left: N, right: N }).safeParse({ left, right }) using N from caught_field_failure. The expected issue paths, in order, are left.id and right.id."
+    },
+    {
+      "id": "concurrent_field_failure",
+      "description": "Use N from caught_field_failure, except that its id field is z.number().refine(async id => { await Promise.resolve(); return id > 0; }). Let left and right reference the same acyclic object { id: -1 }. Run z.object({ left: N, right: N }).safeParseAsync({ left, right }). The expected issue paths, in order, are left.id and right.id."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "Per-parse recursive schema and input object pair",
+    "state_vocabulary": [
+      "UNSEEN",
+      "IN_PROGRESS",
+      "ASYNC_PENDING",
+      "CYCLE_SKIPPED",
+      "CLEAN_PROVISIONAL",
+      "CLEAN_REUSABLE",
+      "ISSUES_RECORDED",
+      "STALE"
+    ],
+    "event_vocabulary": [
+      "ALLOCATE_OUTPUT",
+      "CLOSE_THROUGH_OPEN_ANCESTOR",
+      "SUSPEND_CONTAINER_PARSE",
+      "NONCYCLIC_SHARED_LOOKUP_WAITS",
+      "SETTLE_WITH_ISSUES",
+      "FINISH_WITH_FIELD_ISSUES",
+      "FINISH_CLEAN_WITHOUT_SKIP",
+      "FINISH_LOCALLY_CLEAN",
+      "ALL_SKIPPED_VISITS_SUCCEED",
+      "SKIPPED_VISIT_FAILED",
+      "REVISIT_INPUT"
+    ],
+    "invariant_vocabulary": [
+      "CLEAN_REUSE_REQUIRES_SKIPPED_VISITS_TO_SUCCEED",
+      "EVERY_ERROR_MUST_ESCAPE_CATCH",
+      "SHARED_OUTPUTS_MUST_BE_COPIED",
+      "EVERY_PENDING_LOOKUP_MUST_WAIT"
+    ]
+  }
+}

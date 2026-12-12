@@ -1,0 +1,63 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_redis_async_discard_close",
+  "origin_date": "2026-11-20",
+  "family": "oss_redis_async_discard_close",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "9eb4439ddc7d3c5b6f1a0aaa4502ecaea895c77c",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "redis/redis-py",
+    "upstream_pr": 4670,
+    "upstream_url": "https://github.com/redis/redis-py/pull/4670",
+    "merge_commit": "8f99fd3fe6dd047dcc942ff572d58ae4700a81f5",
+    "license": "MIT"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_rejected_auth_preserves_cause",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_reconnect_before_send_opens_fresh_socket",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_completed_increment_is_not_replayed",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_transaction_retries_after_discard",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_close_failure_does_not_skip_startup",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_close_waits_for_other_topology_sockets",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_close_cancellation_remains_visible",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_initialize_reports_original_failure"
+    ],
+    "p2p_tests": [
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_healthy_close_waits_for_both_pools",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_successful_auth_still_runs_ping",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_watch_loss_is_not_retried",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_healthy_pool_reuses_connection_for_writes_and_reads",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_healthy_cluster_node_reuses_checked_out_socket",
+      "slb_test_redis_async_discard_close.py::TestDiscardedSocketLifecycle::test_socket_read_and_write_errors_reach_caller"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

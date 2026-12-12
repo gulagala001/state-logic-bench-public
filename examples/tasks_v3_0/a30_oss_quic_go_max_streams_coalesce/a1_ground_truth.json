@@ -1,0 +1,44 @@
+{
+  "scenarios": {
+    "paired_release": {
+      "base_outcome": "U5_U6_THEN_NONE",
+      "fixed_outcome": "U6_THEN_NONE",
+      "violates_contract": true
+    },
+    "single_loss": {
+      "base_outcome": "U5_THEN_U5_THEN_NONE",
+      "fixed_outcome": "U5_THEN_U5_THEN_NONE",
+      "violates_contract": false
+    },
+    "delayed_feedback": {
+      "base_outcome": "B5_THEN_B6_THEN_B5",
+      "fixed_outcome": "B5_THEN_B6_THEN_NONE",
+      "violates_contract": true
+    },
+    "cross_direction_feedback": {
+      "base_outcome": "U5_THEN_B5_THEN_U5",
+      "fixed_outcome": "U5_THEN_B5_THEN_U5",
+      "violates_contract": false
+    },
+    "short_payload": {
+      "base_outcome": "NONE_THEN_B5_B6",
+      "fixed_outcome": "NONE_THEN_B6",
+      "violates_contract": true
+    },
+    "repeat_release": {
+      "base_outcome": "B5_THEN_NONE",
+      "fixed_outcome": "B5_THEN_NONE",
+      "violates_contract": false
+    },
+    "release_before_retry": {
+      "base_outcome": "U5_THEN_U5_U6",
+      "fixed_outcome": "U5_THEN_U6",
+      "violates_contract": true
+    },
+    "two_namespaces": {
+      "base_outcome": "B5_U5_THEN_NONE",
+      "fixed_outcome": "B5_U5_THEN_NONE",
+      "violates_contract": false
+    }
+  }
+}

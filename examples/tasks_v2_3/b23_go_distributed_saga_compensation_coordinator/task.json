@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "go",
+  "task_id": "b23_go_distributed_saga_compensation_coordinator",
+  "origin_date": "2026-11-27",
+  "family": "go_distributed_saga",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "design_kernel_spec": "go_distributed_saga",
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

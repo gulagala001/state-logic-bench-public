@@ -1,0 +1,443 @@
+diff --git a/slb_zero_limit_data_blocked_test.go b/slb_zero_limit_data_blocked_test.go
+new file mode 100644
+index 0000000..205e936
+--- /dev/null
++++ b/slb_zero_limit_data_blocked_test.go
+@@ -0,0 +1,437 @@
++package quic_test
++
++import (
++	"context"
++	"crypto/tls"
++	"crypto/x509"
++	"errors"
++	"io"
++	"net"
++	"testing"
++	"testing/synctest"
++	"time"
++
++	quic "github.com/quic-go/quic-go"
++	"github.com/quic-go/quic-go/integrationtests/tools"
++	"github.com/quic-go/quic-go/internal/ackhandler"
++	"github.com/quic-go/quic-go/internal/handshake"
++	"github.com/quic-go/quic-go/internal/monotime"
++	"github.com/quic-go/quic-go/internal/protocol"
++	"github.com/quic-go/quic-go/internal/utils"
++	"github.com/quic-go/quic-go/internal/wire"
++	"github.com/quic-go/quic-go/testutils/simnet"
++	"github.com/stretchr/testify/require"
++)
++
++const slbVersion = protocol.Version1
++
++// The peer drives a real TLS handshake and observes decrypted QUIC packets.
++// Config.InitialConnectionReceiveWindow == 0 means "use default" in quic-go,
++// so this peer sends its transport parameters directly instead of using Dial.
++type slbFlowPeer struct {
++	conn          *simnet.SimConn
++	addr          net.Addr
++	srcID, destID protocol.ConnectionID
++	crypto        handshake.CryptoSetup
++	parser        *wire.FrameParser
++	next          map[protocol.EncryptionLevel]protocol.PacketNumber
++	largest       map[protocol.EncryptionLevel]protocol.PacketNumber
++	receivedTLS   map[protocol.EncryptionLevel]protocol.ByteCount
++	sentTLS       map[protocol.EncryptionLevel]protocol.ByteCount
++}
++
++func slbConnect(t *testing.T, connCredit, streamCredit protocol.ByteCount) (*quic.Conn, *slbFlowPeer) {
++	t.Helper()
++	ca, caKey, err := tools.GenerateCA()
++	require.NoError(t, err)
++	cert, certKey, err := tools.GenerateLeafCert(ca, caKey)
++	require.NoError(t, err)
++	roots := x509.NewCertPool()
++	roots.AddCert(ca)
++	const alpn = "slb-flow-credit"
++	network := &simnet.Simnet{Router: &simnet.PerfectRouter{}}
++	t.Cleanup(func() { require.NoError(t, network.Close()) })
++	serverSocket := network.NewEndpoint(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 23410}, simnet.NodeBiDiLinkSettings{})
++	clientSocket := network.NewEndpoint(&net.UDPAddr{IP: net.IPv4(127, 0, 0, 1), Port: 23411}, simnet.NodeBiDiLinkSettings{})
++	t.Cleanup(func() { _ = serverSocket.Close(); _ = clientSocket.Close() })
++	transport := &quic.Transport{Conn: serverSocket}
++	listener, err := transport.Listen(&tls.Config{
++		Certificates: []tls.Certificate{{Certificate: [][]byte{cert.Raw}, PrivateKey: certKey}},
++		NextProtos:   []string{alpn}, SessionTicketsDisabled: true,
++	}, &quic.Config{Versions: []quic.Version{quic.Version1}, DisablePathMTUDiscovery: true})
++	require.NoError(t, err)
++	t.Cleanup(func() { require.NoError(t, transport.Close()) })
++
++	peer := &slbFlowPeer{
++		conn: clientSocket, addr: serverSocket.LocalAddr(),
++		srcID: protocol.ParseConnectionID([]byte("slb-peer")), destID: protocol.ParseConnectionID([]byte("slb-init")),
++		parser: wire.NewFrameParser(false, false, false),
++		next:   make(map[protocol.EncryptionLevel]protocol.PacketNumber), largest: make(map[protocol.EncryptionLevel]protocol.PacketNumber),
++		receivedTLS: make(map[protocol.EncryptionLevel]protocol.ByteCount), sentTLS: make(map[protocol.EncryptionLevel]protocol.ByteCount),
++	}
++	peer.crypto = handshake.NewCryptoSetupClient(peer.destID, &wire.TransportParameters{
++		InitialSourceConnectionID: peer.srcID,
++		InitialMaxData:            connCredit, InitialMaxStreamDataUni: streamCredit, MaxUniStreamNum: 4,
++		ActiveConnectionIDLimit: protocol.DefaultActiveConnectionIDLimit,
++		AckDelayExponent:        protocol.DefaultAckDelayExponent, MaxAckDelay: protocol.DefaultMaxAckDelay,
++		MaxDatagramFrameSize: protocol.InvalidByteCount,
++	}, &tls.Config{
++		RootCAs: roots, ServerName: "localhost", NextProtos: []string{alpn},
++		CurvePreferences: []tls.CurveID{tls.X25519},
++	}, false, utils.NewRTTStats(), nil, utils.DefaultLogger, slbVersion)
++	t.Cleanup(func() { _ = peer.crypto.Close() })
++	require.NoError(t, peer.crypto.StartHandshake(t.Context()))
++	peer.sendTLS(t)
++	// Process the complete handshake, including the server's HANDSHAKE_DONE.
++	peer.drain(t)
++	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
++	defer cancel()
++	conn, err := listener.Accept(ctx)
++	require.NoError(t, err, "peer did not complete the QUIC handshake")
++	return conn, peer
++}
++
++func (p *slbFlowPeer) sendTLS(t *testing.T) {
++	t.Helper()
++	for {
++		e := p.crypto.NextEvent()
++		var level protocol.EncryptionLevel
++		switch e.Kind {
++		case handshake.EventNoEvent:
++			return
++		case handshake.EventWriteInitialData:
++			level = protocol.EncryptionInitial
++		case handshake.EventWriteHandshakeData:
++			level = protocol.EncryptionHandshake
++		default:
++			continue
++		}
++		p.send(t, level, &wire.CryptoFrame{Offset: p.sentTLS[level], Data: e.Data})
++		p.sentTLS[level] += protocol.ByteCount(len(e.Data))
++	}
++}
++
++func (p *slbFlowPeer) send(t *testing.T, level protocol.EncryptionLevel, frames ...wire.Frame) {
++	t.Helper()
++	var payload []byte
++	for _, frame := range frames {
++		var err error
++		payload, err = frame.Append(payload, slbVersion)
++		require.NoError(t, err)
++	}
++	const pnLen = protocol.PacketNumberLen4
++	pn := p.next[level]
++	p.next[level]++
++	var header []byte
++	var protector handshake.LongHeaderSealer
++	var err error
++	switch level {
++	case protocol.Encryption1RTT:
++		sealer, e := p.crypto.Get1RTTSealer()
++		require.NoError(t, e)
++		protector = sealer
++		header, err = wire.AppendShortHeader(nil, p.destID, pn, pnLen, sealer.KeyPhase())
++	case protocol.EncryptionInitial, protocol.EncryptionHandshake:
++		typ := protocol.PacketTypeHandshake
++		if level == protocol.EncryptionInitial {
++			typ = protocol.PacketTypeInitial
++			// QUIC requires the client Initial datagram to be at least 1200 bytes.
++			payload = append(payload, make([]byte, max(0, protocol.MinInitialPacketSize-len(payload)))...)
++			protector, err = p.crypto.GetInitialSealer()
++		} else {
++			protector, err = p.crypto.GetHandshakeSealer()
++		}
++		require.NoError(t, err)
++		h := &wire.ExtendedHeader{Header: wire.Header{
++			Type: typ, Version: slbVersion, SrcConnectionID: p.srcID, DestConnectionID: p.destID,
++			Length: protocol.ByteCount(len(payload) + int(pnLen) + protector.Overhead()),
++		}, PacketNumberLen: pnLen, PacketNumber: pn}
++		header, err = h.Append(nil, slbVersion)
++	default:
++		t.Fatalf("unsupported outgoing encryption level: %v", level)
++	}
++	require.NoError(t, err)
++	headerLen := len(header)
++	packet := protector.Seal(header, payload, pn, header)
++	protector.EncryptHeader(packet[headerLen:headerLen+16], &packet[0], packet[headerLen-int(pnLen):headerLen])
++	_, err = p.conn.WriteTo(packet, p.addr)
++	require.NoError(t, err)
++}
++
++// drain gets a bounded, lossless trace. The read deadline runs on synctest's
++// fake clock, and the ACKs prevent loss recovery from counting as duplicates.
++func (p *slbFlowPeer) drain(t *testing.T) []wire.Frame {
++	t.Helper()
++	var frames []wire.Frame
++	var datagram [2048]byte
++	require.NoError(t, p.conn.SetReadDeadline(time.Now().Add(50*time.Millisecond)))
++	for range 128 {
++		n, _, err := p.conn.ReadFrom(datagram[:])
++		if errors.Is(err, simnet.ErrDeadlineExceeded) {
++			return frames
++		}
++		require.NoError(t, err)
++		for packet := datagram[:n]; len(packet) > 0; {
++			if wire.IsLongHeaderPacket(packet[0]) {
++				h, b, rest, err := wire.ParsePacket(packet)
++				require.NoError(t, err)
++				p.readLong(t, h, b)
++				packet = rest
++				continue
++			}
++			frames = append(frames, p.readShort(t, packet)...)
++			break
++		}
++	}
++	t.Fatalf("peer did not quiesce within 128 datagrams")
++	return nil
++}
++
++func slbUnprotect(t *testing.T, b []byte, pnOffset int, decrypt func([]byte, *byte, []byte)) [4]byte {
++	t.Helper()
++	require.GreaterOrEqual(t, len(b), pnOffset+20)
++	saved := [4]byte(b[pnOffset : pnOffset+4])
++	decrypt(b[pnOffset+4:pnOffset+20], &b[0], b[pnOffset:pnOffset+4])
++	return saved
++}
++
++func (p *slbFlowPeer) readLong(t *testing.T, h *wire.Header, b []byte) {
++	t.Helper()
++	var opener handshake.LongHeaderOpener
++	var err error
++	level := protocol.EncryptionHandshake
++	switch h.Type {
++	case protocol.PacketTypeInitial:
++		level = protocol.EncryptionInitial
++		opener, err = p.crypto.GetInitialOpener()
++		p.destID = h.SrcConnectionID
++	case protocol.PacketTypeHandshake:
++		opener, err = p.crypto.GetHandshakeOpener()
++	default:
++		t.Fatalf("unexpected long header: %v", h.Type)
++	}
++	require.NoError(t, err)
++	pnOffset := int(h.ParsedLen())
++	saved := slbUnprotect(t, b, pnOffset, opener.DecryptHeader)
++	ext, err := h.ParseExtended(b)
++	require.NoError(t, err)
++	size := int(ext.ParsedLen())
++	copy(b[size:pnOffset+4], saved[ext.PacketNumberLen:])
++	pn := protocol.DecodePacketNumber(ext.PacketNumberLen, p.largest[level], ext.PacketNumber)
++	p.largest[level] = max(p.largest[level], pn)
++	data, err := opener.Open(nil, b[size:], pn, b[:size])
++	require.NoError(t, err)
++	frames, _ := p.parse(t, data, level)
++	for _, frame := range frames {
++		if f, ok := frame.(*wire.CryptoFrame); ok {
++			// The simulated link is in order and lossless. Ignore acknowledged prefixes.
++			require.LessOrEqual(t, f.Offset, p.receivedTLS[level])
++			if skip := p.receivedTLS[level] - f.Offset; skip < protocol.ByteCount(len(f.Data)) {
++				require.NoError(t, p.crypto.HandleMessage(f.Data[skip:], level))
++				p.receivedTLS[level] = f.Offset + protocol.ByteCount(len(f.Data))
++				p.sendTLS(t)
++			}
++		}
++	}
++}
++
++func (p *slbFlowPeer) readShort(t *testing.T, b []byte) []wire.Frame {
++	t.Helper()
++	const level = protocol.Encryption1RTT
++	opener, err := p.crypto.Get1RTTOpener()
++	require.NoError(t, err)
++	pnOffset := 1 + p.srcID.Len()
++	saved := slbUnprotect(t, b, pnOffset, opener.DecryptHeader)
++	size, truncated, pnLen, kp, err := wire.ParseShortHeader(b, p.srcID.Len())
++	require.NoError(t, err)
++	copy(b[size:pnOffset+4], saved[pnLen:])
++	pn := protocol.DecodePacketNumber(pnLen, p.largest[level], truncated)
++	p.largest[level] = max(p.largest[level], pn)
++	data, err := opener.Open(nil, b[size:], monotime.Now(), pn, kp, b[:size])
++	require.NoError(t, err)
++	frames, ack := p.parse(t, data, level)
++	if ack {
++		p.send(t, level, &wire.AckFrame{AckRanges: []wire.AckRange{{Smallest: pn, Largest: pn}}})
++	}
++	return frames
++}
++
++func (p *slbFlowPeer) parse(t *testing.T, b []byte, level protocol.EncryptionLevel) (frames []wire.Frame, ack bool) {
++	t.Helper()
++	for len(b) > 0 {
++		typ, n, err := p.parser.ParseType(b, level)
++		if errors.Is(err, io.EOF) && n == len(b) {
++			break // trailing padding
++		}
++		require.NoError(t, err)
++		b = b[n:]
++		ack = ack || ackhandler.IsFrameTypeAckEliciting(typ)
++		var f wire.Frame
++		switch {
++		case typ.IsStreamFrameType():
++			f, n, err = p.parser.ParseStreamFrame(typ, b, slbVersion)
++		case typ.IsAckFrameType():
++			_, n, err = p.parser.ParseAckFrame(typ, b, level, slbVersion)
++		default:
++			f, n, err = p.parser.ParseLessCommonFrame(typ, b, slbVersion)
++		}
++		require.NoError(t, err)
++		if closeFrame, ok := f.(*wire.ConnectionCloseFrame); ok {
++			t.Fatalf("unexpected CONNECTION_CLOSE: %+v", closeFrame)
++		}
++		if f != nil {
++			frames = append(frames, f)
++		}
++		b = b[n:]
++	}
++	return frames, ack
++}
++
++func slbBlocked(frames []wire.Frame) (limits []protocol.ByteCount) {
++	for _, f := range frames {
++		if b, ok := f.(*wire.DataBlockedFrame); ok {
++			limits = append(limits, b.MaximumData)
++		}
++	}
++	return limits
++}
++
++func slbStreamBytes(t *testing.T, frames []wire.Frame, id quic.StreamID, offset int) (data string) {
++	t.Helper()
++	for _, f := range frames {
++		if s, ok := f.(*wire.StreamFrame); ok && s.StreamID == id {
++			require.Equal(t, offset+len(data), int(s.Offset), "stream data must be contiguous, not duplicated")
++			data += string(s.Data)
++		}
++	}
++	return data
++}
++
++type slbWriteResult struct {
++	n   int
++	err error
++}
++
++func slbQueueWrite(t *testing.T, conn *quic.Conn, data string) (*quic.SendStream, <-chan slbWriteResult) {
++	t.Helper()
++	stream, err := conn.OpenUniStream()
++	require.NoError(t, err)
++	t.Cleanup(func() { stream.CancelWrite(1) })
++	result := make(chan slbWriteResult, 1)
++	go func() { n, err := stream.Write([]byte(data)); result <- slbWriteResult{n, err} }()
++	synctest.Wait()
++	return stream, result
++}
++
++func slbWaitWrite(t *testing.T, result <-chan slbWriteResult, size int) {
++	t.Helper()
++	select {
++	case r := <-result:
++		require.NoError(t, r.err)
++		require.Equal(t, size, r.n)
++	case <-time.After(time.Second):
++		t.Fatal("write did not finish after peer granted credit")
++	}
++}
++
++func TestSLBZeroLimitSingleQueuedWrite(t *testing.T) {
++	synctest.Test(t, func(t *testing.T) {
++		conn, peer := slbConnect(t, 0, 64)
++		const payload = "credit is needed"
++		stream, result := slbQueueWrite(t, conn, payload)
++		frames := peer.drain(t)
++		require.Empty(t, slbStreamBytes(t, frames, stream.StreamID(), 0))
++		require.Equal(t, []protocol.ByteCount{0}, slbBlocked(frames), "a queued write must generate DATA_BLOCKED(0)")
++
++		peer.send(t, protocol.Encryption1RTT, &wire.MaxDataFrame{MaximumData: 64})
++		frames = peer.drain(t)
++		require.Equal(t, payload, slbStreamBytes(t, frames, stream.StreamID(), 0))
++		require.Empty(t, slbBlocked(frames), "no stale blocked frame after receiving credit")
++		slbWaitWrite(t, result, len(payload))
++	})
++}
++
++func TestSLBZeroLimitCompetingFlowControl(t *testing.T) {
++	synctest.Test(t, func(t *testing.T) {
++		conn, peer := slbConnect(t, 0, 0)
++		first, a := slbQueueWrite(t, conn, "one")
++		second, b := slbQueueWrite(t, conn, "two")
++		frames := peer.drain(t)
++		var individuallyBlocked []quic.StreamID
++		for _, f := range frames {
++			if blocked, ok := f.(*wire.StreamDataBlockedFrame); ok {
++				require.Zero(t, blocked.MaximumStreamData)
++				individuallyBlocked = append(individuallyBlocked, blocked.StreamID)
++			}
++			_, isStream := f.(*wire.StreamFrame)
++			require.False(t, isStream, "no STREAM data can be sent before either limit is raised")
++		}
++		require.ElementsMatch(t, []quic.StreamID{first.StreamID(), second.StreamID()}, individuallyBlocked)
++		require.Equal(t, []protocol.ByteCount{0}, slbBlocked(frames), "both writes share one DATA_BLOCKED(0), even when stream credit is also zero")
++
++		peer.send(t, protocol.Encryption1RTT, &wire.MaxDataFrame{MaximumData: 32})
++		frames = peer.drain(t)
++		require.Empty(t, slbStreamBytes(t, frames, first.StreamID(), 0), "connection credit alone does not grant stream credit")
++		require.Empty(t, slbStreamBytes(t, frames, second.StreamID(), 0))
++		require.Empty(t, slbBlocked(frames))
++
++		peer.send(t, protocol.Encryption1RTT,
++			&wire.MaxStreamDataFrame{StreamID: first.StreamID(), MaximumStreamData: 16},
++			&wire.MaxStreamDataFrame{StreamID: second.StreamID(), MaximumStreamData: 16},
++		)
++		frames = peer.drain(t)
++		require.Equal(t, "one", slbStreamBytes(t, frames, first.StreamID(), 0))
++		require.Equal(t, "two", slbStreamBytes(t, frames, second.StreamID(), 0))
++		require.Empty(t, slbBlocked(frames))
++		slbWaitWrite(t, a, 3)
++		slbWaitWrite(t, b, 3)
++	})
++}
++
++func TestSLBZeroLimitIdleAndFIN(t *testing.T) {
++	synctest.Test(t, func(t *testing.T) {
++		conn, peer := slbConnect(t, 0, 64)
++		stream, err := conn.OpenUniStream()
++		require.NoError(t, err)
++		require.Empty(t, slbBlocked(peer.drain(t)), "opening an idle stream is not a blocked write")
++		require.NoError(t, stream.Close())
++		frames := peer.drain(t)
++		var sawFIN bool
++		for _, f := range frames {
++			if s, ok := f.(*wire.StreamFrame); ok && s.StreamID == stream.StreamID() {
++				sawFIN = sawFIN || s.Fin
++				require.Empty(t, s.Data)
++			}
++		}
++		require.True(t, sawFIN, "FIN-only STREAM frame should be delivered at zero credit")
++		require.Empty(t, slbBlocked(frames), "a FIN-only stream is not blocked data")
++	})
++}
++
++func TestSLBNonzeroLimitExhaustionDedupAndResume(t *testing.T) {
++	synctest.Test(t, func(t *testing.T) {
++		conn, peer := slbConnect(t, 3, 64)
++		const payload = "abcdefghijkl"
++		stream, result := slbQueueWrite(t, conn, payload)
++		frames := peer.drain(t)
++		require.Equal(t, payload[:3], slbStreamBytes(t, frames, stream.StreamID(), 0))
++		require.Equal(t, []protocol.ByteCount{3}, slbBlocked(frames))
++
++		peer.send(t, protocol.Encryption1RTT, &wire.MaxDataFrame{MaximumData: 3})
++		peer.send(t, protocol.Encryption1RTT, &wire.MaxDataFrame{MaximumData: 2})
++		frames = peer.drain(t)
++		require.Empty(t, slbBlocked(frames), "repeated and stale MAX_DATA do not generate another DATA_BLOCKED at the same limit")
++		require.Empty(t, slbStreamBytes(t, frames, stream.StreamID(), 3))
++
++		peer.send(t, protocol.Encryption1RTT, &wire.MaxDataFrame{MaximumData: 7})
++		frames = peer.drain(t)
++		require.Equal(t, payload[3:7], slbStreamBytes(t, frames, stream.StreamID(), 3))
++		require.Equal(t, []protocol.ByteCount{7}, slbBlocked(frames), "exhausting newly granted credit reports the new offset")
++
++		peer.send(t, protocol.Encryption1RTT, &wire.MaxDataFrame{MaximumData: 32})
++		frames = peer.drain(t)
++		require.Equal(t, payload[7:], slbStreamBytes(t, frames, stream.StreamID(), 7))
++		require.Empty(t, slbBlocked(frames))
++		slbWaitWrite(t, result, len(payload))
++	})
++}

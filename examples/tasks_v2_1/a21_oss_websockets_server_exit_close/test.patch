@@ -1,0 +1,448 @@
+diff --git a/tests/test_slb_websockets_server_exit_close.py b/tests/test_slb_websockets_server_exit_close.py
+new file mode 100644
+index 0000000..8a978d0
+--- /dev/null
++++ b/tests/test_slb_websockets_server_exit_close.py
+@@ -0,0 +1,442 @@
++"""Shutdown behavior through real TCP connections; no plugins or private hooks."""
++from __future__ import annotations
++
++import asyncio
++import socket
++import threading
++import time
++from concurrent.futures import Future
++from contextlib import ExitStack, contextmanager
++
++import pytest
++from websockets.asyncio.client import connect as async_connect
++from websockets.asyncio.server import serve as async_serve
++from websockets.client import ClientProtocol
++from websockets.exceptions import (
++    ConnectionClosed,
++    ConnectionClosedError,
++    ConnectionClosedOK,
++    InvalidStatus,
++)
++from websockets.frames import Close, Frame, Opcode
++from websockets.http11 import Response
++from websockets.sync.client import connect as sync_connect
++from websockets.sync.server import serve as sync_serve
++from websockets.uri import parse_uri
++
++HOST = "127.0.0.1"
++WAIT = 3
++PROBE = 0.3
++CLOSE_TIMEOUT = 0.2
++OPTIONS = {"open_timeout": WAIT, "close_timeout": CLOSE_TIMEOUT, "ping_interval": None}
++
++
++class Worker:
++    def __init__(self, fn, /, *args, **kwargs):
++        self.done = Future()
++
++        def run():
++            try:
++                self.done.set_result(fn(*args, **kwargs))
++            except BaseException as exc:
++                self.done.set_exception(exc)
++
++        self.thread = threading.Thread(target=run, daemon=True)
++        self.thread.start()
++
++    def join(self):
++        self.thread.join(WAIT)
++        assert not self.thread.is_alive(), "server worker did not finish"
++        return self.done.result()
++
++
++@contextmanager
++def running_threaded(handler, **kwargs):
++    with socket.create_server((HOST, 0)) as listener:
++        uri = f"ws://{HOST}:{listener.getsockname()[1]}"
++        server = sync_serve(handler, sock=listener, **OPTIONS, **kwargs)
++        accepting = Worker(server.serve_forever)
++        try:
++            yield server, uri, accepting
++        finally:
++            if server.fileno() != -1:
++                Worker(server.shutdown).join()
++            accepting.join()
++
++
++def connect(uri):
++    return sync_connect(uri, proxy=None, **OPTIONS)
++
++
++def assert_close(exc, code, reason=""):
++    assert exc.rcvd == Close(code, reason)
++    assert exc.sent == Close(code, reason)
++    assert exc.rcvd_then_sent is True  # On the client, the server spoke first.
++
++
++def waiting_handler(ws):
++    try:
++        ws.send("ready")
++        ws.recv(WAIT)
++    except ConnectionClosed:
++        pass
++
++
++def test_threaded_shutdown_sends_going_away_and_unblocks_receive():
++    handler_close = Future()
++
++    def handler(ws):
++        try:
++            ws.send("ready")
++            ws.recv(WAIT)
++        except ConnectionClosed as exc:
++            handler_close.set_result(exc)
++
++    with running_threaded(handler) as (server, uri, accepting):
++        with connect(uri) as client:
++            assert client.recv(WAIT) == "ready"
++            stopping = Worker(server.shutdown)
++            try:
++                accepting.join()
++                with pytest.raises(ConnectionClosedOK) as observed:
++                    client.recv(PROBE)
++                assert_close(observed.value, 1001)
++                stopping.join()
++                assert handler_close.done()
++                server_exc = handler_close.result()
++                assert server_exc.sent == server_exc.rcvd == Close(1001, "")
++                assert server_exc.rcvd_then_sent is False
++            finally:
++                client.close()
++                stopping.join()
++
++
++def test_threaded_context_exit_closes_every_open_client():
++    with running_threaded(waiting_handler) as (server, uri, accepting):
++        with ExitStack() as stack:
++            clients = [stack.enter_context(connect(uri)) for _ in range(3)]
++            for client in clients:
++                assert client.recv(WAIT) == "ready"
++
++            def leave_context():
++                with server:
++                    pass
++
++            stopping = Worker(leave_context)
++            try:
++                accepting.join()
++                for client in clients:
++                    with pytest.raises(ConnectionClosedOK) as observed:
++                        client.recv(PROBE)
++                    assert_close(observed.value, 1001)
++                stopping.join()
++            finally:
++                for client in clients:
++                    client.close()
++                stopping.join()
++
++
++def test_threaded_shutdown_rejects_a_pending_upgrade():
++    requested = threading.Event()
++    release = threading.Event()
++    handled = threading.Event()
++
++    def hold_request(ws, request):
++        requested.set()
++        assert release.wait(WAIT)
++
++    def handler(ws):
++        handled.set()
++
++    def open_client(uri):
++        try:
++            with connect(uri):
++                return 101
++        except InvalidStatus as exc:
++            return exc.response.status_code
++
++    with running_threaded(handler, process_request=hold_request) as (server, uri, accepting):
++        opening = Worker(open_client, uri)
++        stopping = None
++        try:
++            assert requested.wait(WAIT)
++            stopping = Worker(server.shutdown)
++            accepting.join()
++        finally:
++            release.set()
++            try:
++                status = opening.join()
++            finally:
++                if stopping is not None:
++                    stopping.join()
++        assert status == 503
++        assert not handled.is_set()
++
++
++def test_threaded_shutdown_waits_for_handler_after_wire_close():
++    cleaning = threading.Event()
++    release = threading.Event()
++    finished = threading.Event()
++
++    def handler(ws):
++        ws.close()
++        cleaning.set()
++        try:
++            assert release.wait(WAIT)
++        finally:
++            finished.set()
++
++    with running_threaded(handler) as (server, uri, accepting):
++        stopping = None
++        try:
++            with connect(uri) as client:
++                with pytest.raises(ConnectionClosedOK) as observed:
++                    client.recv(WAIT)
++                assert_close(observed.value, 1000)
++                assert cleaning.wait(WAIT)
++                stopping = Worker(server.shutdown)
++                accepting.join()
++                stopping.thread.join(PROBE)
++                assert not stopping.done.done(), "shutdown returned while handler was cleaning up"
++        finally:
++            release.set()
++            if stopping is not None:
++                stopping.join()
++        assert finished.is_set()
++
++
++def test_threaded_shutdown_supports_restart_code_and_reason():
++    with running_threaded(waiting_handler) as (server, uri, accepting):
++        with connect(uri) as client:
++            assert client.recv(WAIT) == "ready"
++            stopping = Worker(server.shutdown, code=1012, reason="planned restart")
++            try:
++                stopping.join()
++                accepting.join()
++                with pytest.raises(ConnectionClosedError) as observed:
++                    client.recv(PROBE)
++                assert_close(observed.value, 1012, "planned restart")
++            finally:
++                client.close()
++                stopping.join()
++
++
++def test_threaded_listener_only_stop_drains_without_closing_clients():
++    def echo(ws):
++        for message in ws:
++            ws.send(message)
++
++    with running_threaded(echo) as (server, uri, accepting):
++        with connect(uri) as client:
++            stopping = Worker(server.shutdown, close_connections=False)
++            try:
++                accepting.join()
++                client.send("still connected")
++                assert client.recv(WAIT) == "still connected"
++                assert not stopping.done.done()
++                client.close()
++                assert client.close_code == 1000
++                stopping.join()
++            finally:
++                client.close()
++                stopping.join()
++
++
++def read_events(sock, protocol, predicate):
++    while True:
++        data = sock.recv(4096)
++        assert data, "TCP closed before the expected protocol event"
++        protocol.receive_data(data)
++        for event in protocol.events_received():
++            if predicate(event):
++                return event
++
++
++def test_threaded_close_timeout_handles_client_that_never_acknowledges():
++    handler_close = Future()
++    ready = threading.Event()
++
++    def handler(ws):
++        ready.set()
++        try:
++            ws.recv(WAIT)
++        except ConnectionClosed as exc:
++            handler_close.set_result(exc)
++
++    with running_threaded(handler) as (server, uri, accepting):
++        peer = ClientProtocol(parse_uri(uri))
++        with socket.create_connection((HOST, peer.uri.port), timeout=WAIT) as sock:
++            peer.send_request(peer.connect())
++            for data in peer.data_to_send():
++                sock.sendall(data)
++            response = read_events(sock, peer, lambda event: isinstance(event, Response))
++            assert response.status_code == 101
++            assert ready.wait(WAIT)
++            start = time.monotonic()
++            stopping = Worker(server.shutdown)
++            try:
++                accepting.join()
++                # Give the peer a guard well above the configured close timeout.
++                # The peer keeps TCP open and never sends its queued close reply.
++                sock.settimeout(1.5)
++                frame = read_events(sock, peer, lambda e: isinstance(e, Frame) and e.opcode == Opcode.CLOSE)
++                assert Close.parse(frame.data) == Close(1001, "")
++                assert sock.recv(1) == b""
++                # The configured grace period is observable even though this
++                # peer doesn’t reply. Allow slack for timer granularity.
++                assert time.monotonic() - start >= CLOSE_TIMEOUT * 0.8
++                stopping.join()
++                assert handler_close.done()
++                exc = handler_close.result()
++                assert exc.sent == Close(1001, "") and exc.rcvd is None
++            finally:
++                sock.close()  # Also unblocks the old implementation on test failure.
++                stopping.join()
++
++
++def test_threaded_empty_shutdown_is_idempotent_and_stops_listening():
++    with running_threaded(waiting_handler) as (server, uri, accepting):
++        Worker(server.shutdown).join()
++        accepting.join()
++        Worker(server.shutdown).join()
++        with pytest.raises(ConnectionRefusedError):
++            with socket.create_connection((HOST, parse_uri(uri).port), timeout=WAIT):
++                pass
++
++
++def test_threaded_echo_and_client_initiated_close():
++    observed = Future()
++
++    def handler(ws):
++        try:
++            ws.send(ws.recv(WAIT))
++            ws.recv(WAIT)
++        except ConnectionClosed as exc:
++            observed.set_result(exc)
++
++    with running_threaded(handler) as (_, uri, _):
++        with connect(uri) as client:
++            client.send("round trip")
++            assert client.recv(WAIT) == "round trip"
++            client.close()
++            assert client.close_code == 1000
++            assert_close(observed.result(WAIT), 1000)
++
++
++def test_threaded_application_rejection_is_unchanged():
++    def refuse(ws, request):
++        return ws.respond(403, "not allowed\n")
++
++    with running_threaded(waiting_handler, process_request=refuse) as (_, uri, _):
++        with pytest.raises(InvalidStatus) as observed:
++            connect(uri)
++        assert observed.value.response.status_code == 403
++
++
++def aio_client(server):
++    port = server.sockets[0].getsockname()[1]
++    return async_connect(f"ws://{HOST}:{port}", proxy=None, **OPTIONS)
++
++
++async def wait_listener_stopped(server):
++    while server.is_serving():
++        await asyncio.sleep(0)
++
++
++def test_asyncio_close_drains_open_connection_and_waits_for_cleanup():
++    async def exercise():
++        cleaning = asyncio.Event()
++        release = asyncio.Event()
++        finished = asyncio.Event()
++
++        async def handler(ws):
++            await ws.send("ready")
++            with pytest.raises(ConnectionClosedOK):
++                await ws.recv()
++            cleaning.set()
++            await release.wait()
++            finished.set()
++
++        async with async_serve(handler, HOST, 0, **OPTIONS) as server:
++            try:
++                async with aio_client(server) as client:
++                    assert await client.recv() == "ready"
++                    assert len(server.connections) == 1
++                    server.close()
++                    with pytest.raises(ConnectionClosedOK) as observed:
++                        await client.recv()
++                    assert_close(observed.value, 1001)
++                    await cleaning.wait()
++                    assert not server.connections  # Closed wire, live handler.
++                    with pytest.raises(TimeoutError):
++                        await asyncio.wait_for(server.wait_closed(), PROBE)
++            finally:
++                release.set()
++            await server.wait_closed()
++            assert finished.is_set()
++
++    async def guarded():
++        await asyncio.wait_for(exercise(), WAIT)
++
++    asyncio.run(guarded())
++
++
++def test_asyncio_shutdown_rejects_an_upgrade_pending_at_stop():
++    async def exercise():
++        entering = asyncio.Event()
++        release = asyncio.Event()
++        handled = asyncio.Event()
++
++        async def hold_request(ws, request):
++            entering.set()
++            await release.wait()
++
++        async def handler(ws):
++            handled.set()
++
++        async with async_serve(handler, HOST, 0, process_request=hold_request, **OPTIONS) as server:
++            async def attempt():
++                with pytest.raises(InvalidStatus) as observed:
++                    async with aio_client(server):
++                        pass
++                assert observed.value.response.status_code == 503
++
++            async with asyncio.TaskGroup() as group:
++                group.create_task(attempt())
++                try:
++                    await entering.wait()
++                    server.close()
++                    await wait_listener_stopped(server)
++                finally:
++                    release.set()
++            await server.wait_closed()
++            assert not handled.is_set()
++
++    async def guarded():
++        await asyncio.wait_for(exercise(), WAIT)
++
++    asyncio.run(guarded())
++
++
++def test_asyncio_listener_only_stop_preserves_live_session():
++    async def exercise():
++        async def echo(ws):
++            async for message in ws:
++                await ws.send(message)
++
++        async with async_serve(echo, HOST, 0, **OPTIONS) as server:
++            async with aio_client(server) as client:
++                server.close(close_connections=False)
++                await wait_listener_stopped(server)
++                await client.send("still connected")
++                assert await client.recv() == "still connected"
++                with pytest.raises(TimeoutError):
++                    await asyncio.wait_for(server.wait_closed(), PROBE)
++                await client.close()
++                assert client.close_code == 1000
++            await server.wait_closed()
++
++    async def guarded():
++        await asyncio.wait_for(exercise(), WAIT)
++
++    asyncio.run(guarded())

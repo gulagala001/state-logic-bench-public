@@ -1,0 +1,44 @@
+{
+  "scenarios": {
+    "queued_fixed_body_then_continue": {
+      "base_outcome": "CONTINUE_PRECEDED_BUFFERED_BODY",
+      "fixed_outcome": "WIRE_ORDER_PRESERVED",
+      "violates_contract": true
+    },
+    "queued_chunked_body_then_continue": {
+      "base_outcome": "CONTINUE_PRECEDED_BUFFERED_BODY",
+      "fixed_outcome": "WIRE_ORDER_PRESERVED",
+      "violates_contract": true
+    },
+    "queued_large_body_then_continue": {
+      "base_outcome": "CONTINUE_PRECEDED_BUFFERED_BODY",
+      "fixed_outcome": "WIRE_ORDER_PRESERVED",
+      "violates_contract": true
+    },
+    "queued_body_with_two_pipelined_continue_requests": {
+      "base_outcome": "CONTINUE_PRECEDED_BUFFERED_BODY",
+      "fixed_outcome": "WIRE_ORDER_PRESERVED",
+      "violates_contract": true
+    },
+    "single_continue_empty_queue": {
+      "base_outcome": "WIRE_ORDER_PRESERVED",
+      "fixed_outcome": "WIRE_ORDER_PRESERVED",
+      "violates_contract": false
+    },
+    "flushed_resp1_before_continue_req2": {
+      "base_outcome": "WIRE_ORDER_PRESERVED",
+      "fixed_outcome": "WIRE_ORDER_PRESERVED",
+      "violates_contract": false
+    },
+    "queued_body_then_no_expect_req2": {
+      "base_outcome": "NO_CONTINUE_ORDER_PRESERVED",
+      "fixed_outcome": "NO_CONTINUE_ORDER_PRESERVED",
+      "violates_contract": false
+    },
+    "flatten_strategy_queued_body_then_continue": {
+      "base_outcome": "WIRE_ORDER_PRESERVED",
+      "fixed_outcome": "WIRE_ORDER_PRESERVED",
+      "violates_contract": false
+    }
+  }
+}

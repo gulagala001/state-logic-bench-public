@@ -1,0 +1,229 @@
+{
+  "scenarios": {
+    "ws_to_wss": {
+      "base_outcome": "UNCAUGHT_PROTOCOL_ERROR_STILL_CONNECTING",
+      "fixed_outcome": "PROTOCOL_ERROR_THEN_CLOSED",
+      "violates_contract": true
+    },
+    "https_location": {
+      "base_outcome": "UNCAUGHT_PROTOCOL_ERROR_STILL_CONNECTING",
+      "fixed_outcome": "PROTOCOL_ERROR_THEN_CLOSED",
+      "violates_contract": true
+    },
+    "later_incompatible_hop": {
+      "base_outcome": "UNCAUGHT_PROTOCOL_ERROR_STILL_CONNECTING",
+      "fixed_outcome": "PROTOCOL_ERROR_THEN_CLOSED",
+      "violates_contract": true
+    },
+    "initial_incompatible_agent": {
+      "base_outcome": "INITIAL_PROTOCOL_ERROR_THROWN",
+      "fixed_outcome": "INITIAL_PROTOCOL_ERROR_THROWN",
+      "violates_contract": false
+    },
+    "same_protocol_redirect": {
+      "base_outcome": "OPENS_ECHOES_AND_CLOSES",
+      "fixed_outcome": "OPENS_ECHOES_AND_CLOSES",
+      "violates_contract": false
+    },
+    "redirects_disabled": {
+      "base_outcome": "UNEXPECTED_302_THEN_CLOSED",
+      "fixed_outcome": "UNEXPECTED_302_THEN_CLOSED",
+      "violates_contract": false
+    },
+    "redirect_limit_exceeded": {
+      "base_outcome": "REDIRECT_LIMIT_ERROR_THEN_CLOSED",
+      "fixed_outcome": "REDIRECT_LIMIT_ERROR_THEN_CLOSED",
+      "violates_contract": false
+    },
+    "unsupported_redirect_scheme": {
+      "base_outcome": "REDIRECT_SYNTAX_ERROR_THEN_CLOSED",
+      "fixed_outcome": "REDIRECT_SYNTAX_ERROR_THEN_CLOSED",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "lifecycle_state": [
+      "WebSocket._readyState",
+      "_readyState",
+      "this._readyState",
+      "websocket._readyState",
+      "websocket.js.WebSocket._readyState"
+    ],
+    "redirect_count": [
+      "WebSocket._redirects",
+      "_redirects",
+      "this._redirects",
+      "websocket._redirects",
+      "websocket.js.WebSocket._redirects"
+    ],
+    "pending_request": [
+      "WebSocket._req",
+      "_req",
+      "this._req",
+      "websocket._req",
+      "websocket.js.WebSocket._req"
+    ]
+  },
+  "affected_entrypoints": {
+    "client_setup": [
+      "initAsClient",
+      "websocket.js.initAsClient",
+      "lib/websocket.js:initAsClient"
+    ],
+    "abort_http_handshake": [
+      "abortHandshake",
+      "websocket.js.abortHandshake",
+      "lib/websocket.js:abortHandshake"
+    ],
+    "deliver_error_and_close": [
+      "emitErrorAndClose",
+      "websocket.js.emitErrorAndClose",
+      "lib/websocket.js:emitErrorAndClose"
+    ],
+    "finalize_close": [
+      "WebSocket.emitClose",
+      "emitClose",
+      "websocket.emitClose",
+      "websocket.js.WebSocket.emitClose"
+    ]
+  },
+  "state_machine": {
+    "entity": "client_handshake_lifecycle",
+    "required_states": [
+      "not_started",
+      "first_request_setup",
+      "handshake_pending",
+      "redirect_request_setup",
+      "constructor_threw",
+      "escaped_exception",
+      "open",
+      "closing",
+      "closed"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "not_started",
+        "event": "begin_construction",
+        "to_state": "first_request_setup",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_request_setup",
+        "event": "request_created",
+        "to_state": "handshake_pending",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "constructor_threw",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "handshake_pending",
+        "event": "follow_redirect",
+        "to_state": "redirect_request_setup",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "redirect_request_setup",
+        "event": "request_created",
+        "to_state": "handshake_pending",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "redirect_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "escaped_exception",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "redirect_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "closing",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "redirect_request_setup",
+        "event": "target_url_rejected",
+        "to_state": "closing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "handshake_pending",
+        "event": "refuse_redirect",
+        "to_state": "closing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "handshake_pending",
+        "event": "redirect_limit_exceeded",
+        "to_state": "closing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "handshake_pending",
+        "event": "upgrade_accepted",
+        "to_state": "open",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "open",
+        "event": "close_requested",
+        "to_state": "closing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "closing",
+        "event": "finalize_close",
+        "to_state": "closed",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "redirect_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "closing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "redirect_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "redirect_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "constructor_threw",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "redirect_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "escaped_exception",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "closing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "escaped_exception",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_request_setup",
+        "event": "request_creation_throws",
+        "to_state": "constructor_threw",
+        "status": "missing_recovery"
+      }
+    ],
+    "broken_invariant": "redirect_setup_failure_closes_the_client"
+  }
+}

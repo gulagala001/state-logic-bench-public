@@ -1,0 +1,12 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_agent_subagent_orchestration",
+  "origin_date": "2026-11-25",
+  "family": "agent_subagent_orchestration",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "design_kernel_spec": "agent_subagent_orchestration",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

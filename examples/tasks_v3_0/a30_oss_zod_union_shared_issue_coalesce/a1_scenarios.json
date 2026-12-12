@@ -1,0 +1,91 @@
+{
+  "outcome_tokens": [
+    "CUSTOM_UNITS",
+    "MIN_ID",
+    "MIN_UNITS",
+    "OK",
+    "OK_CYCLE",
+    "OK_FALLBACK",
+    "OK_NORMALIZED",
+    "OK_OTHER",
+    "TYPE_COST",
+    "TYPE_PART_DOT_NO",
+    "TYPE_ROWS_1_META_COUNT__TYPE_ROWS_1_META_NOTE",
+    "TYPE_STAMP",
+    "TYPE_START_ID",
+    "TYPE_VALUE",
+    "U_ROOT_1x1",
+    "U_ROOT_1x1__INNER_2",
+    "U_ROOT_1x1__TYPE_COST",
+    "U_ROOT_1x1__U_NEXT_1x1__U_NEXT_NEXT_1x1",
+    "U_ROOT_1x1x1",
+    "U_ROOT_1x2",
+    "U_ROOT_2x1",
+    "U_ROOT_2x2",
+    "U_ROOT_2x2__INNER_2",
+    "U_ROOT_2x2__INNER_6",
+    "U_ROOT_2x2x2__TYPE_STAMP",
+    "U_ROOT_3x3x3",
+    "U_ROOT__MIN_UNITS__OR__CUSTOM_UNITS",
+    "U_ROOT__TYPE_NUMBER_PART_DOT_NO__OR__TYPE_NUMBER_PART_NO",
+    "U_ROOT__TYPE_STRING_VALUE__OR__TYPE_STRING_VALUE__OR__TYPE_NUMBER_VALUE",
+    "U_ROWS_1_1x1x1__TYPE_ROWS_1_META_COUNT__TYPE_ROWS_1_META_NOTE",
+    "U_ROWS_1_2x2x2",
+    "U_ROWS_1_3x3x3",
+    "X_ROOT_0x1"
+  ],
+  "scenarios": [
+    {
+      "id": "manifest_rows",
+      "description": "Build Row(k) = z.object({ kind: z.literal(k), meta: z.object({ count: z.number(), note: z.string() }) }). Parse { rows: [{ kind: 'c', meta: { count: 1, note: 'ok' } }, { kind: 'other', meta: { count: false, note: null } }] } with z.object({ rows: z.array(z.union([Row('a'), Row('b'), Row('c')])) })."
+    },
+    {
+      "id": "rate_labels",
+      "description": "Each option declares, in order, kind: z.literal(k), rate: z.number({ error: m }), stamp: z.string(). Union the three object options (k, m) = ('air', 'not numeric'), ('sea', 'not numeric'), ('rail', 'missing rate'). Parse { kind: 'road', rate: false, stamp: 0 }."
+    },
+    {
+      "id": "priced_delivery",
+      "description": "Let Quote(k) = z.object({ kind: z.literal(k), cost: z.number() }). Use z.union([Quote('bulk'), Quote('rush')]) on { kind: 'rush', cost: 'TBD' }."
+    },
+    {
+      "id": "part_numbers",
+      "description": "Use the branch-detail view. The first object option has a literal key 'part.no' with z.number({ error: 'not numeric' }); the second has part: z.object({ no: z.number({ error: 'not numeric' }) }). Parse { 'part.no': false, part: { no: false } } with the union in that order."
+    },
+    {
+      "id": "quantity_checks",
+      "description": "Use the branch-detail view. Parse { units: 0 } with a union of two object schemas, each with one numeric field named units. The first uses z.number().min(1, { error: 'out of range' }); the second uses z.number().refine(n => n > 0, { error: 'out of range' })."
+    },
+    {
+      "id": "typed_values",
+      "description": "Use the branch-detail view. Union three separately constructed z.object({ value: T({ error: 'wrong type' }) }) schemas. In order, T is z.string, z.string and z.number. Parse { value: false }."
+    },
+    {
+      "id": "directory_chain",
+      "description": "Chain is a union of two object schemas. Each declares tag: z.literal(t) followed by a getter next returning Chain.optional(); t is 'file' for the first option and 'folder' for the second. Parse { tag: '?', next: { tag: '?', next: { tag: '?' } } }."
+    },
+    {
+      "id": "exclusive_delivery",
+      "description": "Using Quote(k) from priced_delivery, run z.xor([Quote('bulk'), Quote('rush')]) on { kind: 'other', cost: 'TBD' }."
+    },
+    {
+      "id": "capability_flags",
+      "description": "Run z.xor([z.object({ read: z.boolean() }), z.object({ write: z.boolean() })]) on { read: true, write: true }."
+    },
+    {
+      "id": "identifier_length",
+      "description": "Parse { id: 'x' } with z.union([z.object({ id: z.string().min(4) }), z.object({ id: z.number(), active: z.literal(true) })])."
+    },
+    {
+      "id": "async_lookup",
+      "description": "Union z.object({ code: z.string().refine(async () => false, { message: 'unknown' }) }) and z.object({ code: z.string().transform(async s => s.toUpperCase()) }), in that order. Await safeParseAsync({ code: 'cg', extra: true }). For OK_NORMALIZED the data must equal { code: 'CG' } with no extra key."
+    },
+    {
+      "id": "linked_route",
+      "description": "Link = z.object({ id: z.number(), get next() { return Link.optional(); } }); Route(k) = z.object({ kind: z.literal(k), start: Link }). Let n = { id: 2 } and n.next = n. Parse { kind: 'plain', start: n } with z.union([Route('numbered'), Route('plain')]). For OK_CYCLE the parsed kind must be 'plain', start.id must be 2, and start.next must be the parsed start itself."
+    },
+    {
+      "id": "link_default",
+      "description": "Use Link and Route(k) from linked_route. Union Route('plain') and z.object({ kind: z.literal('plain'), start: Link.catch({ id: 0 }) }), in that order. With a fresh n = { id: 'x' } and n.next = n, parse { kind: 'plain', start: n }. For OK_FALLBACK the data must equal { kind: 'plain', start: { id: 0 } }."
+    }
+  ]
+}

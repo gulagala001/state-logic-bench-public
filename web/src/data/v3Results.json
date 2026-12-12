@@ -1,0 +1,977 @@
+{
+  "snapshot": "v2027.03.0",
+  "snapshotSha256": "c96151120e4099ab1d5b191b2040f4e6e70ffa079d0fedce5f69724a20d9afec",
+  "deltaSha256": "f82f7f6e62408eb87c402f8e8dd443f226e609ea2eaced265749afc2379e4cc9",
+  "tasks": {
+    "a30_oss_hyper_h1_continue_write_order": "A",
+    "a30_oss_nats_go_async_pub_republish_deadlock": "A",
+    "a30_oss_quic_go_max_streams_coalesce": "A",
+    "a30_oss_redis_async_cluster_smigrated_reset": "A",
+    "a30_oss_zod_union_shared_issue_coalesce": "A",
+    "b30_go_multiproc_lease_work_coordinator": "B",
+    "b30_py_async_agent_tool_approval_loop": "B",
+    "c30_go_chi_bbolt_deploy_rollout_orchestrator": "C",
+    "c30_py_fastapi_agent_approval_gateway": "C",
+    "c30_rs_serde_fenced_job_scheduler_daemon": "C",
+    "c30_ts_realtime_collab_comment_thread_hub": "C",
+    "c30_ts_sqlite_offline_booking_ledger": "C"
+  },
+  "entries": 17,
+  "statistics": {
+    "delta": {
+      "tasks": [
+        "a30_oss_hyper_h1_continue_write_order",
+        "a30_oss_nats_go_async_pub_republish_deadlock",
+        "a30_oss_quic_go_max_streams_coalesce",
+        "a30_oss_redis_async_cluster_smigrated_reset",
+        "a30_oss_zod_union_shared_issue_coalesce",
+        "b30_go_multiproc_lease_work_coordinator",
+        "b30_py_async_agent_tool_approval_loop",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator",
+        "c30_py_fastapi_agent_approval_gateway",
+        "c30_rs_serde_fenced_job_scheduler_daemon",
+        "c30_ts_realtime_collab_comment_thread_hub",
+        "c30_ts_sqlite_offline_booking_ledger"
+      ],
+      "intervals": {
+        "deepseek-v4.1-flash-1017@max": [
+          39.06,
+          86.19
+        ],
+        "step-5-global@max": [
+          25.38,
+          74.62
+        ]
+      },
+      "pairs": [
+        {
+          "model_a": "deepseek-v4.1-flash-1017@max",
+          "model_b": "step-5-global@max",
+          "wins_a": 2,
+          "wins_b": 0,
+          "diff_pct": 16.67,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 41.67,
+          "p_value": 0.5,
+          "significant_05": false
+        }
+      ],
+      "reliability": {
+        "kr20_overall": 0.5455,
+        "kr20_by_track": {
+          "A": 0.0,
+          "B": null,
+          "C": 0.0
+        },
+        "inter_track_correlation": {
+          "A_vs_B": null,
+          "A_vs_C": 1.0,
+          "B_vs_C": null
+        }
+      },
+      "itemSummary": {
+        "floor_0pct_count": 4,
+        "ceiling_100pct_count": 6,
+        "negative_discrimination_count": 0,
+        "high_discrimination_count": 2,
+        "mean_r_ir_non_constant": 1.0,
+        "by_track": {
+          "A": {
+            "task_count": 5,
+            "mean_pass_pct": 30.0,
+            "mean_r_ir": 1.0,
+            "floor_count": 3,
+            "ceiling_count": 1,
+            "negative_disc_count": 0,
+            "kr20": 0.0
+          },
+          "B": {
+            "task_count": 2,
+            "mean_pass_pct": 50.0,
+            "mean_r_ir": null,
+            "floor_count": 1,
+            "ceiling_count": 1,
+            "negative_disc_count": 0,
+            "kr20": null
+          },
+          "C": {
+            "task_count": 5,
+            "mean_pass_pct": 90.0,
+            "mean_r_ir": 1.0,
+            "floor_count": 0,
+            "ceiling_count": 4,
+            "negative_disc_count": 0,
+            "kr20": 0.0
+          }
+        }
+      }
+    },
+    "common": {
+      "tasks": [
+        "a30_oss_redis_async_cluster_smigrated_reset",
+        "a30_oss_zod_union_shared_issue_coalesce",
+        "b30_go_multiproc_lease_work_coordinator",
+        "b30_py_async_agent_tool_approval_loop",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator",
+        "c30_py_fastapi_agent_approval_gateway",
+        "c30_rs_serde_fenced_job_scheduler_daemon",
+        "c30_ts_realtime_collab_comment_thread_hub",
+        "c30_ts_sqlite_offline_booking_ledger"
+      ],
+      "intervals": {
+        "deepseek-v4.1-flash-1017@max": [
+          45.26,
+          93.68
+        ],
+        "gpt-6.2-astra@xhigh": [
+          45.26,
+          93.68
+        ],
+        "gpt-6.2-sol@xhigh": [
+          56.5,
+          98.01
+        ],
+        "gpt-6.3-astra@xhigh": [
+          45.26,
+          93.68
+        ],
+        "step-5-global@max": [
+          26.67,
+          81.12
+        ]
+      },
+      "pairs": [
+        {
+          "model_a": "gpt-6.2-sol@xhigh",
+          "model_b": "deepseek-v4.1-flash-1017@max",
+          "wins_a": 1,
+          "wins_b": 0,
+          "diff_pct": 11.11,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 33.33,
+          "p_value": 1.0,
+          "significant_05": false
+        },
+        {
+          "model_a": "gpt-6.2-sol@xhigh",
+          "model_b": "gpt-6.2-astra@xhigh",
+          "wins_a": 1,
+          "wins_b": 0,
+          "diff_pct": 11.11,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 33.33,
+          "p_value": 1.0,
+          "significant_05": false
+        },
+        {
+          "model_a": "gpt-6.2-sol@xhigh",
+          "model_b": "gpt-6.3-astra@xhigh",
+          "wins_a": 1,
+          "wins_b": 0,
+          "diff_pct": 11.11,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 33.33,
+          "p_value": 1.0,
+          "significant_05": false
+        },
+        {
+          "model_a": "gpt-6.2-sol@xhigh",
+          "model_b": "step-5-global@max",
+          "wins_a": 3,
+          "wins_b": 0,
+          "diff_pct": 33.33,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 66.67,
+          "p_value": 0.25,
+          "significant_05": false
+        },
+        {
+          "model_a": "deepseek-v4.1-flash-1017@max",
+          "model_b": "gpt-6.2-astra@xhigh",
+          "wins_a": 1,
+          "wins_b": 1,
+          "diff_pct": 0.0,
+          "ci_low_pct": -33.33,
+          "ci_high_pct": 33.33,
+          "p_value": 1.0,
+          "significant_05": false
+        },
+        {
+          "model_a": "deepseek-v4.1-flash-1017@max",
+          "model_b": "gpt-6.3-astra@xhigh",
+          "wins_a": 1,
+          "wins_b": 1,
+          "diff_pct": 0.0,
+          "ci_low_pct": -33.33,
+          "ci_high_pct": 33.33,
+          "p_value": 1.0,
+          "significant_05": false
+        },
+        {
+          "model_a": "deepseek-v4.1-flash-1017@max",
+          "model_b": "step-5-global@max",
+          "wins_a": 2,
+          "wins_b": 0,
+          "diff_pct": 22.22,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 55.56,
+          "p_value": 0.5,
+          "significant_05": false
+        },
+        {
+          "model_a": "gpt-6.2-astra@xhigh",
+          "model_b": "gpt-6.3-astra@xhigh",
+          "wins_a": 0,
+          "wins_b": 0,
+          "diff_pct": 0.0,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 0.0,
+          "p_value": 1.0,
+          "significant_05": false
+        },
+        {
+          "model_a": "gpt-6.2-astra@xhigh",
+          "model_b": "step-5-global@max",
+          "wins_a": 2,
+          "wins_b": 0,
+          "diff_pct": 22.22,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 55.56,
+          "p_value": 0.5,
+          "significant_05": false
+        },
+        {
+          "model_a": "gpt-6.3-astra@xhigh",
+          "model_b": "step-5-global@max",
+          "wins_a": 2,
+          "wins_b": 0,
+          "diff_pct": 22.22,
+          "ci_low_pct": 0.0,
+          "ci_high_pct": 55.56,
+          "p_value": 0.5,
+          "significant_05": false
+        }
+      ],
+      "reliability": {
+        "kr20_overall": 0.375,
+        "kr20_by_track": {
+          "A": 0.0,
+          "B": 0.0,
+          "C": 0.0
+        },
+        "inter_track_correlation": {
+          "A_vs_B": -0.1667,
+          "A_vs_C": 0.4082,
+          "B_vs_C": 0.6124
+        }
+      },
+      "itemSummary": {
+        "floor_0pct_count": 1,
+        "ceiling_100pct_count": 5,
+        "negative_discrimination_count": 0,
+        "high_discrimination_count": 1,
+        "mean_r_ir_non_constant": 0.3703,
+        "by_track": {
+          "A": {
+            "task_count": 2,
+            "mean_pass_pct": 20.0,
+            "mean_r_ir": 0.1021,
+            "floor_count": 1,
+            "ceiling_count": 0,
+            "negative_disc_count": 0,
+            "kr20": 0.0
+          },
+          "B": {
+            "task_count": 2,
+            "mean_pass_pct": 80.0,
+            "mean_r_ir": 0.2182,
+            "floor_count": 0,
+            "ceiling_count": 1,
+            "negative_disc_count": 0,
+            "kr20": 0.0
+          },
+          "C": {
+            "task_count": 5,
+            "mean_pass_pct": 96.0,
+            "mean_r_ir": 0.7906,
+            "floor_count": 0,
+            "ceiling_count": 4,
+            "negative_disc_count": 0,
+            "kr20": 0.0
+          }
+        }
+      }
+    },
+    "active": {
+      "tasks": [
+        "a21_oss_apscheduler_schedule_lease_recovery",
+        "a21_oss_redis_async_discard_close",
+        "a21_oss_tornado_httpserver_header_idle_timeout",
+        "a21_oss_urllib3_stream_decoder_eof",
+        "a21_oss_websockets_server_exit_close",
+        "a22_oss_async_task_waker_vtable_identity",
+        "a22_oss_undici_agent_aborted_pool_close",
+        "a23_oss_nats_deferred_pull_statuses",
+        "a23_oss_quic_go_zero_limit_data_blocked",
+        "a23_oss_tokio_waker_clone_vtable",
+        "a23_oss_zod_cyclic_memo_reparse",
+        "a30_oss_hyper_h1_continue_write_order",
+        "a30_oss_nats_go_async_pub_republish_deadlock",
+        "a30_oss_quic_go_max_streams_coalesce",
+        "a30_oss_redis_async_cluster_smigrated_reset",
+        "a30_oss_zod_union_shared_issue_coalesce",
+        "b21_db_connection_pool_lifecycle",
+        "b21_edge_cache_revalidation_engine",
+        "b21_event_time_watermark_windows",
+        "b21_meeting_room_booking_arbiter",
+        "b21_multiplayer_room_authority",
+        "b22_ts_multitab_auth_session_coordinator",
+        "b23_go_distributed_saga_compensation_coordinator",
+        "b23_go_multi_region_failover_fencing_director",
+        "b23_go_raft_joint_membership_snapshot_arbiter",
+        "b23_rs_distributed_scheduler_preemption_gang_arbiter",
+        "b23_rs_lsm_compaction_snapshot_mvcc_arbiter",
+        "b23_ts_agent_tree_approval_budget_arbiter",
+        "b23_ts_crdt_acl_offline_branch_merger",
+        "b23_ts_realtime_voice_turn_bargein_director",
+        "b30_go_multiproc_lease_work_coordinator",
+        "b30_py_async_agent_tool_approval_loop",
+        "c21_batch_job_queue_service",
+        "c21_collab_task_board_service",
+        "c21_event_webhook_relay_service",
+        "c21_schema_migration_runner_service",
+        "c22_go_dir_mirror_sync_daemon",
+        "c22_go_wal_kv_compactor_cli",
+        "c22_ts_live_presence_channel_hub",
+        "c23_go_controller_worker_lease_pool",
+        "c23_go_webhook_delivery_circuit_router",
+        "c23_rs_artifact_build_cache_daemon",
+        "c23_ts_collab_workspace_sync_gateway",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator",
+        "c30_py_fastapi_agent_approval_gateway",
+        "c30_rs_serde_fenced_job_scheduler_daemon",
+        "c30_ts_realtime_collab_comment_thread_hub",
+        "c30_ts_sqlite_offline_booking_ledger"
+      ],
+      "intervals": {
+        "step-5-global@max": [
+          25.22,
+          51.64
+        ]
+      },
+      "pairs": []
+    },
+    "overlap": {
+      "tasks": [
+        "a21_oss_apscheduler_schedule_lease_recovery",
+        "a21_oss_redis_async_discard_close",
+        "a21_oss_tornado_httpserver_header_idle_timeout",
+        "a21_oss_urllib3_stream_decoder_eof",
+        "a21_oss_websockets_server_exit_close",
+        "a22_oss_async_task_waker_vtable_identity",
+        "a22_oss_undici_agent_aborted_pool_close",
+        "a23_oss_nats_deferred_pull_statuses",
+        "a23_oss_quic_go_zero_limit_data_blocked",
+        "a23_oss_tokio_waker_clone_vtable",
+        "a23_oss_zod_cyclic_memo_reparse",
+        "a30_oss_redis_async_cluster_smigrated_reset",
+        "a30_oss_zod_union_shared_issue_coalesce",
+        "b21_db_connection_pool_lifecycle",
+        "b21_edge_cache_revalidation_engine",
+        "b21_event_time_watermark_windows",
+        "b21_meeting_room_booking_arbiter",
+        "b21_multiplayer_room_authority",
+        "b22_ts_multitab_auth_session_coordinator",
+        "b23_go_distributed_saga_compensation_coordinator",
+        "b23_go_multi_region_failover_fencing_director",
+        "b23_go_raft_joint_membership_snapshot_arbiter",
+        "b23_rs_distributed_scheduler_preemption_gang_arbiter",
+        "b23_rs_lsm_compaction_snapshot_mvcc_arbiter",
+        "b23_ts_agent_tree_approval_budget_arbiter",
+        "b23_ts_crdt_acl_offline_branch_merger",
+        "b23_ts_realtime_voice_turn_bargein_director",
+        "b30_go_multiproc_lease_work_coordinator",
+        "b30_py_async_agent_tool_approval_loop",
+        "c21_event_webhook_relay_service",
+        "c21_schema_migration_runner_service",
+        "c22_go_dir_mirror_sync_daemon",
+        "c22_go_wal_kv_compactor_cli",
+        "c22_ts_live_presence_channel_hub",
+        "c23_go_controller_worker_lease_pool",
+        "c23_go_webhook_delivery_circuit_router",
+        "c23_rs_artifact_build_cache_daemon",
+        "c23_ts_collab_workspace_sync_gateway",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator",
+        "c30_py_fastapi_agent_approval_gateway",
+        "c30_rs_serde_fenced_job_scheduler_daemon",
+        "c30_ts_realtime_collab_comment_thread_hub",
+        "c30_ts_sqlite_offline_booking_ledger"
+      ],
+      "intervals": {
+        "deepseek-v4.1-flash-1017@max": [
+          18.6,
+          45.11
+        ],
+        "gpt-6.2-astra@xhigh": [
+          59.76,
+          85.07
+        ],
+        "gpt-6.2-sol@xhigh": [
+          47.86,
+          75.62
+        ],
+        "step-5-global@max": [
+          22.42,
+          49.83
+        ]
+      },
+      "pairs": [
+        {
+          "model_a": "gpt-6.2-astra@xhigh",
+          "model_b": "gpt-6.2-sol@xhigh",
+          "wins_a": 7,
+          "wins_b": 2,
+          "diff_pct": 11.63,
+          "ci_low_pct": -2.33,
+          "ci_high_pct": 25.58,
+          "p_value": 0.179688,
+          "significant_05": false
+        },
+        {
+          "model_a": "gpt-6.2-astra@xhigh",
+          "model_b": "step-5-global@max",
+          "wins_a": 18,
+          "wins_b": 1,
+          "diff_pct": 39.53,
+          "ci_low_pct": 23.26,
+          "ci_high_pct": 55.81,
+          "p_value": 7.6e-05,
+          "significant_05": true
+        },
+        {
+          "model_a": "gpt-6.2-astra@xhigh",
+          "model_b": "deepseek-v4.1-flash-1017@max",
+          "wins_a": 21,
+          "wins_b": 2,
+          "diff_pct": 44.19,
+          "ci_low_pct": 25.58,
+          "ci_high_pct": 60.47,
+          "p_value": 6.6e-05,
+          "significant_05": true
+        },
+        {
+          "model_a": "gpt-6.2-sol@xhigh",
+          "model_b": "step-5-global@max",
+          "wins_a": 15,
+          "wins_b": 3,
+          "diff_pct": 27.91,
+          "ci_low_pct": 9.3,
+          "ci_high_pct": 44.19,
+          "p_value": 0.007538,
+          "significant_05": true
+        },
+        {
+          "model_a": "gpt-6.2-sol@xhigh",
+          "model_b": "deepseek-v4.1-flash-1017@max",
+          "wins_a": 17,
+          "wins_b": 3,
+          "diff_pct": 32.56,
+          "ci_low_pct": 13.95,
+          "ci_high_pct": 51.16,
+          "p_value": 0.002577,
+          "significant_05": true
+        },
+        {
+          "model_a": "step-5-global@max",
+          "model_b": "deepseek-v4.1-flash-1017@max",
+          "wins_a": 7,
+          "wins_b": 5,
+          "diff_pct": 4.65,
+          "ci_low_pct": -11.63,
+          "ci_high_pct": 20.93,
+          "p_value": 0.774414,
+          "significant_05": false
+        }
+      ],
+      "reliability": {
+        "kr20_overall": 0.9223,
+        "kr20_by_track": {
+          "A": 0.6875,
+          "B": 0.9275,
+          "C": 0.4007
+        },
+        "inter_track_correlation": {
+          "A_vs_B": 0.9208,
+          "A_vs_C": 0.8374,
+          "B_vs_C": 0.7894
+        }
+      },
+      "itemSummary": {
+        "floor_0pct_count": 7,
+        "ceiling_100pct_count": 7,
+        "negative_discrimination_count": 4,
+        "high_discrimination_count": 15,
+        "mean_r_ir_non_constant": 0.5522,
+        "by_track": {
+          "A": {
+            "task_count": 13,
+            "mean_pass_pct": 38.46,
+            "mean_r_ir": 0.4422,
+            "floor_count": 2,
+            "ceiling_count": 0,
+            "negative_disc_count": 3,
+            "kr20": 0.6875
+          },
+          "B": {
+            "task_count": 16,
+            "mean_pass_pct": 40.62,
+            "mean_r_ir": 0.8315,
+            "floor_count": 5,
+            "ceiling_count": 1,
+            "negative_disc_count": 0,
+            "kr20": 0.9275
+          },
+          "C": {
+            "task_count": 14,
+            "mean_pass_pct": 73.21,
+            "mean_r_ir": 0.3543,
+            "floor_count": 0,
+            "ceiling_count": 6,
+            "negative_disc_count": 1,
+            "kr20": 0.4007
+          }
+        }
+      }
+    }
+  },
+  "calibration": {
+    "retained": 36,
+    "models": 11,
+    "changed": {
+      "c21_batch_job_queue_service": 8,
+      "c21_collab_task_board_service": 5,
+      "c23_go_webhook_delivery_circuit_router": 1
+    },
+    "missing": 4
+  },
+  "models": [
+    {
+      "id": "gpt-6.2-sol@xhigh",
+      "model": "gpt-6.2-sol",
+      "effort": "xhigh",
+      "harness": "codex-exec",
+      "version": "0.177.1",
+      "officialEligible": false,
+      "byTrack": {
+        "B": 2,
+        "C": 5,
+        "A": 2
+      },
+      "passed": 9,
+      "outcomes": {
+        "a30_oss_hyper_h1_continue_write_order": "?P",
+        "a30_oss_nats_go_async_pub_republish_deadlock": "?P",
+        "a30_oss_quic_go_max_streams_coalesce": "PP",
+        "a30_oss_redis_async_cluster_smigrated_reset": "PP",
+        "a30_oss_zod_union_shared_issue_coalesce": "PF",
+        "b30_go_multiproc_lease_work_coordinator": "P",
+        "b30_py_async_agent_tool_approval_loop": "P",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator": "PPP",
+        "c30_py_fastapi_agent_approval_gateway": "PPP",
+        "c30_rs_serde_fenced_job_scheduler_daemon": "PPP",
+        "c30_ts_realtime_collab_comment_thread_hub": "PPP",
+        "c30_ts_sqlite_offline_booking_ledger": "PPP"
+      },
+      "measured": {
+        "A1Repro": {
+          "passed": 3,
+          "observed": 3
+        },
+        "A1Scenarios": {
+          "passed": 30,
+          "observed": 30
+        },
+        "B": {
+          "passed": 2,
+          "observed": 2
+        },
+        "A2": {
+          "passed": 4,
+          "observed": 4
+        }
+      },
+      "seconds": 6536.0,
+      "tokenItems": 15,
+      "tokens": 1208391,
+      "carry": {
+        "passed": 21,
+        "observed": 36,
+        "byTrack": {
+          "B": 8,
+          "C": 7,
+          "A": 6
+        },
+        "missing": [],
+        "solved": [
+          "a21_oss_redis_async_discard_close",
+          "a21_oss_tornado_httpserver_header_idle_timeout",
+          "a21_oss_urllib3_stream_decoder_eof",
+          "a22_oss_async_task_waker_vtable_identity",
+          "a22_oss_undici_agent_aborted_pool_close",
+          "a23_oss_tokio_waker_clone_vtable",
+          "b21_db_connection_pool_lifecycle",
+          "b21_edge_cache_revalidation_engine",
+          "b21_meeting_room_booking_arbiter",
+          "b21_multiplayer_room_authority",
+          "b22_ts_multitab_auth_session_coordinator",
+          "b23_go_distributed_saga_compensation_coordinator",
+          "b23_go_raft_joint_membership_snapshot_arbiter",
+          "b23_ts_crdt_acl_offline_branch_merger",
+          "c21_batch_job_queue_service",
+          "c21_collab_task_board_service",
+          "c21_schema_migration_runner_service",
+          "c22_go_dir_mirror_sync_daemon",
+          "c22_ts_live_presence_channel_hub",
+          "c23_go_controller_worker_lease_pool",
+          "c23_rs_artifact_build_cache_daemon"
+        ]
+      },
+      "unavailable": [
+        {
+          "task": "a30_oss_hyper_h1_continue_write_order",
+          "part": "A1",
+          "reason": "provider_safety"
+        },
+        {
+          "task": "a30_oss_nats_go_async_pub_republish_deadlock",
+          "part": "A1",
+          "reason": "provider_safety"
+        }
+      ],
+      "toolPolicy": null
+    },
+    {
+      "id": "deepseek-v4.1-flash-1017@max",
+      "model": "deepseek-v4.1-flash-1017",
+      "effort": "max",
+      "harness": "dsh-headless",
+      "version": "0.2.2-rc.3",
+      "officialEligible": false,
+      "byTrack": {
+        "B": 1,
+        "C": 5,
+        "A": 2
+      },
+      "passed": 8,
+      "outcomes": {
+        "a30_oss_hyper_h1_continue_write_order": "PP",
+        "a30_oss_nats_go_async_pub_republish_deadlock": "PF",
+        "a30_oss_quic_go_max_streams_coalesce": "FP",
+        "a30_oss_redis_async_cluster_smigrated_reset": "PP",
+        "a30_oss_zod_union_shared_issue_coalesce": "PF",
+        "b30_go_multiproc_lease_work_coordinator": "P",
+        "b30_py_async_agent_tool_approval_loop": "F",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator": "PPP",
+        "c30_py_fastapi_agent_approval_gateway": "PPP",
+        "c30_rs_serde_fenced_job_scheduler_daemon": "PPP",
+        "c30_ts_realtime_collab_comment_thread_hub": "PPP",
+        "c30_ts_sqlite_offline_booking_ledger": "PPP"
+      },
+      "measured": {
+        "A1Repro": {
+          "passed": 4,
+          "observed": 5
+        },
+        "A1Scenarios": {
+          "passed": 46,
+          "observed": 46
+        },
+        "B": {
+          "passed": 1,
+          "observed": 2
+        },
+        "A2": {
+          "passed": 3,
+          "observed": 3
+        }
+      },
+      "seconds": 17778.6,
+      "tokenItems": 17,
+      "tokens": 5340868,
+      "carry": {
+        "passed": 6,
+        "observed": 34,
+        "byTrack": {
+          "B": 0,
+          "C": 4,
+          "A": 2
+        },
+        "missing": [
+          "c21_batch_job_queue_service",
+          "c21_collab_task_board_service"
+        ],
+        "solved": [
+          "a21_oss_websockets_server_exit_close",
+          "a23_oss_nats_deferred_pull_statuses",
+          "c21_schema_migration_runner_service",
+          "c23_go_controller_worker_lease_pool",
+          "c23_go_webhook_delivery_circuit_router",
+          "c23_rs_artifact_build_cache_daemon"
+        ]
+      },
+      "unavailable": [],
+      "toolPolicy": {
+        "initialItems": 5,
+        "restrictedItems": 12,
+        "linkedSessions": {
+          "c30_rs_serde_fenced_job_scheduler_daemon": 2
+        }
+      }
+    },
+    {
+      "id": "gpt-6.3-astra@xhigh",
+      "model": "gpt-6.3-astra",
+      "effort": "xhigh",
+      "harness": "codex-exec",
+      "version": "0.177.1",
+      "officialEligible": false,
+      "byTrack": {
+        "B": 2,
+        "C": 5,
+        "A": 1
+      },
+      "passed": 8,
+      "outcomes": {
+        "a30_oss_hyper_h1_continue_write_order": "?F",
+        "a30_oss_nats_go_async_pub_republish_deadlock": "?P",
+        "a30_oss_quic_go_max_streams_coalesce": "PP",
+        "a30_oss_redis_async_cluster_smigrated_reset": "PF",
+        "a30_oss_zod_union_shared_issue_coalesce": "PF",
+        "b30_go_multiproc_lease_work_coordinator": "P",
+        "b30_py_async_agent_tool_approval_loop": "P",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator": "PPP",
+        "c30_py_fastapi_agent_approval_gateway": "PPP",
+        "c30_rs_serde_fenced_job_scheduler_daemon": "PPP",
+        "c30_ts_realtime_collab_comment_thread_hub": "PPP",
+        "c30_ts_sqlite_offline_booking_ledger": "PPP"
+      },
+      "measured": {
+        "A1Repro": {
+          "passed": 3,
+          "observed": 3
+        },
+        "A1Scenarios": {
+          "passed": 30,
+          "observed": 30
+        },
+        "B": {
+          "passed": 2,
+          "observed": 2
+        },
+        "A2": {
+          "passed": 2,
+          "observed": 2
+        }
+      },
+      "seconds": 7654.3,
+      "tokenItems": 15,
+      "tokens": 1121822,
+      "carry": null,
+      "unavailable": [
+        {
+          "task": "a30_oss_hyper_h1_continue_write_order",
+          "part": "A1",
+          "reason": "provider_safety"
+        },
+        {
+          "task": "a30_oss_nats_go_async_pub_republish_deadlock",
+          "part": "A1",
+          "reason": "provider_safety"
+        }
+      ],
+      "toolPolicy": null
+    },
+    {
+      "id": "gpt-6.2-astra@xhigh",
+      "model": "gpt-6.2-astra",
+      "effort": "xhigh",
+      "harness": "codex-exec",
+      "version": "0.177.1",
+      "officialEligible": false,
+      "byTrack": {
+        "B": 2,
+        "C": 5,
+        "A": 0
+      },
+      "passed": 7,
+      "outcomes": {
+        "a30_oss_hyper_h1_continue_write_order": "?P",
+        "a30_oss_nats_go_async_pub_republish_deadlock": "?P",
+        "a30_oss_quic_go_max_streams_coalesce": "?P",
+        "a30_oss_redis_async_cluster_smigrated_reset": "PF",
+        "a30_oss_zod_union_shared_issue_coalesce": "PF",
+        "b30_go_multiproc_lease_work_coordinator": "P",
+        "b30_py_async_agent_tool_approval_loop": "P",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator": "PPP",
+        "c30_py_fastapi_agent_approval_gateway": "PPP",
+        "c30_rs_serde_fenced_job_scheduler_daemon": "PPP",
+        "c30_ts_realtime_collab_comment_thread_hub": "PPP",
+        "c30_ts_sqlite_offline_booking_ledger": "PPP"
+      },
+      "measured": {
+        "A1Repro": {
+          "passed": 2,
+          "observed": 2
+        },
+        "A1Scenarios": {
+          "passed": 22,
+          "observed": 22
+        },
+        "B": {
+          "passed": 2,
+          "observed": 2
+        },
+        "A2": {
+          "passed": 3,
+          "observed": 3
+        }
+      },
+      "seconds": 5998.2,
+      "tokenItems": 14,
+      "tokens": 922260,
+      "carry": {
+        "passed": 25,
+        "observed": 34,
+        "byTrack": {
+          "B": 9,
+          "C": 8,
+          "A": 8
+        },
+        "missing": [
+          "c21_batch_job_queue_service",
+          "c21_collab_task_board_service"
+        ],
+        "solved": [
+          "a21_oss_apscheduler_schedule_lease_recovery",
+          "a21_oss_redis_async_discard_close",
+          "a21_oss_tornado_httpserver_header_idle_timeout",
+          "a21_oss_urllib3_stream_decoder_eof",
+          "a21_oss_websockets_server_exit_close",
+          "a22_oss_async_task_waker_vtable_identity",
+          "a22_oss_undici_agent_aborted_pool_close",
+          "a23_oss_zod_cyclic_memo_reparse",
+          "b21_db_connection_pool_lifecycle",
+          "b21_edge_cache_revalidation_engine",
+          "b21_meeting_room_booking_arbiter",
+          "b21_multiplayer_room_authority",
+          "b22_ts_multitab_auth_session_coordinator",
+          "b23_go_distributed_saga_compensation_coordinator",
+          "b23_go_raft_joint_membership_snapshot_arbiter",
+          "b23_rs_lsm_compaction_snapshot_mvcc_arbiter",
+          "b23_ts_crdt_acl_offline_branch_merger",
+          "c21_schema_migration_runner_service",
+          "c22_go_dir_mirror_sync_daemon",
+          "c22_go_wal_kv_compactor_cli",
+          "c22_ts_live_presence_channel_hub",
+          "c23_go_controller_worker_lease_pool",
+          "c23_go_webhook_delivery_circuit_router",
+          "c23_rs_artifact_build_cache_daemon",
+          "c23_ts_collab_workspace_sync_gateway"
+        ]
+      },
+      "unavailable": [
+        {
+          "task": "a30_oss_hyper_h1_continue_write_order",
+          "part": "A1",
+          "reason": "provider_safety"
+        },
+        {
+          "task": "a30_oss_nats_go_async_pub_republish_deadlock",
+          "part": "A1",
+          "reason": "provider_safety"
+        },
+        {
+          "task": "a30_oss_quic_go_max_streams_coalesce",
+          "part": "A1",
+          "reason": "provider_safety"
+        }
+      ],
+      "toolPolicy": null
+    },
+    {
+      "id": "step-5-global@max",
+      "model": "step-5-global",
+      "effort": "max",
+      "harness": "codex-exec",
+      "version": "0.175.0",
+      "officialEligible": true,
+      "byTrack": {
+        "B": 1,
+        "C": 4,
+        "A": 1
+      },
+      "passed": 6,
+      "outcomes": {
+        "a30_oss_hyper_h1_continue_write_order": "PP",
+        "a30_oss_nats_go_async_pub_republish_deadlock": "FF",
+        "a30_oss_quic_go_max_streams_coalesce": "IP",
+        "a30_oss_redis_async_cluster_smigrated_reset": "FF",
+        "a30_oss_zod_union_shared_issue_coalesce": "FF",
+        "b30_go_multiproc_lease_work_coordinator": "P",
+        "b30_py_async_agent_tool_approval_loop": "F",
+        "c30_go_chi_bbolt_deploy_rollout_orchestrator": "PPP",
+        "c30_py_fastapi_agent_approval_gateway": "PPP",
+        "c30_rs_serde_fenced_job_scheduler_daemon": "PPF",
+        "c30_ts_realtime_collab_comment_thread_hub": "PPP",
+        "c30_ts_sqlite_offline_booking_ledger": "PPP"
+      },
+      "measured": {
+        "A1Repro": {
+          "passed": 3,
+          "observed": 4
+        },
+        "A1Scenarios": {
+          "passed": 33,
+          "observed": 38
+        },
+        "B": {
+          "passed": 1,
+          "observed": 2
+        },
+        "A2": {
+          "passed": 2,
+          "observed": 2
+        }
+      },
+      "seconds": 6262.6,
+      "tokenItems": 17,
+      "tokens": 1435120,
+      "carry": {
+        "passed": 12,
+        "observed": 36,
+        "byTrack": {
+          "B": 3,
+          "C": 7,
+          "A": 2
+        },
+        "missing": [],
+        "solved": [
+          "a21_oss_websockets_server_exit_close",
+          "a22_oss_async_task_waker_vtable_identity",
+          "b21_db_connection_pool_lifecycle",
+          "b21_multiplayer_room_authority",
+          "b23_go_distributed_saga_compensation_coordinator",
+          "c21_batch_job_queue_service",
+          "c21_collab_task_board_service",
+          "c21_event_webhook_relay_service",
+          "c21_schema_migration_runner_service",
+          "c22_go_dir_mirror_sync_daemon",
+          "c23_rs_artifact_build_cache_daemon",
+          "c23_ts_collab_workspace_sync_gateway"
+        ]
+      },
+      "unavailable": [],
+      "toolPolicy": null
+    }
+  ]
+}

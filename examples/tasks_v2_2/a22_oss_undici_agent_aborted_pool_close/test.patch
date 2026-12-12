@@ -1,0 +1,261 @@
+diff --git a/test/slb_agent_aborted_pool.test.js b/test/slb_agent_aborted_pool.test.js
+new file mode 100644
+index 0000000..fab4eab
+--- /dev/null
++++ b/test/slb_agent_aborted_pool.test.js
+@@ -0,0 +1,255 @@
++'use strict'
++
++const assert = require('node:assert/strict')
++const { once } = require('node:events')
++const { createServer } = require('node:http')
++const { test } = require('node:test')
++const { setTimeout: delay } = require('node:timers/promises')
++const { Agent, Pool, fetch } = require('..')
++
++const testOptions = { timeout: 10000 }
++
++async function listen (t, handler) {
++  const server = createServer(handler)
++  t.after(async () => {
++    if (server.listening) {
++      const closed = new Promise((resolve, reject) => {
++        server.close(err => err ? reject(err) : resolve())
++      })
++      server.closeAllConnections()
++      await closed
++    }
++  })
++  await once(server.listen(0, '127.0.0.1'), 'listening', { signal: t.signal })
++  return `http://127.0.0.1:${server.address().port}`
++}
++
++function trackedAgent (t, options) {
++  const pools = []
++  const agent = new Agent({
++    ...options,
++    factory (origin, poolOptions) {
++      const pool = new Pool(origin, poolOptions)
++      pools.push(pool)
++      return pool
++    }
++  })
++  t.after(async () => {
++    try {
++      await agent.destroy()
++    } finally {
++      await Promise.all(pools.map(pool => pool.destroy()))
++    }
++  })
++  return { agent, pools }
++}
++
++function startBody (res) {
++  res.writeHead(200, { 'content-type': 'text/plain' })
++  res.write('x')
++  // The caller decides when to end the body, so it cannot finish before cancel.
++}
++
++async function assertEventually (t, check) {
++  const deadline = performance.now() + 1500
++  for (;;) {
++    try {
++      check()
++      return
++    } catch (err) {
++      if (!(err instanceof assert.AssertionError) || performance.now() >= deadline) {
++        throw err
++      }
++      await delay(10, undefined, { signal: t.signal })
++    }
++  }
++}
++
++async function cancelBody (t, response, pool) {
++  const disconnected = once(pool, 'disconnect', { signal: t.signal })
++  await Promise.all([response.body.cancel(), disconnected])
++}
++
++function assertIdle (pool) {
++  const { connected, running, pending, queued } = pool.stats
++  assert.deepEqual({ connected, running, pending, queued }, {
++    connected: 0, running: 0, pending: 0, queued: 0
++  })
++}
++
++async function fetchText (agent, url) {
++  const response = await fetch(url, { dispatcher: agent })
++  assert.equal(response.status, 200)
++  return response.text()
++}
++
++test('agent_closes_idle_pool_after_body_cancel', testOptions, async (t) => {
++  const origin = await listen(t, (req, res) => {
++    if (req.url === '/cancel') startBody(res)
++    else res.end('back again')
++  })
++  const { agent, pools } = trackedAgent(t)
++  const response = await fetch(`${origin}/cancel`, { dispatcher: agent })
++  const [pool] = pools
++  assert.equal(response.status, 200)
++  assert.deepEqual(Object.keys(agent.stats), [origin])
++  assert.equal(pool.stats.running, 1)
++  assert.equal(pool.closed, false)
++
++  await cancelBody(t, response, pool)
++  await assertEventually(t, () => assertIdle(pool))
++  await assertEventually(t, () => {
++    assert.deepEqual(
++      { origins: Object.keys(agent.stats), closed: pool.closed },
++      { origins: [], closed: true },
++      'an idle pool must be removed from agent.stats and closed'
++    )
++  })
++
++  assert.equal(await fetchText(agent, origin), 'back again')
++  assert.equal(pools.length, 2, 'a new request to the evicted origin needs a fresh pool')
++})
++
++test('agent_does_not_retain_origins_after_repeated_response_aborts', testOptions, async (t) => {
++  const { agent, pools } = trackedAgent(t)
++  for (let i = 0; i < 4; i++) {
++    const origin = await listen(t, (_req, res) => startBody(res))
++    const controller = new AbortController()
++    const response = await fetch(origin, { dispatcher: agent, signal: controller.signal })
++    const reader = response.body.getReader()
++    const firstChunk = await reader.read()
++    assert.equal(firstChunk.done, false)
++    assert.equal(new TextDecoder().decode(firstChunk.value), 'x')
++
++    const pool = pools[i]
++    assert.ok(Object.hasOwn(agent.stats, origin))
++    const disconnected = once(pool, 'disconnect', { signal: t.signal })
++    controller.abort()
++    await Promise.all([assert.rejects(reader.read(), { name: 'AbortError' }), disconnected])
++    reader.releaseLock()
++    await assertEventually(t, () => assertIdle(pool))
++  }
++
++  assert.equal(pools.length, 4)
++  await assertEventually(t, () => {
++    assert.deepEqual(Object.keys(agent.stats), [], 'aborted origins accumulated in agent.stats')
++    assert.ok(pools.every(pool => pool.closed), 'not all abandoned pools were closed')
++  })
++})
++
++test('agent_cleans_up_only_the_canceled_origin', testOptions, async (t) => {
++  const sibling = await listen(t, (_req, res) => res.end('still available'))
++  const origin = await listen(t, (_req, res) => startBody(res))
++  const { agent, pools } = trackedAgent(t)
++  assert.equal(await fetchText(agent, sibling), 'still available')
++  const response = await fetch(origin, { dispatcher: agent })
++  const [siblingPool, canceledPool] = pools
++  assert.equal(siblingPool.stats.running, 0)
++  assert.equal(siblingPool.stats.connected, 1)
++
++  await cancelBody(t, response, canceledPool)
++  await assertEventually(t, () => assertIdle(canceledPool))
++  await assertEventually(t, () => {
++    assert.deepEqual(Object.keys(agent.stats), [sibling], 'only the canceled origin should disappear')
++    assert.equal(canceledPool.closed, true)
++  })
++
++  assert.equal(siblingPool.closed, false)
++  assert.equal(await fetchText(agent, sibling), 'still available')
++  assert.equal(pools.length, 2)
++})
++
++test('agent_keeps_pool_open_after_full_body_consumption', testOptions, async (t) => {
++  let outgoing
++  const origin = await listen(t, (_req, res) => {
++    outgoing = res
++    startBody(res)
++  })
++  const { agent, pools } = trackedAgent(t)
++  const response = await fetch(origin, { dispatcher: agent })
++  assert.equal(response.status, 200)
++  const [pool] = pools
++  assert.equal(pool.stats.running, 1)
++
++  outgoing.end(' complete')
++  assert.equal(await response.text(), 'x complete')
++  const stats = agent.stats[origin]
++  assert.ok(stats)
++  assert.equal(stats.running, 0)
++  assert.equal(stats.connected, 1)
++  assert.equal(pool.closed, false)
++})
++
++test('agent_preserves_concurrent_active_request_during_cancellation', testOptions, async (t) => {
++  let siblingResponse
++  const origin = await listen(t, (req, res) => {
++    if (req.url === '/hold') siblingResponse = res
++    startBody(res)
++  })
++  const { agent, pools } = trackedAgent(t, { connections: 2, pipelining: 1 })
++  const canceled = await fetch(`${origin}/cancel`, { dispatcher: agent })
++  const held = await fetch(`${origin}/hold`, { dispatcher: agent })
++  const [pool] = pools
++  assert.equal(pool.stats.connected, 2)
++  assert.equal(pool.stats.running, 2)
++
++  await cancelBody(t, canceled, pool)
++  assert.deepEqual(Object.keys(agent.stats), [origin])
++  assert.equal(pool.closed, false)
++  assert.equal(pool.stats.running, 1)
++  siblingResponse.end(' succeeds')
++  assert.equal(await held.text(), 'x succeeds')
++  assert.equal(pool.closed, false)
++  assert.equal(pools.length, 1)
++})
++
++test('agent_preserves_queued_request_without_client_destroyed_error', testOptions, async (t) => {
++  const origin = await listen(t, (req, res) => {
++    if (req.url === '/cancel') startBody(res)
++    else res.end(`${req.method} succeeded`)
++  })
++  const { agent, pools } = trackedAgent(t, { connections: 2, pipelining: 2 })
++  const response = await fetch(`${origin}/cancel`, { dispatcher: agent })
++  const [pool] = pools
++  const queued = agent.request({ origin, path: '/queued', method: 'POST' })
++    .then(async ({ statusCode, body }) => [statusCode, await body.text()])
++  // Observe a rejection even if a setup assertion fails before we await it.
++  queued.catch(() => {})
++
++  // The non-idempotent POST must wait for the earlier request. It is pending
++  // on the occupied connection rather than queued for a free pool connection.
++  assert.equal(pool.stats.running, 1)
++  assert.equal(pool.stats.pending, 1)
++  assert.equal(pool.stats.queued, 0)
++
++  await cancelBody(t, response, pool)
++  assert.deepEqual(await queued, [200, 'POST succeeded'])
++  assert.equal(pool.closed, false)
++  assert.equal(await fetchText(agent, `${origin}/follow-up`), 'GET succeeded')
++  assert.equal(pools.length, 1)
++})
++
++test('agent_close_closes_every_captured_pool', testOptions, async (t) => {
++  const first = await listen(t, (_req, res) => res.end('first'))
++  const second = await listen(t, (_req, res) => res.end('second'))
++  const { agent, pools } = trackedAgent(t)
++  assert.equal(await fetchText(agent, first), 'first')
++  assert.equal(await fetchText(agent, second), 'second')
++  assert.deepEqual(pools.map(pool => pool.closed), [false, false])
++
++  await agent.close()
++  assert.equal(agent.closed, true)
++  assert.deepEqual(pools.map(pool => pool.closed), [true, true])
++  assert.deepEqual(Object.keys(agent.stats), [])
++})
++
++test('agent_reuses_factory_pool_for_existing_origin', testOptions, async (t) => {
++  const origin = await listen(t, (req, res) => res.end(req.url))
++  const { agent, pools } = trackedAgent(t)
++  assert.equal(await fetchText(agent, `${origin}/first`), '/first')
++  assert.equal(await fetchText(agent, `${origin}/second`), '/second')
++  assert.equal(await fetchText(agent, `${origin}/third`), '/third')
++  assert.equal(pools.length, 1)
++  assert.equal(pools[0].closed, false)
++  assert.deepEqual(Object.keys(agent.stats), [origin])
++})

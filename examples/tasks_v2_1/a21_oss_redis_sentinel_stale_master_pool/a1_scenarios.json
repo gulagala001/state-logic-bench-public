@@ -1,0 +1,77 @@
+{
+  "outcome_tokens": [
+    "FRESH_AT_B",
+    "NEXT_AT_A",
+    "NEXT_AT_B",
+    "NEXT_AT_C",
+    "PAIR_AT_A_A",
+    "PAIR_AT_B_A",
+    "PAIR_AT_B_B",
+    "SAME_A_SESSION"
+  ],
+  "scenarios": [
+    {
+      "id": "late_return_next_checkout",
+      "description": "Borrow a connection from the master pool (Sentinel reports A). Switch Sentinel to B. With the A connection still borrowed, take a second connection, confirm that it reaches B, and return it. Return the A connection last. Where does a command on the next checkout go?"
+    },
+    {
+      "id": "old_returned_first",
+      "description": "Borrow from A, switch Sentinel to B, and borrow a second connection, which reaches B. Return the A connection first and the B connection second. Borrow twice without returning either until both have sent a command. What are the two destinations in checkout order?"
+    },
+    {
+      "id": "two_old_checkouts_return",
+      "description": "Borrow two distinct connections from A. Switch Sentinel to B. While both A connections are still borrowed, borrow a third, confirm B, and return it. Return both original connections. Borrow twice without returning either until both have sent a command. What are the two destinations in checkout order?"
+    },
+    {
+      "id": "return_after_two_switches",
+      "description": "Borrow from A, switch Sentinel to B, and borrow another connection, which reaches B. Switch Sentinel to C with both connections still borrowed. Borrow a third connection, confirm C, and return it. Return the B connection and then the A connection. Where does a command on the next checkout go?"
+    },
+    {
+      "id": "unchanged_master",
+      "description": "With Sentinel reporting A, borrow from A, send a command, and return the connection to the pool. Query the master address through this same pool; Sentinel still reports A. Borrow from the pool again and send a command. Identify the resulting TCP session."
+    },
+    {
+      "id": "unobserved_switch",
+      "description": "Borrow from A, send a command, and return the connection to the pool. Change Sentinel's answer to B without doing anything else with the pool. Borrow once from the same pool and send a command. Identify the resulting TCP session."
+    },
+    {
+      "id": "fresh_pool_after_switch",
+      "description": "Keep a connection borrowed from the original pool to A. Switch Sentinel to B and create a separate, fresh master pool with the same discovery source. Use the new pool once. Identify its destination."
+    },
+    {
+      "id": "observed_switch_idle_socket",
+      "description": "Borrow from A, send a command, and return the connection. Switch Sentinel to B and query the master address through the same pool, confirming B. Where does a command on the next checkout go?"
+    },
+    {
+      "id": "observed_switch_held_socket",
+      "description": "Borrow from A and send a command. Switch Sentinel to B. Borrow a second connection from the same pool, confirm B, and return it. Before returning the original checkout, send another command on it. Identify the resulting TCP session."
+    },
+    {
+      "id": "reelect_original_before_return",
+      "description": "Borrow from A and send a command. Switch Sentinel to B. Borrow a second connection from the same pool, confirm B, and return it. While still holding the original A connection, set Sentinel back to A and query the master address through this same pool, confirming A. Return the original connection, then borrow once and send a command. Identify the resulting TCP session."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "async_sentinel_master_pool_connection",
+    "state_vocabulary": [
+      "OFFLINE",
+      "CURRENT_CHECKED_OUT",
+      "CURRENT_IDLE",
+      "OLD_CHECKED_OUT",
+      "OLD_IDLE"
+    ],
+    "event_vocabulary": [
+      "checkout_without_socket",
+      "return_current",
+      "checkout_live_idle",
+      "learn_different_master",
+      "learn_held_endpoint_is_master",
+      "return_old"
+    ],
+    "invariant_vocabulary": [
+      "CHECKOUT_AFTER_DISCOVERY_USES_LATEST_MASTER",
+      "DISCOVERY_PRESERVES_CHECKED_OUT_SOCKET",
+      "STABLE_MASTER_PERMITS_REUSE"
+    ]
+  }
+}

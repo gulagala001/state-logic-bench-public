@@ -1,0 +1,62 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_tornado_httpserver_header_idle_timeout",
+  "origin_date": "2026-11-16",
+  "family": "oss_tornado_httpserver_header_idle_timeout",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "259a03a47cd4b7cc0aa10c13090d7ebcd3e56f8a",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "tornadoweb/tornado",
+    "upstream_pr": 3892,
+    "upstream_url": "https://github.com/tornadoweb/tornado/pull/3892",
+    "merge_commit": "37fdac755d74f03b2ffa6284a964db6361145e4b",
+    "license": "Apache-2.0"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_idle_before_first_and_next_request_can_outlast_header_limit",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_stalled_first_header_after_leading_newline_uses_header_limit",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_next_header_progress_does_not_extend_its_total_budget",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_idle_limit_still_closes_when_shorter_than_header_limit",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_headers_may_finish_past_short_idle_limit_with_header_timeout_omitted",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_client_mode_uses_independent_budgets_when_both_options_are_set",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_client_mode_idle_limit_applies_even_without_a_header_limit",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_header_timeout_does_not_cut_off_request_body"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_silent_keep_alive_expires_with_header_timeout_omitted",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_pipelined_requests_preserve_boundaries_and_connection_close",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_body_timeout_still_ends_a_stalled_body",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_client_mode_header_only_limit_includes_wait_for_first_byte",
+      "tests/test_slb_httpserver_header_idle_timeout.py::test_max_header_size_still_closes_the_connection"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

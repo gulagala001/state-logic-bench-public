@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "go",
+  "task_id": "b30_go_multiproc_lease_work_coordinator",
+  "origin_date": "2026-12-09",
+  "family": "multiproc_lease_work_coordinator",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "design_kernel_spec": "v3_go_multiproc_lease_coordinator",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

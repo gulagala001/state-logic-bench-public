@@ -1,0 +1,66 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a22_oss_chi_wrap_writer_readfrom_status",
+  "origin_date": "2026-10-18",
+  "family": "oss_chi_wrap_writer_readfrom_status",
+  "tier": 3,
+  "quadrant": "network_protocol_io",
+  "base_commit": "167e1e3bd039d060696b99c8da4e876ae04f42c1",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "go-chi/chi",
+    "upstream_pr": 1213,
+    "upstream_title": "middleware: preserve status after empty ReadFrom",
+    "upstream_url": "https://github.com/go-chi/chi/pull/1213",
+    "merged_at": "2026-10-18T13:50:22Z",
+    "base_commit": "167e1e3bd039d060696b99c8da4e876ae04f42c1",
+    "merge_commit": "9f8adb1aabaa8a91180a821111d3f8e668d1c0bf",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "middleware/wrap_writer.go"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromEmptyLeavesStatusUnset",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromEmptyAllowsLaterStatus",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromInitialErrorAllowsLaterStatus"
+    ],
+    "p2p_tests": [
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromEmptyPreservesExplicitStatus",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBResponseWriterWriteCommitsDefaultStatus",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBResponseWriterFirstFinalHeaderWins",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBResponseWriterFlushCommitsDefaultStatus",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromNonemptyUsesUnderlyingReaderFrom",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromPartialErrorCommitsDefaultStatus",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromTeeMirrorsBodyOnce",
+      "middleware/slb_wrap_writer_readfrom_test.go::TestSLBReadFromDiscardDoesNotWriteToClient"
+    ],
+    "test_command": [
+      "go",
+      "test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 60.0,
+      "max_wall_seconds": 120.0
+    }
+  }
+}

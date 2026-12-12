@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plain",
+        "moving_fill",
+        "underline",
+        "new_marker",
+        "stored_marker",
+        "overlay",
+        "badge",
+        "ticker",
+        "covered_head",
+        "unchanged",
+        "next_row",
+        "changed_row"
+      ],
+      "properties": {
+        "plain": {
+          "$ref": "#/$defs/prediction"
+        },
+        "moving_fill": {
+          "$ref": "#/$defs/prediction"
+        },
+        "underline": {
+          "$ref": "#/$defs/prediction"
+        },
+        "new_marker": {
+          "$ref": "#/$defs/prediction"
+        },
+        "stored_marker": {
+          "$ref": "#/$defs/prediction"
+        },
+        "overlay": {
+          "$ref": "#/$defs/prediction"
+        },
+        "badge": {
+          "$ref": "#/$defs/prediction"
+        },
+        "ticker": {
+          "$ref": "#/$defs/prediction"
+        },
+        "covered_head": {
+          "$ref": "#/$defs/prediction"
+        },
+        "unchanged": {
+          "$ref": "#/$defs/prediction"
+        },
+        "next_row": {
+          "$ref": "#/$defs/prediction"
+        },
+        "changed_row": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "tests/slb_a1_frame.rs"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "NONE",
+            "W_0_1",
+            "W_0_1_3",
+            "W_1",
+            "W_1_3",
+            "W_5",
+            "W_5_6"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

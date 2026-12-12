@@ -1,0 +1,202 @@
+diff --git a/slb-tests/feed.test.ts b/slb-tests/feed.test.ts
+new file mode 100644
+index 0000000..36ba99e
+--- /dev/null
++++ b/slb-tests/feed.test.ts
+@@ -0,0 +1,196 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import { setImmediate as drain } from 'node:timers/promises';
++import { QueryClient, QueryObserver, experimental_streamedQuery as stream, isCancelledError }
++  from '../packages/query-core/src/index.ts';
++
++const queryKey = ['feed', 'today'];
++const filter = {queryKey, exact: true};
++function cache(client: QueryClient) {
++  return client.getQueryData(queryKey);
++}
++
++function feed({first = false, last = true, consume = false, mode = 'reset'} = {}) {
++  const waiting = Promise.withResolvers<void>();
++  const blocked = Promise.withResolvers<void>();
++  const queryFn = stream({
++    refetchMode: mode,
++    async *streamFn(ctx) {
++      if (consume) void ctx.signal;
++      if (first) yield 'early';
++      waiting.resolve();
++      await blocked.promise;
++      if (last) yield 'old';
++    },
++  });
++  return {
++    queryFn,
++    ready: waiting.promise,
++    async release() {
++      blocked.resolve();
++      await drain();
++    },
++  };
++}
++
++function watch(promise: Promise<unknown>) {
++  return promise.catch(error => { if (!isCancelledError(error)) throw error; });
++}
++
++test('evicted_feed_does_not_return', async () => {
++  const client = new QueryClient();
++  const f = feed({first: true});
++  const running = watch(client.query({queryKey, queryFn: f.queryFn}));
++  await f.ready;
++  assert.deepEqual(cache(client), ['early']);
++  client.removeQueries(filter);
++  await f.release();
++  await running;
++  assert.equal(client.getQueryState(queryKey), undefined);
++});
++
++test('cancelled_append_preserves_checkpoint', async () => {
++  const client = new QueryClient();
++  client.setQueryData(queryKey, ['saved']);
++  const f = feed({first: true, mode: 'append'});
++  const running = watch(client.query({queryKey, queryFn: f.queryFn}));
++  await f.ready;
++  await client.cancelQueries(filter);
++  assert.deepEqual(cache(client), ['saved', 'early']);
++  const published = [];
++  const stop = client.getQueryCache().subscribe(() => published.push(cache(client)));
++  await f.release();
++  await running;
++  stop();
++  assert.deepEqual(cache(client), ['saved', 'early']);
++  assert.ok(published.every(value => JSON.stringify(value) === '["saved","early"]'));
++});
++
++test('buffered_finish_is_not_a_new_commit', async () => {
++  const client = new QueryClient();
++  client.setQueryData(queryKey, ['seed']);
++  const f = feed({mode: 'replace', first: true, last: false});
++  const running = watch(client.query({queryKey, queryFn: f.queryFn}));
++  await f.ready;
++  assert.deepEqual(cache(client), ['seed']);
++  await client.cancelQueries(filter);
++  await client.query({queryKey, queryFn: () => ['fresh']});
++  await f.release();
++  await running;
++  assert.deepEqual(cache(client), ['fresh']);
++});
++
++test('same_key_new_stream_owns_the_feed', async () => {
++  const client = new QueryClient();
++  const old = feed();
++  const running = watch(client.query({queryKey, queryFn: old.queryFn}));
++  await old.ready;
++  await client.cancelQueries(filter);
++  const current = feed({first: true, last: false});
++  const fresh = client.query({queryKey, queryFn: current.queryFn});
++  await current.ready;
++  await old.release();
++  await running;
++  assert.deepEqual(cache(client), ['early']);
++  await current.release();
++  assert.deepEqual(await fresh, ['early']);
++});
++
++test('settled_read_waiting_for_its_turn', async () => {
++  const client = new QueryClient();
++  const f = feed();
++  const running = watch(client.query({queryKey, queryFn: f.queryFn}));
++  await f.ready;
++  const turn = f.release();
++  await client.cancelQueries(filter);
++  await turn;
++  await running;
++  assert.equal(cache(client), undefined);
++});
++
++for (const adapter of ['wrapper', 'persister']) {
++  test('deferred_' + adapter + '_does_not_reopen', async () => {
++    const client = new QueryClient();
++    const waiting = Promise.withResolvers<void>();
++    const blocked = Promise.withResolvers<void>();
++    let opens = 0;
++    const source = stream({async *streamFn() { opens++; yield 'old'; }});
++    async function later(fn, ctx) {
++      waiting.resolve();
++      await blocked.promise;
++      return fn(adapter === 'persister' ? {...ctx} : ctx);
++    }
++    const running = watch(client.query({
++      queryKey,
++      ...(adapter === 'persister'
++        ? {queryFn: source, persister: later}
++        : {queryFn: ctx => later(source, ctx)}),
++    }));
++    await waiting.promise;
++    await client.cancelQueries(filter);
++    await client.query({queryKey, queryFn: () => ['fresh']});
++    blocked.resolve();
++    await drain();
++    await running;
++    assert.equal(opens, 0);
++    assert.equal(client.getQueryState(queryKey)?.fetchStatus, 'idle');
++    assert.deepEqual(cache(client), ['fresh']);
++  });
++}
++
++test('page_request_does_not_publish_after_cancel', async () => {
++  const client = new QueryClient();
++  const f = feed();
++  const running = watch(client.infiniteQuery({
++    queryKey, queryFn: f.queryFn, initialPageParam: 1, getNextPageParam: () => undefined,
++  }));
++  await f.ready;
++  await client.cancelQueries(filter);
++  await f.release();
++  await running;
++  assert.equal(cache(client), undefined);
++  assert.equal(client.getQueryState(queryKey)?.fetchStatus, 'idle');
++});
++
++for (const consume of [false, true]) {
++  test(consume ? 'unmount_cooperative_transport' : 'unmount_warms_cache', async () => {
++    const client = new QueryClient();
++    const f = feed({consume});
++    const stop = new QueryObserver(client, {queryKey, queryFn: f.queryFn}).subscribe(() => {});
++    await f.ready;
++    stop();
++    await f.release();
++    assert.deepEqual(cache(client), consume ? undefined : ['old']);
++    assert.equal(client.getQueryState(queryKey)?.fetchStatus, 'idle');
++  });
++}
++
++for (const mode of ['reset', 'append', 'replace']) {
++  test('live_' + mode, async () => {
++    const client = new QueryClient();
++    client.setQueryData(queryKey, ['seed']);
++    const f = feed({mode, first: true});
++    const result = client.query({queryKey, queryFn: f.queryFn});
++    await f.ready;
++    const prefix = mode === 'append' ? ['seed', 'early'] : ['early'];
++    assert.deepEqual(cache(client), mode === 'replace' ? ['seed'] : prefix);
++    await f.release();
++    assert.deepEqual(await result, [...prefix, 'old']);
++    assert.deepEqual(cache(client), [...prefix, 'old']);
++  });
++}
++
++test('cancelling_one_key_does_not_stop_a_neighbour', async () => {
++  const client = new QueryClient();
++  const a = feed({consume: true});
++  const b = feed();
++  const other = ['feed', 'tomorrow'];
++  const running = watch(client.query({queryKey, queryFn: a.queryFn}));
++  const current = client.query({queryKey: other, queryFn: b.queryFn});
++  await Promise.all([a.ready, b.ready]);
++  await client.cancelQueries(filter);
++  await Promise.all([a.release(), b.release(), running]);
++  assert.equal(cache(client), undefined);
++  assert.deepEqual(await current, ['old']);
++  assert.deepEqual(client.getQueryData(other), ['old']);
++});

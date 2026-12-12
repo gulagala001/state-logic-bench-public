@@ -1,0 +1,89 @@
+{
+  "outcome_tokens": [
+    "complete_body",
+    "short_body",
+    "empty_body",
+    "wire_bytes",
+    "cache_retained",
+    "cache_lost"
+  ],
+  "scenarios": [
+    {
+      "id": "raw_deflate_read",
+      "description": "Serve b\"abc\" * 2000 as raw DEFLATE (zlib.compressobj(wbits=-zlib.MAX_WBITS)), with Content-Encoding: deflate. Use a standard-library http.client.HTTPResponse over an in-memory HTTP/1.1 reply with the encoded Content-Length. Concatenate successive read(64) results up to the first b\"\"; compare the bytes to the original body."
+    },
+    {
+      "id": "raw_deflate_stream",
+      "description": "Use a fresh response with the same encoded bytes, HTTP/1.1 framing, and Content-Length as raw_deflate_read. Concatenate stream(64) and compare the bytes to the original body."
+    },
+    {
+      "id": "stacked_read",
+      "description": "Wrap raw DEFLATE of b\"abc\" * 10 in gzip (gzip.compress with mtime=0). Construct a response over a BytesIO of the encoded bytes, with Content-Encoding: deflate, gzip and no Content-Length. Concatenate successive read(1) results up to b\"\" and compare to the original body."
+    },
+    {
+      "id": "stacked_stream",
+      "description": "Use a fresh response over BytesIO with the same content and headers as stacked_read. Concatenate stream(1) and compare the bytes to the original body."
+    },
+    {
+      "id": "cached_full_read",
+      "description": "Use BytesIO of zlib.compress(b\"cache me\") with Content-Encoding: deflate. Call read(cache_content=True) twice. The first call requests the whole body and the second is at EOF. After the second call, observe whether the data property still gives the original body."
+    },
+    {
+      "id": "raw_deflate_full_read",
+      "description": "Use a fresh raw-deflate response with the same framing and body as raw_deflate_read. Call read() once and compare the result to the original body."
+    },
+    {
+      "id": "empty_deflate_read",
+      "description": "Construct a response over BytesIO(b\"\") with Content-Encoding: deflate and no Content-Length. Observe the result of read(64)."
+    },
+    {
+      "id": "zero_then_read",
+      "description": "Use BytesIO of gzip.compress(b\"abc\" * 2000, mtime=0) with Content-Encoding: gzip. Call read(0), then read(). The measured body is the result of the second call, after checking that the first call returned b\"\"."
+    },
+    {
+      "id": "read_encoded_bytes",
+      "description": "Use a fresh raw-deflate response with the same framing and body as raw_deflate_read. Concatenate successive read(64, decode_content=False) results up to b\"\" and compare to the encoded wire bytes."
+    },
+    {
+      "id": "plain_stream",
+      "description": "Construct a response over BytesIO(b\"abc\" * 2000) without Content-Encoding or Content-Length. Concatenate stream(64) and compare the bytes to the original body."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "http_response_stream_decoder",
+    "state_vocabulary": [
+      "BODY_UNREAD",
+      "READING_WIRE_BODY",
+      "DECODING_BODY",
+      "DECODER_TAIL_BUFFERED",
+      "TRANSPORT_EOF_DECODER_ACTIVE",
+      "DECODER_FLUSHING",
+      "DECODED_OUTPUT_QUEUED",
+      "BODY_COMPLETE",
+      "BODY_TRUNCATED"
+    ],
+    "event_vocabulary": [
+      "start_wire_read",
+      "wire_body_exhausted",
+      "read_empty_wire_body",
+      "start_bounded_decode",
+      "bounded_decode_leaves_tail",
+      "transport_exhausted",
+      "drain_last_reported_tail_after_transport_eof",
+      "read_after_transport_eof",
+      "stream_checks_closed_transport",
+      "eof_during_read_refill",
+      "read_full_encoded_body",
+      "read1_observes_empty_transport",
+      "flush_output_fits",
+      "flush_leaves_queued_output",
+      "deliver_last_queued_bytes"
+    ],
+    "invariant_vocabulary": [
+      "DECODER_OUTPUT_DELIVERED_BEFORE_BODY_EOF",
+      "ZERO_LENGTH_READ_PRESERVES_BODY",
+      "DECODE_BYPASS_PRESERVES_WIRE_BYTES",
+      "EOF_PRESERVES_CACHED_BODY"
+    ]
+  }
+}

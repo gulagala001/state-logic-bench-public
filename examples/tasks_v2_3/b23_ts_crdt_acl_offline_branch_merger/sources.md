@@ -1,0 +1,10 @@
+# Provenance (grader-side, not a contestant specification)
+
+This task combines documented failure classes; it does not claim that one vendor had a single incident with all four symptoms. `origin_date` is the benchmark task date, not an incident date.
+
+- [Figma, How Figma’s multiplayer technology works](https://www.figma.com/blog/how-figmas-multiplayer-technology-works/): offline reconnect applies local changes on top of a fresh server copy; multiplayer undo/redo has to account for other people’s changes. The article describes a property-level conflict model, not this benchmark’s text merge.
+- [Notion, Use pages offline](https://www.notion.com/help/use-pages-offline) and [Linear, Offline Mode](https://linear.app/now/offline-mode): real products let users continue editing through disconnection. [AFFiNE #14164](https://github.com/toeverything/AFFiNE/issues/14164) reports offline mobile changes failing to sync automatically on reconnection without reopening the workspace.
+- [tldraw #11451](https://github.com/tldraw/tldraw/pull/11451) is an exploratory design, not a shipped incident: it evaluates each push at the service, discusses read-only rejection and explicitly distinguishes accepted edits from rejected edits inside a single undo step.
+- [Yjs #402](https://github.com/yjs/yjs/issues/402) reports delete/undo interleavings resurrecting content; [Yjs #642](https://github.com/yjs/yjs/issues/642) reports clients diverging after undo; [Yjs #810](https://github.com/yjs/yjs/pull/810) records additional real redo regressions, including differences after reloading persisted state.
+
+The boundary here is one document, authenticated senders and lossy delivery, not compromised browser code, durable storage, or revocation of bytes already delivered. Access is decided at service acceptance; a pre-cutoff packet is not proof of acceptance. Delivery eventually resumes between healthy endpoints, with periodic host pulses but no trustworthy wall clock or connectivity oracle. The grader never decodes protocol bodies or fixes a tie-break for concurrent insertions.

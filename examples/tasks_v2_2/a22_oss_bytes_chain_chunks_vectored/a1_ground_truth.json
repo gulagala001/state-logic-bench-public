@@ -1,0 +1,186 @@
+{
+  "scenarios": {
+    "partial_first_snapshot": {
+      "base_outcome": "AB_THEN_EF",
+      "fixed_outcome": "AB_ONLY",
+      "violates_contract": true
+    },
+    "nested_partial_snapshot": {
+      "base_outcome": "AB_C_DE_GH_IJ",
+      "fixed_outcome": "AB_C_DE",
+      "violates_contract": true
+    },
+    "drain_after_writes": {
+      "base_outcome": "TRANSCRIPT_ABXYZYZ",
+      "fixed_outcome": "TRANSCRIPT_ABCDXYZ",
+      "violates_contract": true
+    },
+    "one_slot_partial_first": {
+      "base_outcome": "ONE_SLOT_AB_THEN_CD",
+      "fixed_outcome": "ONE_SLOT_AB_THEN_CD",
+      "violates_contract": false
+    },
+    "zero_slots": {
+      "base_outcome": "ZERO_SLOTS_NO_MOVEMENT",
+      "fixed_outcome": "ZERO_SLOTS_NO_MOVEMENT",
+      "violates_contract": false
+    },
+    "empty_first": {
+      "base_outcome": "EMPTY_FIRST_XYZ_THEN_YZ",
+      "fixed_outcome": "EMPTY_FIRST_XYZ_THEN_YZ",
+      "violates_contract": false
+    },
+    "contiguous_to_exact_boundary": {
+      "base_outcome": "CONTIGUOUS_VIEWS_THEN_EMPTY",
+      "fixed_outcome": "CONTIGUOUS_VIEWS_THEN_EMPTY",
+      "violates_contract": false
+    },
+    "advance_across_boundary": {
+      "base_outcome": "SKIP_FIVE_LEAVES_YZ",
+      "fixed_outcome": "SKIP_FIVE_LEAVES_YZ",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "first_child": [
+      "Chain::a",
+      "self.a",
+      "a"
+    ],
+    "last_child": [
+      "Chain::b",
+      "self.b",
+      "b"
+    ],
+    "reported_slot_count": [
+      "n",
+      "Chain::chunks_vectored::n"
+    ]
+  },
+  "affected_entrypoints": {
+    "chain_vectored_view": [
+      "Chain::chunks_vectored"
+    ],
+    "chain_advance": [
+      "Chain::advance"
+    ],
+    "chain_remaining": [
+      "Chain::remaining"
+    ],
+    "chain_scalar_view": [
+      "Chain::chunk"
+    ],
+    "trait_default_view": [
+      "Buf::chunks_vectored"
+    ]
+  },
+  "state_machine": {
+    "entity": "chain_read_cursor",
+    "required_states": [
+      "first_unread",
+      "last_unread",
+      "exhausted"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "first_unread",
+        "event": "view_without_slots",
+        "to_state": "first_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "view_full_slots",
+        "to_state": "first_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "view_spare_slots_first_fully_exposed",
+        "to_state": "first_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "view_spare_slots_first_partly_exposed",
+        "to_state": "first_unread",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "advance_inside_first",
+        "to_state": "first_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "advance_to_first_boundary",
+        "to_state": "last_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "advance_across_first_boundary",
+        "to_state": "last_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "advance_to_end",
+        "to_state": "exhausted",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "last_unread",
+        "event": "view_with_slots",
+        "to_state": "last_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "last_unread",
+        "event": "advance_inside_last",
+        "to_state": "last_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "last_unread",
+        "event": "advance_to_end",
+        "to_state": "exhausted",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "exhausted",
+        "event": "view_with_slots",
+        "to_state": "exhausted",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "first_unread",
+        "event": "view_spare_slots_first_partly_exposed",
+        "to_state": "first_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "view_spare_slots_first_partly_exposed",
+        "to_state": "last_unread",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "first_unread",
+        "event": "advance_to_first_boundary",
+        "to_state": "first_unread",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "last_unread",
+        "event": "view_with_slots",
+        "to_state": "exhausted",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "vectored_bytes_are_unread_prefix"
+  }
+}

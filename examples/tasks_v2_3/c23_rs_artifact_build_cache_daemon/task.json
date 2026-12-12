@@ -1,0 +1,14 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c23_rs_artifact_build_cache_daemon",
+  "language": "rust",
+  "origin_date": "2026-11-27",
+  "family": "artifact_build_cache",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "program_service_spec": "rs_artifact_build_cache",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

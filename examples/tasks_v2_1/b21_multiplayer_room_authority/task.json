@@ -1,0 +1,11 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_multiplayer_room_authority",
+  "origin_date": "2026-11-25",
+  "family": "multiplayer_room_authority",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "multiplayer_room_authority",
+  "max_wall_seconds": 60.0
+}

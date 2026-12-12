@@ -1,0 +1,83 @@
+{
+  "outcome_tokens": [
+    "EOF_BEFORE_HEADER_END",
+    "EOF_BEFORE_LONG_LIMIT",
+    "EOF_DURING_BODY",
+    "EOF_WHILE_SILENT",
+    "OPTION_REJECTED",
+    "RESPONSE_SERVED",
+    "TWO_RESPONSES_THEN_EOF"
+  ],
+  "scenarios": [
+    {
+      "id": "server_explicit_header_option",
+      "description": "Try to construct HTTPServer with idle_connection_timeout=2 seconds and header_timeout=0.12 seconds. If construction succeeds, send the start of a valid request promptly and leave its headers incomplete. Does the server reject the option, or can it close on the short limit well before the longer one?"
+    },
+    {
+      "id": "connection_explicit_idle_option",
+      "description": "Construct client-mode HTTP1ConnectionParameters with idle_connection_timeout=2 seconds and header_timeout=0.12 seconds. If accepted, have the loopback peer wait about 0.25 seconds before sending a complete, valid response. Observe option rejection or successful response completion."
+    },
+    {
+      "id": "first_headers_straddle_idle_limit",
+      "description": "On a new HTTPServer connection with idle_connection_timeout=0.50 seconds and no explicit header option, send the start of a valid request after about 0.24 seconds. Withhold the remainder until after the configured interval has elapsed since connect (about 0.69 seconds total). If the server has not already closed the connection, finish the request and read the response."
+    },
+    {
+      "id": "next_headers_straddle_idle_limit",
+      "description": "First complete a request and consume its response. On the same reusable connection and with the same settings (0.50 seconds, no explicit header option), wait about 0.24 seconds, start a second valid request, and withhold the remainder until about 0.69 seconds after the first response. If still connected, finish the second request."
+    },
+    {
+      "id": "silent_initial_connection",
+      "description": "With idle_connection_timeout=0.14 seconds and no explicit header option, open a new connection, send nothing, and watch for EOF."
+    },
+    {
+      "id": "silent_reused_connection",
+      "description": "With idle_connection_timeout=0.14 seconds and no explicit header option, complete a request on a new connection, consume its response, then send nothing further and watch for EOF."
+    },
+    {
+      "id": "pipelined_then_close",
+      "description": "Send two complete GET requests for different paths in one write on the same connection. Put an extra blank line between the requests and specify Connection: close on the second request. Read the responses and then check for EOF."
+    },
+    {
+      "id": "delayed_body",
+      "description": "With idle_connection_timeout=0.14 seconds and body_timeout=1 second, send complete headers for a one-byte POST with Expect: 100-continue. After receiving the interim response, wait 0.28 seconds, send the byte, and observe the final response."
+    },
+    {
+      "id": "stalled_body",
+      "description": "With idle_connection_timeout=2 seconds and body_timeout=0.14 seconds, send complete headers for a one-byte POST with Expect: 100-continue. After receiving the interim response, withhold the body and watch for EOF before the longer limit."
+    },
+    {
+      "id": "client_header_only_silent_peer",
+      "description": "Set header_timeout=0.14 seconds on HTTP1ConnectionParameters and do not supply an idle option. Begin reading with a client-mode HTTP1Connection. The loopback peer accepts the connection but never sends any response bytes. Observe whether the read ends due to timeout without delivering headers."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "http1_server_connection",
+    "state_vocabulary": [
+      "WAITING_FIRST_BYTE",
+      "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+      "PARTIAL_HEADERS_NEW_BUDGET",
+      "HEADERS_PARSED",
+      "BODY_PENDING",
+      "RESPONSE_PENDING",
+      "CLOSED"
+    ],
+    "event_vocabulary": [
+      "FIRST_INCOMPLETE_FRAGMENT",
+      "COMPLETE_HEADERS",
+      "READ_DEADLINE_EXPIRES",
+      "NO_BODY_EXPECTED",
+      "BODY_EXPECTED",
+      "BODY_COMPLETE",
+      "BODY_DEADLINE_EXPIRES",
+      "RESPONSE_FINISH_KEEP_ALIVE",
+      "RESPONSE_FINISH_CLOSE"
+    ],
+    "invariant_vocabulary": [
+      "HEADER_BUDGET_STARTS_WITH_FIRST_BYTE",
+      "IDLE_WAIT_IS_BOUNDED",
+      "BODY_HAS_SEPARATE_BUDGET",
+      "KEEP_ALIVE_PROCESSES_NEXT_REQUEST",
+      "CLOSE_AFTER_RESPONSE_TERMINATES_REUSE"
+    ]
+  }
+}

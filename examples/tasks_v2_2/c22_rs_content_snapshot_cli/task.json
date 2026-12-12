@@ -1,0 +1,14 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c22_rs_content_snapshot_cli",
+  "language": "rust",
+  "origin_date": "2026-11-26",
+  "family": "content_snapshot_cli",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "program_service_spec": "content_snapshot_cli",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

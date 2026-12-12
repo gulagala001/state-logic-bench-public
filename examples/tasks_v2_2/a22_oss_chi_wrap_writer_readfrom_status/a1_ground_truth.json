@@ -1,0 +1,240 @@
+{
+  "scenarios": {
+    "empty_copy": {
+      "base_outcome": "OK_200_ZERO",
+      "fixed_outcome": "UNSET_ZERO",
+      "violates_contract": true
+    },
+    "empty_then_explicit": {
+      "base_outcome": "OK_200_ZERO",
+      "fixed_outcome": "ACCEPTED_202_ZERO",
+      "violates_contract": true
+    },
+    "error_then_explicit": {
+      "base_outcome": "OK_200_ZERO",
+      "fixed_outcome": "BAD_GATEWAY_502_ZERO",
+      "violates_contract": true
+    },
+    "explicit_then_empty_then_write": {
+      "base_outcome": "CREATED_201_TWO",
+      "fixed_outcome": "CREATED_201_TWO",
+      "violates_contract": false
+    },
+    "nonempty_copy": {
+      "base_outcome": "OK_200_TWO",
+      "fixed_outcome": "OK_200_TWO",
+      "violates_contract": false
+    },
+    "partial_error": {
+      "base_outcome": "OK_200_TWO",
+      "fixed_outcome": "OK_200_TWO",
+      "violates_contract": false
+    },
+    "flush_then_empty": {
+      "base_outcome": "OK_200_ZERO",
+      "fixed_outcome": "OK_200_ZERO",
+      "violates_contract": false
+    },
+    "tee_empty_then_nonempty": {
+      "base_outcome": "UNSET_ZERO_THEN_OK_200_TWO",
+      "fixed_outcome": "UNSET_ZERO_THEN_OK_200_TWO",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "final_header": [
+      "basicWriter.wroteHeader",
+      "wroteHeader"
+    ],
+    "status": [
+      "basicWriter.code",
+      "code"
+    ],
+    "body_bytes": [
+      "basicWriter.bytes",
+      "bytes"
+    ]
+  },
+  "affected_entrypoints": {
+    "copy": [
+      "httpFancyWriter.ReadFrom",
+      "ReadFrom"
+    ],
+    "header": [
+      "basicWriter.WriteHeader",
+      "WriteHeader"
+    ],
+    "write": [
+      "basicWriter.Write",
+      "Write"
+    ],
+    "flush": [
+      "httpFancyWriter.Flush",
+      "basicWriter.flush",
+      "Flush"
+    ],
+    "ensure_header": [
+      "basicWriter.maybeWriteHeader",
+      "maybeWriteHeader"
+    ]
+  },
+  "state_machine": {
+    "entity": "WrapResponseWriter",
+    "required_states": [
+      "UNCOMMITTED",
+      "DEFAULT_NO_BODY",
+      "EXPLICIT_NO_BODY",
+      "DEFAULT_WITH_BODY",
+      "EXPLICIT_WITH_BODY"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_empty",
+        "to_state": "DEFAULT_NO_BODY",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_empty",
+        "to_state": "UNCOMMITTED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_initial_error",
+        "to_state": "DEFAULT_NO_BODY",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_initial_error",
+        "to_state": "UNCOMMITTED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_body",
+        "to_state": "DEFAULT_WITH_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_partial_error",
+        "to_state": "DEFAULT_WITH_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "write_explicit_header",
+        "to_state": "EXPLICIT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "write_body",
+        "to_state": "DEFAULT_WITH_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "flush",
+        "to_state": "DEFAULT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DEFAULT_NO_BODY",
+        "event": "write_explicit_header",
+        "to_state": "DEFAULT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DEFAULT_NO_BODY",
+        "event": "write_body",
+        "to_state": "DEFAULT_WITH_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DEFAULT_NO_BODY",
+        "event": "readfrom_empty",
+        "to_state": "DEFAULT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "EXPLICIT_NO_BODY",
+        "event": "readfrom_empty",
+        "to_state": "EXPLICIT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "EXPLICIT_NO_BODY",
+        "event": "write_explicit_header",
+        "to_state": "EXPLICIT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "EXPLICIT_NO_BODY",
+        "event": "write_body",
+        "to_state": "EXPLICIT_WITH_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "tee_readfrom_empty",
+        "to_state": "UNCOMMITTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "tee_readfrom_body",
+        "to_state": "DEFAULT_WITH_BODY",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_empty",
+        "to_state": "UNCOMMITTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_initial_error",
+        "to_state": "UNCOMMITTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "readfrom_partial_error",
+        "to_state": "UNCOMMITTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "EXPLICIT_NO_BODY",
+        "event": "readfrom_empty",
+        "to_state": "DEFAULT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DEFAULT_NO_BODY",
+        "event": "write_explicit_header",
+        "to_state": "EXPLICIT_NO_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "EXPLICIT_NO_BODY",
+        "event": "write_body",
+        "to_state": "DEFAULT_WITH_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "UNCOMMITTED",
+        "event": "tee_readfrom_empty",
+        "to_state": "DEFAULT_NO_BODY",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "zero_byte_copy_does_not_commit_final_status"
+  }
+}

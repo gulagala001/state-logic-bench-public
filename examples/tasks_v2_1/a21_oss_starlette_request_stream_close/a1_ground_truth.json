@@ -1,0 +1,317 @@
+{
+  "scenarios": {
+    "forward_prefix_then_reply": {
+      "base_outcome": "READER_SUSPENDED",
+      "fixed_outcome": "READER_CLOSED",
+      "violates_contract": true
+    },
+    "forward_last_nonempty": {
+      "base_outcome": "READER_SUSPENDED",
+      "fixed_outcome": "READER_CLOSED",
+      "violates_contract": true
+    },
+    "forward_empty_upload": {
+      "base_outcome": "READER_SUSPENDED",
+      "fixed_outcome": "READER_CLOSED",
+      "violates_contract": true
+    },
+    "stacked_forward_then_error": {
+      "base_outcome": "READER_SUSPENDED",
+      "fixed_outcome": "READER_CLOSED",
+      "violates_contract": true
+    },
+    "replay_cached_body": {
+      "base_outcome": "CACHED_BODY_REPLAYED",
+      "fixed_outcome": "CACHED_BODY_REPLAYED",
+      "violates_contract": false
+    },
+    "forward_after_stream_drained": {
+      "base_outcome": "EMPTY_END_FORWARDED",
+      "fixed_outcome": "EMPTY_END_FORWARDED",
+      "violates_contract": false
+    },
+    "disconnect_during_forward": {
+      "base_outcome": "DISCONNECT_FORWARDED",
+      "fixed_outcome": "DISCONNECT_FORWARDED",
+      "violates_contract": false
+    },
+    "cancelled_forward": {
+      "base_outcome": "RECEIVE_CANCELLED",
+      "fixed_outcome": "RECEIVE_CANCELLED",
+      "violates_contract": false
+    },
+    "buffer_body_twice": {
+      "base_outcome": "BODY_CACHED",
+      "fixed_outcome": "BODY_CACHED",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "receive_callback": [
+      "Request._receive",
+      "starlette.requests.Request._receive",
+      "requests.Request._receive",
+      "_receive",
+      "Request.receive",
+      "starlette.requests.Request.receive",
+      "requests.Request.receive"
+    ],
+    "stream_consumed": [
+      "Request._stream_consumed",
+      "starlette.requests.Request._stream_consumed",
+      "requests.Request._stream_consumed",
+      "_stream_consumed"
+    ],
+    "body_cache": [
+      "Request._body",
+      "starlette.requests.Request._body",
+      "requests.Request._body",
+      "_body"
+    ],
+    "client_disconnected": [
+      "Request._is_disconnected",
+      "starlette.requests.Request._is_disconnected",
+      "requests.Request._is_disconnected",
+      "_is_disconnected"
+    ],
+    "forwarded_body_complete": [
+      "_CachedRequest._wrapped_rcv_consumed",
+      "starlette.middleware.base._CachedRequest._wrapped_rcv_consumed",
+      "base._CachedRequest._wrapped_rcv_consumed",
+      "_wrapped_rcv_consumed"
+    ],
+    "forwarded_disconnect": [
+      "_CachedRequest._wrapped_rcv_disconnected",
+      "starlette.middleware.base._CachedRequest._wrapped_rcv_disconnected",
+      "base._CachedRequest._wrapped_rcv_disconnected",
+      "_wrapped_rcv_disconnected"
+    ]
+  },
+  "affected_entrypoints": {
+    "iterate_request": [
+      "Request.stream",
+      "starlette.requests.Request.stream",
+      "requests.Request.stream"
+    ],
+    "buffer_request": [
+      "Request.body",
+      "starlette.requests.Request.body",
+      "requests.Request.body"
+    ],
+    "parse_request_form": [
+      "Request._get_form",
+      "starlette.requests.Request._get_form",
+      "requests.Request._get_form",
+      "Request.form",
+      "starlette.requests.Request.form",
+      "requests.Request.form"
+    ],
+    "forward_request": [
+      "_CachedRequest.wrapped_receive",
+      "starlette.middleware.base._CachedRequest.wrapped_receive",
+      "base._CachedRequest.wrapped_receive"
+    ],
+    "enter_middleware": [
+      "BaseHTTPMiddleware.__call__",
+      "starlette.middleware.base.BaseHTTPMiddleware.__call__",
+      "base.BaseHTTPMiddleware.__call__"
+    ]
+  },
+  "state_machine": {
+    "entity": "request_body_reader",
+    "required_states": [
+      "NOT_STARTED",
+      "AWAITING_INPUT",
+      "YIELDED_PREFIX",
+      "YIELDED_FINAL_DATA",
+      "YIELDED_END_MARKER",
+      "ABANDONED_SUSPENDED",
+      "CLOSED"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "NOT_STARTED",
+        "event": "begin_uncached_read",
+        "to_state": "AWAITING_INPUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "receive_nonfinal_data",
+        "to_state": "YIELDED_PREFIX",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "receive_final_data",
+        "to_state": "YIELDED_FINAL_DATA",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "receive_empty_final_message",
+        "to_state": "YIELDED_END_MARKER",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_PREFIX",
+        "event": "continue_iteration",
+        "to_state": "AWAITING_INPUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_FINAL_DATA",
+        "event": "continue_iteration",
+        "to_state": "YIELDED_END_MARKER",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_END_MARKER",
+        "event": "continue_iteration",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_PREFIX",
+        "event": "return_forwarded_message",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "YIELDED_PREFIX",
+        "event": "return_forwarded_message",
+        "to_state": "CLOSED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "YIELDED_FINAL_DATA",
+        "event": "return_forwarded_message",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "YIELDED_FINAL_DATA",
+        "event": "return_forwarded_message",
+        "to_state": "CLOSED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "YIELDED_END_MARKER",
+        "event": "return_forwarded_message",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "YIELDED_END_MARKER",
+        "event": "return_forwarded_message",
+        "to_state": "CLOSED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "ABANDONED_SUSPENDED",
+        "event": "finalize_abandoned_reader",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "receive_disconnect",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "cancel_pending_receive",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "YIELDED_PREFIX",
+        "event": "return_forwarded_message",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_PREFIX",
+        "event": "return_forwarded_message",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_PREFIX",
+        "event": "return_forwarded_message",
+        "to_state": "YIELDED_PREFIX",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_FINAL_DATA",
+        "event": "return_forwarded_message",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_FINAL_DATA",
+        "event": "return_forwarded_message",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_FINAL_DATA",
+        "event": "return_forwarded_message",
+        "to_state": "YIELDED_FINAL_DATA",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_END_MARKER",
+        "event": "return_forwarded_message",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_END_MARKER",
+        "event": "return_forwarded_message",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_END_MARKER",
+        "event": "return_forwarded_message",
+        "to_state": "YIELDED_END_MARKER",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "receive_final_data",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "receive_empty_final_message",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "YIELDED_FINAL_DATA",
+        "event": "continue_iteration",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "receive_disconnect",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "AWAITING_INPUT",
+        "event": "cancel_pending_receive",
+        "to_state": "ABANDONED_SUSPENDED",
+        "status": "present_buggy"
+      }
+    ],
+    "broken_invariant": "FORWARDED_READERS_CLOSE_ON_EXIT"
+  }
+}

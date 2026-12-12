@@ -1,0 +1,124 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "current",
+        "withdraw",
+        "cooperative",
+        "detach",
+        "detach_aware",
+        "refresh",
+        "next_route",
+        "evict",
+        "first_page",
+        "deferred",
+        "persisted",
+        "intact"
+      ],
+      "properties": {
+        "current": {
+          "$ref": "#/$defs/prediction"
+        },
+        "withdraw": {
+          "$ref": "#/$defs/prediction"
+        },
+        "cooperative": {
+          "$ref": "#/$defs/prediction"
+        },
+        "detach": {
+          "$ref": "#/$defs/prediction"
+        },
+        "detach_aware": {
+          "$ref": "#/$defs/prediction"
+        },
+        "refresh": {
+          "$ref": "#/$defs/prediction"
+        },
+        "next_route": {
+          "$ref": "#/$defs/prediction"
+        },
+        "evict": {
+          "$ref": "#/$defs/prediction"
+        },
+        "first_page": {
+          "$ref": "#/$defs/prediction"
+        },
+        "deferred": {
+          "$ref": "#/$defs/prediction"
+        },
+        "persisted": {
+          "$ref": "#/$defs/prediction"
+        },
+        "intact": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "slb-tests/slb-a1-repro.test.ts"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "CLOSED__FRESH__IDLE",
+            "CLOSED__NONE__IDLE",
+            "OPEN__FIRST_LATE__IDLE",
+            "OPEN__FIRST__FETCHING",
+            "OPEN__FIRST__IDLE",
+            "OPEN__FRESH_LATE__IDLE",
+            "OPEN__FRESH__FETCHING",
+            "OPEN__FRESH__IDLE",
+            "OPEN__LATE__FETCHING",
+            "OPEN__LATE__IDLE",
+            "OPEN__NONE__ABSENT",
+            "OPEN__NONE__FETCHING",
+            "OPEN__NONE__IDLE",
+            "OPEN__SEED_FIRST_LATE__FETCHING",
+            "OPEN__SEED_FIRST_LATE__IDLE",
+            "OPEN__SEED_FIRST__FETCHING",
+            "OPEN__SEED_FIRST__IDLE",
+            "OPEN__SEED__IDLE"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

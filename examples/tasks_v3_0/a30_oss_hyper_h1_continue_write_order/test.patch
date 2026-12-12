@@ -1,0 +1,341 @@
+diff --git a/tests/slb_h1_continue_write_order.rs b/tests/slb_h1_continue_write_order.rs
+new file mode 100644
+index 00000000..11111111
+--- /dev/null
++++ b/tests/slb_h1_continue_write_order.rs
+@@ -0,0 +1,335 @@
++use bytes::Bytes;
++use http_body_util::{BodyExt, Full, StreamBody};
++use hyper::body::{Frame, Incoming};
++use hyper::rt::{Read, ReadBufCursor, Write};
++use hyper::server::conn::http1;
++use hyper::service::service_fn;
++use hyper::{Request, Response};
++use std::collections::VecDeque;
++use std::pin::Pin;
++use std::sync::{Arc, Mutex};
++use std::task::{Context, Poll, Waker};
++use tokio::sync::Notify;
++
++#[derive(Default)]
++struct SharedIo {
++    read_chunks: VecDeque<Vec<u8>>,
++    eof: bool,
++    write_paused: bool,
++    write_attempted: bool,
++    written: Vec<u8>,
++    write_waker: Option<Waker>,
++    read_waker: Option<Waker>,
++}
++
++#[derive(Clone)]
++struct MockIo {
++    shared: Arc<Mutex<SharedIo>>,
++    on_write_attempt: Arc<Notify>,
++}
++
++impl Read for MockIo {
++    fn poll_read(
++        self: Pin<&mut Self>,
++        cx: &mut Context<'_>,
++        mut buf: ReadBufCursor<'_>,
++    ) -> Poll<std::io::Result<()>> {
++        let mut st = self.shared.lock().unwrap();
++        if let Some(mut chunk) = st.read_chunks.pop_front() {
++            let cap = buf.remaining();
++            let n = chunk.len().min(cap);
++            buf.put_slice(&chunk[..n]);
++            if n < chunk.len() {
++                st.read_chunks.push_front(chunk.split_off(n));
++            }
++            Poll::Ready(Ok(()))
++        } else if st.eof {
++            Poll::Ready(Ok(()))
++        } else {
++            st.read_waker = Some(cx.waker().clone());
++            Poll::Pending
++        }
++    }
++}
++
++impl Write for MockIo {
++    fn poll_write(
++        self: Pin<&mut Self>,
++        cx: &mut Context<'_>,
++        buf: &[u8],
++    ) -> Poll<std::io::Result<usize>> {
++        let mut st = self.shared.lock().unwrap();
++        if st.write_paused {
++            st.write_attempted = true;
++            st.write_waker = Some(cx.waker().clone());
++            self.on_write_attempt.notify_waiters();
++            return Poll::Pending;
++        }
++        st.written.extend_from_slice(buf);
++        Poll::Ready(Ok(buf.len()))
++    }
++
++    fn poll_write_vectored(
++        self: Pin<&mut Self>,
++        cx: &mut Context<'_>,
++        bufs: &[std::io::IoSlice<'_>],
++    ) -> Poll<std::io::Result<usize>> {
++        let mut st = self.shared.lock().unwrap();
++        if st.write_paused {
++            st.write_attempted = true;
++            st.write_waker = Some(cx.waker().clone());
++            self.on_write_attempt.notify_waiters();
++            return Poll::Pending;
++        }
++        let mut total = 0;
++        for b in bufs {
++            st.written.extend_from_slice(b);
++            total += b.len();
++        }
++        Poll::Ready(Ok(total))
++    }
++
++    fn is_write_vectored(&self) -> bool {
++        true
++    }
++
++    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
++        let mut st = self.shared.lock().unwrap();
++        if st.write_paused {
++            st.write_waker = Some(cx.waker().clone());
++            return Poll::Pending;
++        }
++        if st.write_attempted {
++            st.write_attempted = false;
++            cx.waker().wake_by_ref();
++        }
++        Poll::Ready(Ok(()))
++    }
++
++    fn poll_shutdown(self: Pin<&mut Self>, _cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
++        Poll::Ready(Ok(()))
++    }
++}
++
++fn run_pipelined_pair(
++    writev: bool,
++    pause_write: bool,
++    resp1_body: Vec<u8>,
++    chunked_resp1: bool,
++    expect_continue: bool,
++) -> String {
++    let rt = tokio::runtime::Builder::new_current_thread()
++        .build()
++        .unwrap();
++    rt.block_on(async move {
++        let shared = Arc::new(Mutex::new(SharedIo {
++            write_paused: pause_write,
++            ..Default::default()
++        }));
++        let on_write_attempt = Arc::new(Notify::new());
++        {
++            let mut st = shared.lock().unwrap();
++            st.read_chunks.push_back(
++                b"POST /first HTTP/1.1\r\nHost: example.test\r\nContent-Length: 1\r\n\r\n".to_vec(),
++            );
++        }
++        let io = MockIo {
++            shared: shared.clone(),
++            on_write_attempt: on_write_attempt.clone(),
++        };
++        let shared_svc = shared.clone();
++        let on_write_svc = on_write_attempt.clone();
++        let req_idx = Arc::new(Mutex::new(0usize));
++        let req2_tail = if expect_continue {
++            b"aPOST /second HTTP/1.1\r\nHost: example.test\r\nContent-Length: 4\r\nExpect: 100-continue\r\nConnection: close\r\n\r\nBODY".to_vec()
++        } else {
++            b"aPOST /second HTTP/1.1\r\nHost: example.test\r\nContent-Length: 4\r\nConnection: close\r\n\r\nBODY".to_vec()
++        };
++
++        type BoxBody = http_body_util::combinators::BoxBody<Bytes, std::convert::Infallible>;
++
++        let svc = service_fn(move |req: Request<Incoming>| {
++            let shared_svc = shared_svc.clone();
++            let on_write_svc = on_write_svc.clone();
++            let resp1_body = resp1_body.clone();
++            let req2_tail = req2_tail.clone();
++            let n = {
++                let mut g = req_idx.lock().unwrap();
++                *g += 1;
++                *g
++            };
++            let body = req.into_body();
++            if n == 1 {
++                tokio::task::spawn(async move {
++                    if pause_write {
++                        loop {
++                            if shared_svc.lock().unwrap().write_attempted {
++                                break;
++                            }
++                            on_write_svc.notified().await;
++                        }
++                    } else {
++                        loop {
++                            if shared_svc.lock().unwrap().written.len() > 20 {
++                                break;
++                            }
++                            tokio::task::yield_now().await;
++                        }
++                    }
++                    {
++                        let mut st = shared_svc.lock().unwrap();
++                        st.read_chunks.push_back(req2_tail);
++                        if let Some(w) = st.read_waker.take() {
++                            w.wake();
++                        }
++                    }
++                    let got = body.collect().await.unwrap().to_bytes();
++                    assert_eq!(&got[..], b"a");
++                });
++                let out_body: BoxBody = if chunked_resp1 {
++                    let s = futures_util::stream::iter(vec![
++                        Ok::<_, std::convert::Infallible>(Frame::data(Bytes::from(resp1_body))),
++                    ]);
++                    BoxBody::new(StreamBody::new(s))
++                } else {
++                    BoxBody::new(Full::new(Bytes::from(resp1_body)))
++                };
++                Box::pin(async move { Ok::<_, hyper::Error>(Response::new(out_body)) })
++                    as Pin<
++                        Box<
++                            dyn std::future::Future<Output = Result<Response<BoxBody>, hyper::Error>>
++                                + Send,
++                        >,
++                    >
++            } else {
++                let (tx, rx) = tokio::sync::oneshot::channel();
++                tokio::task::spawn(async move {
++                    let got = body.collect().await.unwrap().to_bytes();
++                    let _ = tx.send(got);
++                    {
++                        let mut st = shared_svc.lock().unwrap();
++                        st.write_paused = false;
++                        if let Some(w) = st.write_waker.take() {
++                            w.wake();
++                        }
++                        if let Some(w) = st.read_waker.take() {
++                            w.wake();
++                        }
++                    }
++                });
++                Box::pin(async move {
++                    let got = rx.await.unwrap();
++                    let resp = Response::builder()
++                        .header("connection", "close")
++                        .body(BoxBody::new(Full::new(got)))
++                        .unwrap();
++                    Ok::<_, hyper::Error>(resp)
++                })
++            }
++        });
++
++        let mut builder = http1::Builder::new();
++        builder.writev(writev).auto_date_header(false);
++        builder.serve_connection(io, svc).await.unwrap();
++        let out = String::from_utf8_lossy(&shared.lock().unwrap().written).into_owned();
++        out
++    })
++}
++
++#[test]
++fn f2p_queued_fixed_body_precedes_continue() {
++    let wire = run_pipelined_pair(true, true, b"FIRST_PAYLOAD".to_vec(), false, true);
++    let idx_body = wire.find("FIRST_PAYLOAD").expect("first response body missing");
++    let idx_cont = wire
++        .find("HTTP/1.1 100 Continue\r\n\r\n")
++        .expect("100 Continue missing");
++    let idx_resp2 = wire.rfind("HTTP/1.1 200 OK").expect("second response missing");
++    assert!(
++        idx_body < idx_cont && idx_cont < idx_resp2,
++        "invalid wire order: {wire:?}"
++    );
++}
++
++#[test]
++fn f2p_queued_chunked_body_and_terminator_precede_continue() {
++    let wire = run_pipelined_pair(true, true, b"CHUNK_DATA".to_vec(), true, true);
++    let idx_chunk_end = wire.find("CHUNK_DATA\r\n0\r\n\r\n").expect("chunked body + terminator missing");
++    let idx_cont = wire
++        .find("HTTP/1.1 100 Continue\r\n\r\n")
++        .expect("100 Continue missing");
++    assert!(
++        idx_chunk_end < idx_cont,
++        "100 Continue interleaved ahead of queued chunked body: {wire:?}"
++    );
++}
++
++#[test]
++fn f2p_queued_large_body_precedes_continue() {
++    let marker = format!("{}END_MARKER", "Z".repeat(4096));
++    let wire = run_pipelined_pair(true, true, marker.as_bytes().to_vec(), false, true);
++    let idx_end = wire.find("END_MARKER").expect("large body marker missing");
++    let idx_cont = wire
++        .find("HTTP/1.1 100 Continue\r\n\r\n")
++        .expect("100 Continue missing");
++    assert!(
++        idx_end < idx_cont,
++        "100 Continue interleaved ahead of queued 4KiB body"
++    );
++}
++
++#[test]
++fn p2p_single_continue_with_empty_write_queue() {
++    let rt = tokio::runtime::Builder::new_current_thread()
++        .build()
++        .unwrap();
++    rt.block_on(async {
++        let shared = Arc::new(Mutex::new(SharedIo::default()));
++        {
++            let mut st = shared.lock().unwrap();
++            st.read_chunks.push_back(
++                b"POST /only HTTP/1.1\r\nHost: example.test\r\nContent-Length: 5\r\nExpect: 100-continue\r\nConnection: close\r\n\r\nHELLO".to_vec(),
++            );
++        }
++        let io = MockIo {
++            shared: shared.clone(),
++            on_write_attempt: Arc::new(Notify::new()),
++        };
++        let svc = service_fn(|req: Request<Incoming>| async move {
++            let b = req.into_body().collect().await.unwrap().to_bytes();
++            Ok::<_, hyper::Error>(
++                Response::builder()
++                    .header("connection", "close")
++                    .body(Full::new(b))
++                    .unwrap(),
++            )
++        });
++        http1::Builder::new()
++            .writev(true)
++            .auto_date_header(false)
++            .serve_connection(io, svc)
++            .await
++            .unwrap();
++        let wire = String::from_utf8_lossy(&shared.lock().unwrap().written).into_owned();
++        assert!(wire.starts_with("HTTP/1.1 100 Continue\r\n\r\nHTTP/1.1 200 OK"));
++        assert!(wire.ends_with("HELLO"));
++    });
++}
++
++#[test]
++fn p2p_flushed_first_response_before_continue() {
++    let wire = run_pipelined_pair(true, false, b"FLUSHED_FIRST".to_vec(), false, true);
++    let idx_body = wire.find("FLUSHED_FIRST").expect("first body missing");
++    let idx_cont = wire
++        .find("HTTP/1.1 100 Continue\r\n\r\n")
++        .expect("100 Continue missing");
++    assert!(idx_body < idx_cont, "wire order broken: {wire:?}");
++}
++
++#[test]
++fn p2p_queued_pipelined_without_expect_continue() {
++    let wire = run_pipelined_pair(true, true, b"NO_EXPECT_FIRST".to_vec(), false, false);
++    assert!(!wire.contains("100 Continue"), "unexpected 100 Continue: {wire:?}");
++    let idx_first = wire.find("NO_EXPECT_FIRST").expect("first body missing");
++    let idx_second = wire.find("BODY").expect("second body missing");
++    assert!(idx_first < idx_second, "wire order broken: {wire:?}");
++}

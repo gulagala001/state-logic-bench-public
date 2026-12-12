@@ -1,0 +1,72 @@
+{
+  "outcome_tokens": [
+    "CLOSED__FRESH__IDLE",
+    "CLOSED__NONE__IDLE",
+    "OPEN__FIRST_LATE__IDLE",
+    "OPEN__FIRST__FETCHING",
+    "OPEN__FIRST__IDLE",
+    "OPEN__FRESH_LATE__IDLE",
+    "OPEN__FRESH__FETCHING",
+    "OPEN__FRESH__IDLE",
+    "OPEN__LATE__FETCHING",
+    "OPEN__LATE__IDLE",
+    "OPEN__NONE__ABSENT",
+    "OPEN__NONE__FETCHING",
+    "OPEN__NONE__IDLE",
+    "OPEN__SEED_FIRST_LATE__FETCHING",
+    "OPEN__SEED_FIRST_LATE__IDLE",
+    "OPEN__SEED_FIRST__FETCHING",
+    "OPEN__SEED_FIRST__IDLE",
+    "OPEN__SEED__IDLE"
+  ],
+  "scenarios": [
+    {
+      "id": "current",
+      "description": "Start with a seed and refetchMode 'append'. A first chunk arrives. Release normally."
+    },
+    {
+      "id": "withdraw",
+      "description": "Start with a seed and refetchMode 'append'. A first chunk arrives. Cancel."
+    },
+    {
+      "id": "cooperative",
+      "description": "Start with a seed and refetchMode 'append'. The source reads its signal once at startup. A first chunk arrives. Cancel."
+    },
+    {
+      "id": "detach",
+      "description": "Instead of client.query, subscribe a single QueryObserver to initiate this fetch. A first chunk arrives. Unsubscribe the only observer; no explicit cancellation."
+    },
+    {
+      "id": "detach_aware",
+      "description": "A single QueryObserver subscription initiates this fetch. The source reads its signal once at startup. A first chunk arrives. Unsubscribe the only observer; no explicit cancellation."
+    },
+    {
+      "id": "refresh",
+      "description": "Start with a seed and refetchMode 'replace'. The source has yielded a first chunk. Perform replacement."
+    },
+    {
+      "id": "next_route",
+      "description": "No seed or first chunk. Perform replacement."
+    },
+    {
+      "id": "evict",
+      "description": "No seed or first chunk. Call client.removeQueries({queryKey}) instead of cancel."
+    },
+    {
+      "id": "first_page",
+      "description": "Use client.infiniteQuery with initialPageParam 0, getNextPageParam returning undefined and the streamed query function as the page loader. No seed or first chunk. Cancel."
+    },
+    {
+      "id": "deferred",
+      "description": "The query function awaits a gate before calling the streamed query with its original context. Perform replacement while the wrapper waits. Open the gate; if invoked, the source yields only 'late' immediately."
+    },
+    {
+      "id": "persisted",
+      "description": "Use persister: (fn, ctx) => fn({...ctx}). No seed or first chunk. Perform replacement."
+    },
+    {
+      "id": "intact",
+      "description": "Start with a seed and refetchMode 'replace'. The source has yielded a first chunk. Release normally."
+    }
+  ]
+}

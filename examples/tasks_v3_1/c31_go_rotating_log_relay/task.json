@@ -1,0 +1,14 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c31_go_rotating_log_relay",
+  "language": "go",
+  "origin_date": "2026-12-12",
+  "family": "rotating_log_relay",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "program_service_spec": "v31_go_rotating_log_relay",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

@@ -1,0 +1,289 @@
+diff --git a/slb-offline/Cargo.toml b/slb-offline/Cargo.toml
+--- a/slb-offline/Cargo.toml
++++ b/slb-offline/Cargo.toml
+@@ -36,3 +36,8 @@
+   'cfg(tokio_unstable)',
+   'cfg(target_os, values("cygwin"))',
+ ] }
++
++[[test]]
++name = "slb_waker_clone_vtable"
++path = "../tokio/tests/slb_waker_clone_vtable.rs"
++required-features = ["rt"]
+diff --git a/tokio/src/task/join_set.rs b/tokio/src/task/join_set.rs
+index 96d10a7..4716e03 100644
+--- a/tokio/src/task/join_set.rs
++++ b/tokio/src/task/join_set.rs
+@@ -849,3 +849,5 @@ impl<'a, T> fmt::Debug for Builder<'a, T> {
+             .finish()
+     }
+ }
++
++include!("../../tests/slb_join_context_probe.rs");
+diff --git a/tokio/tests/slb_join_context_probe.rs b/tokio/tests/slb_join_context_probe.rs
+new file mode 100644
+index 0000000..a31d667
+--- /dev/null
++++ b/tokio/tests/slb_join_context_probe.rs
+@@ -0,0 +1,13 @@
++// Test-only adapter: JoinSet polls JoinHandle, not the user's Future, with
++// this context. Surface the callback argument without changing wake logic.
++impl<T: 'static> JoinSet<T> {
++    #[doc(hidden)]
++    pub fn slb_with_notified_context<R>(
++        &mut self,
++        consumer: &std::task::Waker,
++        observe: impl FnOnce(&mut Context<'_>) -> R,
++    ) -> Option<R> {
++        let mut entry = self.inner.pop_notified(consumer)?;
++        Some(entry.with_value_and_context(|_, cx| observe(cx)))
++    }
++}
+diff --git a/tokio/tests/slb_waker_clone_vtable.rs b/tokio/tests/slb_waker_clone_vtable.rs
+new file mode 100644
+index 0000000..b240d1f
+--- /dev/null
++++ b/tokio/tests/slb_waker_clone_vtable.rs
+@@ -0,0 +1,242 @@
++use std::future::{pending, poll_fn};
++use std::sync::{
++    atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst},
++    mpsc, Arc,
++};
++use std::task::{Context, Poll, Wake, Waker};
++use std::time::Duration;
++use tokio::runtime::Builder;
++use tokio::task::JoinSet;
++
++fn block_on_refresh() -> (bool, usize, usize) {
++    let runtime = Builder::new_current_thread().build().unwrap();
++    let mut saved: Option<Waker> = None;
++    let mut polls = 0;
++    let mut replacements = 0;
++    let mut matched = false;
++    runtime.block_on(poll_fn(|cx| {
++        polls += 1;
++        if let Some(old) = &saved {
++            matched = cx.waker().will_wake(old) && old.will_wake(cx.waker());
++            if !matched {
++                replacements += 1;
++                // Model a wait queue that wakes the waiter it replaces.
++                saved.replace(cx.waker().clone()).unwrap().wake();
++            }
++        } else {
++            saved = Some(cx.waker().clone());
++            cx.waker().wake_by_ref();
++            return Poll::Pending;
++        }
++        // Bound the feedback loop, even on a broken runtime.
++        if matched || polls == 5 {
++            Poll::Ready(())
++        } else {
++            Poll::Pending
++        }
++    }));
++    (matched, polls, replacements)
++}
++
++#[derive(Default)]
++struct Notifications(AtomicUsize);
++impl Wake for Notifications {
++    fn wake(self: Arc<Self>) {
++        self.0.fetch_add(1, SeqCst);
++    }
++    fn wake_by_ref(self: &Arc<Self>) {
++        self.0.fetch_add(1, SeqCst);
++    }
++}
++
++fn join_context() -> (bool, bool, usize) {
++    let runtime = Builder::new_current_thread().build().unwrap();
++    let counter = Arc::new(Notifications::default());
++    let waiter = Waker::from(counter.clone());
++    let mut cx = Context::from_waker(&waiter);
++    let mut set = JoinSet::new();
++    let (sent, received) = mpsc::channel();
++    runtime.block_on(async {
++        set.spawn(async move {
++            sent.send(()).unwrap();
++            42
++        });
++        // First register the consumer before driving task completion.
++        assert!(set.poll_join_next(&mut cx).is_pending());
++        tokio::task::yield_now().await;
++        assert_eq!(received.try_recv(), Ok(()));
++    });
++    assert_eq!(counter.0.load(SeqCst), 1);
++    let (same_poll, saved) = set
++        .slb_with_notified_context(&waiter, |cx| {
++            let saved = cx.waker().clone();
++            let same = cx.waker().will_wake(&saved) && saved.will_wake(cx.waker());
++            (same, saved)
++        })
++        .expect("completion should notify the entry");
++    // The pop moved the entry to idle. Redundant wakeups must enqueue it once.
++    saved.wake_by_ref();
++    saved.wake_by_ref();
++    assert_eq!(counter.0.load(SeqCst), 2);
++    let next_poll = set
++        .slb_with_notified_context(&waiter, |cx| {
++            saved.will_wake(cx.waker()) && cx.waker().will_wake(&saved)
++        })
++        .expect("owned waker should re-notify the same entry");
++    assert!(set.slb_with_notified_context(&waiter, |_| ()).is_none());
++    saved.clone().wake();
++    assert_eq!(set.try_join_next().unwrap().unwrap(), 42);
++    saved.wake();
++    assert!(matches!(set.poll_join_next(&mut cx), Poll::Ready(None)));
++    (same_poll, next_poll, counter.0.load(SeqCst))
++}
++
++fn external_wake() -> usize {
++    let runtime = Builder::new_current_thread().build().unwrap();
++    let (tx, rx) = mpsc::channel::<Waker>();
++    let ready = Arc::new(AtomicBool::new(false));
++    let worker = std::thread::spawn({
++        let ready = ready.clone();
++        move || {
++            let waker = rx.recv_timeout(Duration::from_secs(5)).unwrap();
++            ready.store(true, SeqCst);
++            waker.wake_by_ref();
++            waker.wake();
++        }
++    });
++    let mut polls = 0;
++    runtime.block_on(poll_fn(|cx| {
++        polls += 1;
++        if polls == 1 {
++            tx.send(cx.waker().clone()).unwrap();
++            Poll::Pending
++        } else {
++            assert!(ready.load(SeqCst));
++            Poll::Ready(())
++        }
++    }));
++    worker.join().unwrap();
++    polls
++}
++
++fn abort_join() {
++    struct DropFlag(Arc<AtomicBool>);
++    impl Drop for DropFlag {
++        fn drop(&mut self) {
++            self.0.store(true, SeqCst);
++        }
++    }
++    Builder::new_current_thread()
++        .build()
++        .unwrap()
++        .block_on(async {
++            let mut set = JoinSet::new();
++            let started = Arc::new(AtomicBool::new(false));
++            let dropped = Arc::new(AtomicBool::new(false));
++            let guard = DropFlag(dropped.clone());
++            let abort = set.spawn({
++                let started = started.clone();
++                async move {
++                    let _guard = guard;
++                    started.store(true, SeqCst);
++                    pending::<usize>().await
++                }
++            });
++            tokio::task::yield_now().await;
++            assert!(started.load(SeqCst));
++            abort.abort();
++            let error = set.join_next().await.unwrap().unwrap_err();
++            assert!(error.is_cancelled());
++            assert!(dropped.load(SeqCst));
++            assert!(set.join_next().await.is_none());
++        });
++}
++
++fn complete_concurrently() {
++    // Several tasks are pending at once, and their wakeups race from separate
++    // OS threads. The current-thread runtime must collect each result once.
++    const N: usize = 8;
++    let runtime = Builder::new_current_thread().build().unwrap();
++    std::thread::scope(|scope| {
++        let mut set = JoinSet::new();
++        for value in 0..N {
++            let (tx, rx) = mpsc::channel::<Waker>();
++            let ready = Arc::new(AtomicBool::new(false));
++            scope.spawn({
++                let ready = ready.clone();
++                move || {
++                    let waker = rx.recv_timeout(Duration::from_secs(5)).unwrap();
++                    ready.store(true, SeqCst);
++                    waker.wake_by_ref();
++                    waker.wake();
++                }
++            });
++            let mut tx = Some(tx);
++            set.spawn_on(
++                poll_fn(move |cx| {
++                    if ready.load(SeqCst) {
++                        Poll::Ready(value)
++                    } else {
++                        if let Some(tx) = tx.take() {
++                            tx.send(cx.waker().clone()).unwrap();
++                        }
++                        Poll::Pending
++                    }
++                }),
++                runtime.handle(),
++            );
++        }
++        let values = runtime.block_on(async {
++            let mut values = Vec::new();
++            while let Some(value) = set.join_next().await {
++                values.push(value.unwrap());
++            }
++            values
++        });
++        let mut values = values;
++        values.sort_unstable();
++        assert_eq!(values, (0..N).collect::<Vec<_>>());
++        assert!(set.is_empty());
++    });
++}
++
++fn initial_clone_matches() -> bool {
++    Builder::new_current_thread()
++        .build()
++        .unwrap()
++        .block_on(poll_fn(|cx| {
++            let original = cx.waker();
++            let saved = original.clone();
++            Poll::Ready(original.will_wake(&saved) && saved.will_wake(original))
++        }))
++}
++
++#[test]
++fn block_on_context_matches_its_initial_clone() {
++    assert!(initial_clone_matches());
++}
++
++#[test]
++fn block_on_reuses_saved_waiter_across_polls() {
++    assert_eq!(block_on_refresh(), (true, 2, 0));
++}
++
++#[test]
++fn join_entry_context_recognizes_owned_waker_on_both_polls() {
++    assert_eq!(join_context(), (true, true, 3));
++}
++
++#[test]
++fn owned_waker_resumes_block_on_from_another_thread() {
++    assert_eq!(external_wake(), 2);
++}
++
++#[test]
++fn aborting_pending_join_set_task_delivers_cancellation() {
++    abort_join();
++}
++
++#[test]
++fn concurrent_join_set_completions_are_delivered_exactly_once() {
++    complete_concurrently();
++}

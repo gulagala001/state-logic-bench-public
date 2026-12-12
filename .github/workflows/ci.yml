@@ -1,0 +1,237 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "feat/*"]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24 (for TypeScript native strip-types & Track C cross-language tests)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Set up Rust toolchain (for v2.2/v2.3/v3 Rust Track B/C/A tests)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Set up Go (for Track C & multi-language Go tests)
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Run pytest shard ${{ matrix.shard }}/4
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mapfile -t SHARD_FILES < <(uv run python -c "
+          import os
+          from pathlib import Path
+          shard = int(os.environ['SHARD'])
+          files = sorted(str(p) for p in Path('tests').glob('test_*.py'))
+          for i, f in enumerate(files):
+              if i % 4 == shard:
+                  print(f)
+          ")
+          echo "Running ${#SHARD_FILES[@]} test files in shard ${SHARD}:"
+          printf '  %s\n' "${SHARD_FILES[@]}"
+          uv run pytest -v "${SHARD_FILES[@]}"
+
+  verify-snapshots-and-web:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Verify CLI entrypoint & snapshot integrity
+        run: |
+          uv run slb --help > /dev/null
+          uv run python -c "
+          from pathlib import Path
+          from slb.snapshot import load_snapshot, build_snapshot_from_tasks_dir
+          pub_v21_0 = load_snapshot(Path('examples/snapshots/v2026.12.0.public.json'))
+          pub_v21_1 = load_snapshot(Path('examples/snapshots/v2026.12.1.public.json'))
+          live_v21 = build_snapshot_from_tasks_dir(
+              Path('examples/tasks_v2_1'),
+              snapshot_version='v2026.12.1',
+              created_date='2026-11-26',
+          )
+          live_digests = {(e.track, e.task_id, e.content_sha256) for e in live_v21.entries}
+          v120_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v21_0.entries}
+          v121_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v21_1.entries}
+          assert v120_digests <= live_digests, 'v2026.12.0 frozen public snapshot immutability broken'
+          assert v121_digests == live_digests, 'v2026.12.1 public snapshot digest mismatch'
+          assert len(pub_v21_1.entries) == 48, f'Expected 48 entries, got {len(pub_v21_1.entries)}'
+          pub_v22_delta = load_snapshot(Path('examples/snapshots/v2027.01.0_delta.public.json'))
+          pub_v22_full = load_snapshot(Path('examples/snapshots/v2027.01.0.public.json'))
+          live_v22 = build_snapshot_from_tasks_dir(
+              Path('examples/tasks_v2_2'),
+              snapshot_version='v2027.01.0-delta',
+              created_date='2026-11-26',
+          )
+          live_v22_digests = {(e.track, e.task_id, e.content_sha256) for e in live_v22.entries}
+          v22_delta_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v22_delta.entries}
+          v22_full_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v22_full.entries}
+          assert v22_delta_digests == live_v22_digests, 'v2027.01.0_delta public snapshot digest mismatch'
+          assert len(pub_v22_delta.entries) == 32, f'Expected 32 delta entries, got {len(pub_v22_delta.entries)}'
+          assert v121_digests <= v22_full_digests, 'v2026.12.1 immutability broken inside v2027.01.0'
+          assert v22_full_digests == (live_digests | live_v22_digests), 'v2027.01.0 full snapshot digest mismatch'
+          assert len(pub_v22_full.entries) == 80, f'Expected 80 entries, got {len(pub_v22_full.entries)}'
+          pub_v23_delta = load_snapshot(Path('examples/snapshots/v2027.02.0_delta.public.json'))
+          pub_v23_full = load_snapshot(Path('examples/snapshots/v2027.02.0.public.json'))
+          live_v23 = build_snapshot_from_tasks_dir(
+              Path('examples/tasks_v2_3'),
+              snapshot_version='v2027.02.0-delta',
+              created_date='2026-11-27',
+          )
+          live_v23_digests = {(e.track, e.task_id, e.content_sha256) for e in live_v23.entries}
+          v23_delta_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v23_delta.entries}
+          v23_full_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v23_full.entries}
+          assert v23_delta_digests == live_v23_digests, 'v2027.02.0_delta public snapshot digest mismatch'
+          assert len(pub_v23_delta.entries) == 22, f'Expected 22 delta entries, got {len(pub_v23_delta.entries)}'
+          assert v22_full_digests <= v23_full_digests, 'v2027.01.0 immutability broken inside v2027.02.0'
+          assert v23_full_digests == (v22_full_digests | live_v23_digests), 'v2027.02.0 full snapshot digest mismatch'
+          active_v23 = [e for e in pub_v23_full.entries if not e.retired]
+          retired_v23 = [e for e in pub_v23_full.entries if e.retired]
+          assert len(active_v23) == 64 and len(retired_v23) == 38, (len(active_v23), len(retired_v23))
+          pub_v30_delta = load_snapshot(Path('examples/snapshots/v2027.03.0_delta.public.json'))
+          pub_v30_full = load_snapshot(Path('examples/snapshots/v2027.03.0.public.json'))
+          live_v30 = build_snapshot_from_tasks_dir(
+              Path('examples/tasks_v3_0'),
+              snapshot_version='v2027.03.0-delta',
+              created_date='2026-12-09',
+          )
+          live_v30_digests = {(e.track, e.task_id, e.content_sha256) for e in live_v30.entries}
+          v30_delta_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v30_delta.entries}
+          v30_full_digests = {(e.track, e.task_id, e.content_sha256) for e in pub_v30_full.entries}
+          assert v30_delta_digests == live_v30_digests, 'v2027.03.0_delta public snapshot digest mismatch'
+          assert len(pub_v30_delta.entries) == 17, f'Expected 17 v3 delta entries, got {len(pub_v30_delta.entries)}'
+          assert v23_full_digests <= v30_full_digests, 'v2027.02.0 immutability broken inside v2027.03.0'
+          assert v30_full_digests == (v23_full_digests | live_v30_digests), 'v2027.03.0 full snapshot digest mismatch'
+          active_v30 = [e for e in pub_v30_full.entries if not e.retired]
+          retired_v30 = [e for e in pub_v30_full.entries if e.retired]
+          assert len(active_v30) == 64 and len(retired_v30) == 55, (len(active_v30), len(retired_v30))
+          print('v2027.03.0 verified: 48 active (64 entries) + 42 retired (55 entries); delta:', len(pub_v30_delta.entries))
+          "
+
+      - name: Build web/ frontend
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm run check:tasks
+          npm run build
+
+  docker-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      # A1 uses trusted local probes even when submissions are graded offline.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26"
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Prepare official Docker grading images
+        run: |
+          docker pull python:3.12-slim
+          docker pull node:20-slim
+          docker pull golang:1.22-alpine
+          docker pull alpine:latest
+          docker build -f docker/Dockerfile.a2-python -t slb-a2-py:3.12 .
+          docker build -f docker/Dockerfile.multilang -t slb-multilang:2027 .
+          docker build -f docker/Dockerfile.contestant -t slb-contestant:2027 .
+
+      - name: Run real Docker (official_isolated_docker) E2E suites
+        env:
+          SLB_REQUIRE_DOCKER_E2E: "1"
+        run: |
+          uv run pytest tests/test_docker_e2e.py tests/test_official_docker_runner.py tests/test_v3_a1_exec_repro.py tests/test_v23_multilang_docker_sandbox.py tests/test_v23_docker_http.py -v
+          uv run pytest tests/test_v30_*.py tests/test_v31_b*.py tests/test_v31_c*.py -k docker -v
+          for task in examples/tasks_v3_1/a31_*; do
+            uv run slb verify-a-gt --task "$task" --sandbox docker --docker-image slb-multilang:2027
+          done
+          for task_name in \
+            a21_oss_apscheduler_schedule_lease_recovery \
+            a21_oss_starlette_request_stream_close \
+            a21_oss_redis_sentinel_stale_master_pool; do
+            uv run slb grade \
+              --task "examples/tasks_v2_1/${task_name}" \
+              --track A2 \
+              --candidate "examples/tasks_v2_1/${task_name}/ground_truth.patch" \
+              --sandbox docker \
+              --docker-image slb-a2-py:3.12 \
+              --out "/tmp/docker_${task_name}.json"
+            uv run python -c "
+          import json
+          r = json.load(open('/tmp/docker_${task_name}.json'))
+          assert r['verdict'] == 'PASS' and r['official_eligible'] is True and r['isolation_mode'] == 'official_isolated_docker', r
+          print('Docker A2 v2.1 verified:', r['task_id'], r['verdict'], r['isolation_mode'], r['official_eligible'])
+          "
+          done

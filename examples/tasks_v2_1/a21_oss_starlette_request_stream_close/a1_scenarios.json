@@ -1,0 +1,78 @@
+{
+  "outcome_tokens": [
+    "BODY_CACHED",
+    "CACHED_BODY_REPLAYED",
+    "DISCONNECT_FORWARDED",
+    "EMPTY_END_FORWARDED",
+    "READER_CLOSED",
+    "READER_SUSPENDED",
+    "RECEIVE_CANCELLED"
+  ],
+  "scenarios": [
+    {
+      "id": "forward_prefix_then_reply",
+      "description": "One pass-through HTTP middleware wraps an ASGI app. The transport queues b\"prefix\" with more_body=True then b\"tail\" with more_body=False. The app calls receive once, sees the prefix, and replies 200 without reading the tail. Classify the lifetime of the started request body reader when the ASGI call returns."
+    },
+    {
+      "id": "forward_last_nonempty",
+      "description": "One pass-through HTTP middleware wraps an ASGI app. The only incoming message is b\"done\" with more_body=False. The app receives it and replies 200. Classify the reader lifetime when the ASGI call returns; the final application body bytes are not themselves the iterator end marker."
+    },
+    {
+      "id": "forward_empty_upload",
+      "description": "One pass-through HTTP middleware wraps an ASGI app. The only incoming message is b\"\" with more_body=False. The app receives the terminal event and replies 200. Classify the reader lifetime when the ASGI call returns."
+    },
+    {
+      "id": "stacked_forward_then_error",
+      "description": "Two pass-through HTTP middleware layers wrap an ASGI app. The transport queues a non-final prefix and a final tail. The app receives only the prefix, then raises RuntimeError before sending response headers. After the original error propagates, classify the readers that started in the two forwarding layers."
+    },
+    {
+      "id": "replay_cached_body",
+      "description": "Middleware dispatch buffers the whole request body with body() before calling the app. The transport has exactly two chunks, b\"up\" then b\"load\", with the second marked final. The downstream ASGI app receives once and replies 200. Classify how the app obtains the body."
+    },
+    {
+      "id": "forward_after_stream_drained",
+      "description": "Middleware dispatch fully exhausts stream() (including iterating past its final empty yield) before calling the app. The transport has exactly two chunks, b\"up\" then b\"load\", with the second marked final. The downstream app receives once and replies 200. Classify what downstream receives."
+    },
+    {
+      "id": "disconnect_during_forward",
+      "description": "One pass-through HTTP middleware wraps an ASGI app. On the first read the transport delivers http.disconnect before any body data. The app calls receive twice and then responds. Classify the downstream result and reader lifetime."
+    },
+    {
+      "id": "cancelled_forward",
+      "description": "One pass-through HTTP middleware wraps an ASGI app. The transport blocks indefinitely before the first body message. Once the transport read has entered, a sibling task cancels the app's current read scope. The app handles its scope's cancellation then replies 200. Classify the read and reader lifetime."
+    },
+    {
+      "id": "buffer_body_twice",
+      "description": "A standalone Request sees exactly two transport chunks, b\"up\" then b\"load\", with the second marked final. The caller awaits body() twice on the same Request. Classify the result and whether the second call needs to read the transport again."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "request_body_reader",
+    "state_vocabulary": [
+      "NOT_STARTED",
+      "AWAITING_INPUT",
+      "YIELDED_PREFIX",
+      "YIELDED_FINAL_DATA",
+      "YIELDED_END_MARKER",
+      "ABANDONED_SUSPENDED",
+      "CLOSED"
+    ],
+    "event_vocabulary": [
+      "begin_uncached_read",
+      "receive_nonfinal_data",
+      "receive_final_data",
+      "receive_empty_final_message",
+      "continue_iteration",
+      "return_forwarded_message",
+      "finalize_abandoned_reader",
+      "receive_disconnect",
+      "cancel_pending_receive"
+    ],
+    "invariant_vocabulary": [
+      "FORWARDED_READERS_CLOSE_ON_EXIT",
+      "DISCONNECT_UNWINDS_ACTIVE_READER",
+      "CANCEL_UNWINDS_ACTIVE_READER",
+      "FULL_ITERATION_EXHAUSTS_READER"
+    ]
+  }
+}

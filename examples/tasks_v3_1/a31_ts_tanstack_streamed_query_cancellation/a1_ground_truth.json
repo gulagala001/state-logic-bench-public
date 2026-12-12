@@ -1,0 +1,64 @@
+{
+  "scenarios": {
+    "current": {
+      "base_outcome": "OPEN__SEED_FIRST_LATE__IDLE",
+      "fixed_outcome": "OPEN__SEED_FIRST_LATE__IDLE",
+      "violates_contract": false
+    },
+    "withdraw": {
+      "base_outcome": "OPEN__SEED_FIRST_LATE__IDLE",
+      "fixed_outcome": "OPEN__SEED_FIRST__IDLE",
+      "violates_contract": true
+    },
+    "cooperative": {
+      "base_outcome": "OPEN__SEED_FIRST__IDLE",
+      "fixed_outcome": "OPEN__SEED_FIRST__IDLE",
+      "violates_contract": false
+    },
+    "detach": {
+      "base_outcome": "OPEN__FIRST_LATE__IDLE",
+      "fixed_outcome": "OPEN__FIRST_LATE__IDLE",
+      "violates_contract": false
+    },
+    "detach_aware": {
+      "base_outcome": "OPEN__FIRST__IDLE",
+      "fixed_outcome": "OPEN__FIRST__IDLE",
+      "violates_contract": false
+    },
+    "refresh": {
+      "base_outcome": "OPEN__FIRST_LATE__IDLE",
+      "fixed_outcome": "OPEN__FRESH__IDLE",
+      "violates_contract": true
+    },
+    "next_route": {
+      "base_outcome": "OPEN__FRESH_LATE__IDLE",
+      "fixed_outcome": "OPEN__FRESH__IDLE",
+      "violates_contract": true
+    },
+    "evict": {
+      "base_outcome": "OPEN__LATE__IDLE",
+      "fixed_outcome": "OPEN__NONE__ABSENT",
+      "violates_contract": true
+    },
+    "first_page": {
+      "base_outcome": "OPEN__LATE__IDLE",
+      "fixed_outcome": "OPEN__NONE__IDLE",
+      "violates_contract": true
+    },
+    "deferred": {
+      "base_outcome": "OPEN__LATE__FETCHING",
+      "fixed_outcome": "CLOSED__FRESH__IDLE",
+      "violates_contract": true
+    },
+    "persisted": {
+      "base_outcome": "OPEN__FRESH_LATE__IDLE",
+      "fixed_outcome": "OPEN__FRESH__IDLE",
+      "violates_contract": true
+    },
+    "intact": {
+      "base_outcome": "OPEN__FIRST_LATE__IDLE",
+      "fixed_outcome": "OPEN__FIRST_LATE__IDLE",
+      "violates_contract": false
+    }
+  }
+}

@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "paired_release",
+        "single_loss",
+        "delayed_feedback",
+        "cross_direction_feedback",
+        "short_payload",
+        "repeat_release",
+        "release_before_retry",
+        "two_namespaces"
+      ],
+      "properties": {
+        "paired_release": {
+          "$ref": "#/$defs/prediction"
+        },
+        "single_loss": {
+          "$ref": "#/$defs/prediction"
+        },
+        "delayed_feedback": {
+          "$ref": "#/$defs/prediction"
+        },
+        "cross_direction_feedback": {
+          "$ref": "#/$defs/prediction"
+        },
+        "short_payload": {
+          "$ref": "#/$defs/prediction"
+        },
+        "repeat_release": {
+          "$ref": "#/$defs/prediction"
+        },
+        "release_before_retry": {
+          "$ref": "#/$defs/prediction"
+        },
+        "two_namespaces": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "slb_a1_repro_test.go"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "B5_THEN_B5",
+            "B5_THEN_B5_THEN_NONE",
+            "B5_THEN_B6_THEN_B5",
+            "B5_THEN_B6_THEN_NONE",
+            "B5_THEN_NONE",
+            "B5_THEN_NONE_THEN_B5",
+            "B5_THEN_U5",
+            "B5_U5_THEN_B5_U5",
+            "B5_U5_THEN_NONE",
+            "NONE_THEN_B5_B6",
+            "NONE_THEN_B6",
+            "NONE_THEN_NONE",
+            "U5_THEN_B5_THEN_NONE",
+            "U5_THEN_B5_THEN_U5",
+            "U5_THEN_NONE",
+            "U5_THEN_NONE_THEN_NONE",
+            "U5_THEN_U5",
+            "U5_THEN_U5_THEN_NONE",
+            "U5_THEN_U5_U6",
+            "U5_THEN_U6",
+            "U5_THEN_U6_THEN_NONE",
+            "U5_U6_THEN_NONE",
+            "U6_THEN_NONE",
+            "U6_THEN_U5"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

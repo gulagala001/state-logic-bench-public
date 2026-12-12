@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "queued_fixed_body_then_continue",
+        "queued_chunked_body_then_continue",
+        "queued_large_body_then_continue",
+        "queued_body_with_two_pipelined_continue_requests",
+        "single_continue_empty_queue",
+        "flushed_resp1_before_continue_req2",
+        "queued_body_then_no_expect_req2",
+        "flatten_strategy_queued_body_then_continue"
+      ],
+      "properties": {
+        "queued_fixed_body_then_continue": {
+          "$ref": "#/$defs/prediction"
+        },
+        "queued_chunked_body_then_continue": {
+          "$ref": "#/$defs/prediction"
+        },
+        "queued_large_body_then_continue": {
+          "$ref": "#/$defs/prediction"
+        },
+        "queued_body_with_two_pipelined_continue_requests": {
+          "$ref": "#/$defs/prediction"
+        },
+        "single_continue_empty_queue": {
+          "$ref": "#/$defs/prediction"
+        },
+        "flushed_resp1_before_continue_req2": {
+          "$ref": "#/$defs/prediction"
+        },
+        "queued_body_then_no_expect_req2": {
+          "$ref": "#/$defs/prediction"
+        },
+        "flatten_strategy_queued_body_then_continue": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "tests/slb_a1_repro_continue.rs"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "WIRE_ORDER_PRESERVED",
+            "CONTINUE_PRECEDED_BUFFERED_BODY",
+            "NO_CONTINUE_ORDER_PRESERVED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

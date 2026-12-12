@@ -1,0 +1,375 @@
+diff --git a/tests/test_slb_schedule_lease_recovery.py b/tests/test_slb_schedule_lease_recovery.py
+new file mode 100644
+index 0000000..b899fc6
+--- /dev/null
++++ b/tests/test_slb_schedule_lease_recovery.py
+@@ -0,0 +1,369 @@
++from __future__ import annotations
++
++from datetime import datetime, timedelta, timezone
++from operator import add
++
++import anyio
++import pytest
++
++from apscheduler import (
++    AsyncScheduler,
++    Job,
++    JobOutcome,
++    JobReleased,
++    JobResult,
++    ScheduleResult,
++    ScheduleUpdated,
++)
++from apscheduler.datastores.memory import MemoryDataStore
++from apscheduler.datastores.sqlalchemy import SQLAlchemyDataStore
++from apscheduler.triggers.date import DateTrigger
++from apscheduler.triggers.interval import IntervalTrigger
++
++DUE = datetime(2020, 1, 10, 9, tzinfo=timezone(timedelta(hours=5, minutes=30)))
++LATER = datetime(2099, 1, 1, 9, tzinfo=timezone.utc)
++ACTIVE_LEASE = timedelta(hours=1)
++EXPIRED_LEASE = -ACTIVE_LEASE
++
++
++@pytest.fixture(params=["memory", "sqlite"])
++def data_store(request, tmp_path):
++    if request.param == "memory":
++        return MemoryDataStore()
++    return SQLAlchemyDataStore(f"sqlite:///{tmp_path / 'schedules.db'}")
++
++
++async def add_due_schedule(scheduler, schedule_id, *, fire_time=DUE, paused=False):
++    await scheduler.add_schedule(
++        add, DateTrigger(fire_time), id=schedule_id, args=(20, 22), paused=paused
++    )
++
++
++async def wait_for_signal(signal, message):
++    # Bound failure without sleeping or relying on the scheduler's real-time timers.
++    with anyio.move_on_after(5):
++        await signal.wait()
++    assert signal.is_set(), message
++
++
++def test_memory_recovers_expired_schedule_lease():
++    async def scenario():
++        store = MemoryDataStore()
++        async with AsyncScheduler(store) as scheduler:
++            await add_due_schedule(scheduler, "orphaned")
++            [orphaned] = await store.acquire_schedules("old", EXPIRED_LEASE, limit=1)
++            assert (orphaned.id, orphaned.acquired_by) == ("orphaned", "old")
++            task_id = orphaned.task_id
++
++            notifications = []
++            notified = anyio.Event()
++
++            def on_update(event):
++                notifications.append(event)
++                notified.set()
++
++            with scheduler.subscribe(on_update, ScheduleUpdated):
++                await store.cleanup()
++                recovered = await scheduler.get_schedule("orphaned")
++                assert (recovered.acquired_by, recovered.acquired_until) == (None, None)
++                assert recovered.next_fire_time == DUE
++                assert await store.get_next_schedule_run_time() == DUE
++                await wait_for_signal(
++                    notified, "cleanup did not notify schedule recovery"
++                )
++
++            [notification] = notifications
++            assert notification.schedule_id == "orphaned"
++            assert notification.task_id == task_id
++            assert notification.next_fire_time == DUE
++            [reacquired] = await store.acquire_schedules("new", ACTIVE_LEASE, limit=1)
++            assert (reacquired.id, reacquired.acquired_by) == ("orphaned", "new")
++
++    anyio.run(scenario)
++
++
++def test_sqlite_recovers_expired_schedule_lease_across_datastores(tmp_path):
++    async def scenario():
++        url = f"sqlite:///{tmp_path / 'restart.db'}"
++        writer = SQLAlchemyDataStore(url)
++        async with AsyncScheduler(writer) as scheduler:
++            await add_due_schedule(scheduler, "orphaned")
++            [orphaned] = await writer.acquire_schedules("old", EXPIRED_LEASE, limit=1)
++            assert (orphaned.id, orphaned.acquired_by) == ("orphaned", "old")
++
++        # Reopen the same file through a new store, engine, and scheduler context.
++        reader = SQLAlchemyDataStore(url)
++        async with AsyncScheduler(reader) as scheduler:
++            persisted = await scheduler.get_schedule("orphaned")
++            assert persisted.acquired_by == "old"
++            assert persisted.acquired_until is not None
++            await reader.cleanup()
++            assert await reader.get_next_schedule_run_time() == DUE
++            recovered = await scheduler.get_schedule("orphaned")
++            assert (recovered.acquired_by, recovered.acquired_until) == (None, None)
++            assert recovered.next_fire_time == DUE
++            [reacquired] = await reader.acquire_schedules("new", ACTIVE_LEASE, limit=1)
++            assert (reacquired.id, reacquired.acquired_by) == ("orphaned", "new")
++
++    anyio.run(scenario)
++
++
++def test_async_scheduler_recovers_orphaned_daily_schedule(tmp_path):
++    async def scenario():
++        url = f"sqlite:///{tmp_path / 'scheduler.db'}"
++        old_store = SQLAlchemyDataStore(url)
++        async with AsyncScheduler(old_store, identity="old") as old:
++            await old.add_schedule(
++                add,
++                DateTrigger(DUE),
++                id="orphaned",
++                args=(20, 22),
++                job_result_expiration_time=ACTIVE_LEASE,
++            )
++            [orphaned] = await old_store.acquire_schedules(
++                old.identity, ACTIVE_LEASE, limit=1
++            )
++            assert (orphaned.id, orphaned.acquired_by) == ("orphaned", "old")
++            await old.add_schedule(
++                add, IntervalTrigger(days=1, start_time=LATER), id="daily", args=(1, 2)
++            )
++        # The old owner went away without releasing its acquired schedule.
++
++        peeked = anyio.Event()
++        allow_cleanup = anyio.Event()
++        first_run_time = None
++
++        class ObservedStore(SQLAlchemyDataStore):
++            async def get_next_schedule_run_time(self):
++                nonlocal first_run_time
++                run_time = await super().get_next_schedule_run_time()
++                if not peeked.is_set():
++                    first_run_time = run_time
++                    peeked.set()
++                return run_time
++
++            async def cleanup(self):
++                # Hold startup housekeeping until the scheduler has chosen to wait.
++                await allow_cleanup.wait()
++                await super().cleanup()
++
++        store = ObservedStore(url)
++        async with AsyncScheduler(
++            store, identity="new", cleanup_interval=ACTIVE_LEASE
++        ) as scheduler:
++            finished = anyio.Event()
++            releases = []
++
++            def on_release(event):
++                releases.append(event)
++                finished.set()
++
++            with scheduler.subscribe(on_release, JobReleased):
++                await scheduler.start_in_background()
++                await wait_for_signal(
++                    peeked, "scheduler did not look up its next run time"
++                )
++                assert first_run_time is not None and first_run_time > datetime.now(timezone.utc)
++
++                # Simulate the passage of the lease deadline via the public API.
++                # If expired at startup, the first acquisition would already succeed
++                # even on the base version, without a recovery notification.
++                await store.extend_acquired_schedule_leases(
++                    "old", {"orphaned"}, EXPIRED_LEASE
++                )
++                allow_cleanup.set()
++                await wait_for_signal(
++                    finished, "scheduler stayed asleep behind the later daily schedule"
++                )
++
++                [release] = releases
++                assert release.schedule_id == "orphaned"
++                assert release.scheduler_id == "new"
++                assert release.scheduled_start == DUE
++                assert release.outcome is JobOutcome.success
++                result = await scheduler.get_job_result(release.job_id, wait=False)
++                assert result is not None and result.return_value == 42
++                assert (await scheduler.get_schedule("daily")).next_fire_time == LATER
++
++    anyio.run(scenario)
++
++
++def test_cleanup_preserves_active_sibling_lease(tmp_path):
++    async def scenario(store):
++        async with AsyncScheduler(store) as scheduler:
++            await add_due_schedule(
++                scheduler, "active", fire_time=DUE - timedelta(days=1)
++            )
++            await add_due_schedule(scheduler, "expired")
++            [active] = await store.acquire_schedules(
++                "still-running", ACTIVE_LEASE, limit=1
++            )
++            [expired] = await store.acquire_schedules("old", EXPIRED_LEASE, limit=1)
++            assert (active.id, expired.id) == ("active", "expired")
++            active_lease_end = active.acquired_until
++            assert active_lease_end is not None
++
++            await store.cleanup()
++
++            active = await scheduler.get_schedule("active")
++            assert active.acquired_by == "still-running"
++            assert active.acquired_until == active_lease_end
++            expired = await scheduler.get_schedule("expired")
++            assert (expired.acquired_by, expired.acquired_until) == (None, None)
++            schedules = await store.acquire_schedules("new", ACTIVE_LEASE, limit=2)
++            assert [schedule.id for schedule in schedules] == ["expired"]
++
++    # Both implementations must distinguish the leases within the same cleanup.
++    anyio.run(scenario, MemoryDataStore())
++    anyio.run(scenario, SQLAlchemyDataStore(f"sqlite:///{tmp_path / 'siblings.db'}"))
++
++
++def test_schedule_acquire_release(data_store):
++    async def scenario():
++        async with AsyncScheduler(data_store) as scheduler:
++            await scheduler.add_schedule(
++                add, IntervalTrigger(days=1, start_time=DUE), id="normal", args=(1, 2)
++            )
++            [leased] = await data_store.acquire_schedules(
++                "owner", ACTIVE_LEASE, limit=1
++            )
++            assert (leased.id, leased.acquired_by) == ("normal", "owner")
++            other = await data_store.acquire_schedules("other", ACTIVE_LEASE, limit=1)
++            assert not other
++            next_fire_time = leased.trigger.next()
++            assert next_fire_time == DUE + timedelta(days=1)
++            result = ScheduleResult(
++                schedule_id=leased.id,
++                task_id=leased.task_id,
++                trigger=leased.trigger,
++                last_fire_time=DUE,
++                next_fire_time=next_fire_time,
++            )
++            await data_store.release_schedules("owner", [result])
++            released = await scheduler.get_schedule("normal")
++            assert (released.acquired_by, released.acquired_until) == (None, None)
++            assert released.last_fire_time == DUE
++            assert released.next_fire_time == next_fire_time
++            [reacquired] = await data_store.acquire_schedules(
++                "other", ACTIVE_LEASE, limit=1
++            )
++            assert (reacquired.id, reacquired.acquired_by) == ("normal", "other")
++
++    anyio.run(scenario)
++
++
++def test_cleanup_preserves_active_schedule_lease(data_store):
++    async def scenario():
++        async with AsyncScheduler(data_store) as scheduler:
++            await add_due_schedule(scheduler, "active")
++            [leased] = await data_store.acquire_schedules(
++                "owner", ACTIVE_LEASE, limit=1
++            )
++            lease_end = leased.acquired_until
++            assert lease_end is not None
++            await data_store.cleanup()
++            active = await scheduler.get_schedule("active")
++            assert (active.acquired_by, active.acquired_until) == ("owner", lease_end)
++            assert active.next_fire_time == DUE
++            other = await data_store.acquire_schedules("other", ACTIVE_LEASE, limit=1)
++            assert not other
++
++    anyio.run(scenario)
++
++
++def test_cleanup_cancels_expired_job(data_store):
++    async def scenario():
++        async with AsyncScheduler(data_store) as scheduler:
++            job_id = await scheduler.add_job(
++                add, args=(1, 2), result_expiration_time=ACTIVE_LEASE
++            )
++            [job] = await data_store.acquire_jobs("lost-worker", EXPIRED_LEASE, limit=1)
++            assert (job.id, job.acquired_by) == (job_id, "lost-worker")
++            await data_store.cleanup()
++            assert await data_store.get_jobs({job_id}) == []
++            result = await scheduler.get_job_result(job_id, wait=False)
++            # An expired worker lease is abandoned, not a live cancellation.
++            assert result is not None and result.outcome is JobOutcome.abandoned
++            assert result.started_at is None
++            assert (await scheduler.get_tasks())[0].running_jobs == 0
++
++    anyio.run(scenario)
++
++
++async def finish_schedule(scheduler, *, enqueue_job=False):
++    await add_due_schedule(scheduler, "finished")
++    store = scheduler.data_store
++    [leased] = await store.acquire_schedules("owner", ACTIVE_LEASE, limit=1)
++    next_fire_time = leased.trigger.next()
++    assert next_fire_time is None
++
++    job = None
++    if enqueue_job:
++        job = Job(
++            task_id=leased.task_id,
++            schedule_id=leased.id,
++            scheduled_fire_time=DUE,
++            executor="async",
++            args=leased.args,
++        )
++        await store.add_job(job)
++
++    result = ScheduleResult(
++        schedule_id=leased.id,
++        task_id=leased.task_id,
++        trigger=leased.trigger,
++        last_fire_time=DUE,
++        next_fire_time=next_fire_time,
++    )
++    await store.release_schedules("owner", [result])
++    assert (await scheduler.get_schedule("finished")).next_fire_time is None
++    return job
++
++
++def test_cleanup_removes_finished_schedule_without_jobs(data_store):
++    async def scenario():
++        async with AsyncScheduler(data_store) as scheduler:
++            await finish_schedule(scheduler)
++            await data_store.cleanup()
++            assert await data_store.get_schedules({"finished"}) == []
++
++    anyio.run(scenario)
++
++
++def test_cleanup_retains_finished_schedule_with_job(data_store):
++    async def scenario():
++        async with AsyncScheduler(data_store) as scheduler:
++            job = await finish_schedule(scheduler, enqueue_job=True)
++            assert job is not None
++            [leased] = await data_store.acquire_jobs("worker", ACTIVE_LEASE, limit=1)
++            assert leased.id == job.id
++            await data_store.cleanup()
++            assert (await scheduler.get_schedule("finished")).next_fire_time is None
++            [running] = await data_store.get_jobs({job.id})
++            assert running.acquired_by == "worker"
++
++            result = JobResult.from_job(running, JobOutcome.success)
++            await data_store.release_job("worker", running, result)
++            await data_store.cleanup()
++            assert await data_store.get_schedules({"finished"}) == []
++
++    anyio.run(scenario)
++
++
++def test_paused_schedule_is_not_acquired(data_store):
++    async def scenario():
++        async with AsyncScheduler(data_store) as scheduler:
++            await add_due_schedule(scheduler, "paused", paused=True)
++            await add_due_schedule(
++                scheduler, "ready", fire_time=DUE + timedelta(days=1)
++            )
++            await data_store.cleanup()
++            [leased] = await data_store.acquire_schedules(
++                "owner", ACTIVE_LEASE, limit=2
++            )
++            assert leased.id == "ready"
++            paused = await scheduler.get_schedule("paused")
++            assert paused.paused and paused.next_fire_time == DUE
++            assert (paused.acquired_by, paused.acquired_until) == (None, None)
++
++    anyio.run(scenario)

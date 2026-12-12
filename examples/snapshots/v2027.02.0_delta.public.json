@@ -1,0 +1,291 @@
+{
+  "schema_version": "0.1",
+  "view": "public",
+  "snapshot_version": "v2027.02.0-delta",
+  "created_date": "2026-11-27",
+  "parent_version": null,
+  "parent_snapshot_sha256": null,
+  "revision_notes": "",
+  "snapshot_sha256": "0c0181c4a826fe85b24c99eaa1709e49d3836c5ec4313293d9e582c4353de574",
+  "active_count": 22,
+  "active_entry_count": 22,
+  "retired_entry_count": 0,
+  "private_anchor_count": 0,
+  "by_track": {
+    "A1": 4,
+    "A2": 4,
+    "B": 8,
+    "C": 6
+  },
+  "by_quadrant": {
+    "business_collab_server": 4,
+    "client_interaction": 3,
+    "distributed_physical_control": 8,
+    "system_tools_lang": 7
+  },
+  "family_tier_distribution": {
+    "family_count": 18,
+    "family_tier_counts": {
+      "tier_1": 0,
+      "tier_2": 0,
+      "tier_3": 18
+    },
+    "family_tier_ratios": {
+      "tier_1": 0.0,
+      "tier_2": 0.0,
+      "tier_3": 1.0
+    }
+  },
+  "entries": [
+    {
+      "task_id": "a23_oss_nats_deferred_pull_statuses",
+      "track": "A1",
+      "family": "oss_nats_deferred_pull_statuses",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-24",
+      "content_sha256": "af9fa5c35ef00e84cbdf8b7d98adc2c70632f7451df7036ec6bbe28cb485f36b",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a23_oss_quic_go_zero_limit_data_blocked",
+      "track": "A1",
+      "family": "oss_quic_go_zero_limit_data_blocked",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-24",
+      "content_sha256": "4d973320558f5a3767cb3ccad0cc15b56244d8338a9c9e332d2fcd82d2dc8402",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a23_oss_tokio_waker_clone_vtable",
+      "track": "A1",
+      "family": "oss_tokio_waker_clone_vtable",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "03431b33429a0e465348ecbaf244d5985fad80c5dac539f335c958c12762d4f5",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a23_oss_zod_cyclic_memo_reparse",
+      "track": "A1",
+      "family": "oss_zod_cyclic_memo_reparse",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-22",
+      "content_sha256": "fa70e91211d95000e4111ff9960674c30855968b66683b6942d5a7680e4d30c6",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a23_oss_nats_deferred_pull_statuses",
+      "track": "A2",
+      "family": "oss_nats_deferred_pull_statuses",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-24",
+      "content_sha256": "af9fa5c35ef00e84cbdf8b7d98adc2c70632f7451df7036ec6bbe28cb485f36b",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a23_oss_quic_go_zero_limit_data_blocked",
+      "track": "A2",
+      "family": "oss_quic_go_zero_limit_data_blocked",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-24",
+      "content_sha256": "4d973320558f5a3767cb3ccad0cc15b56244d8338a9c9e332d2fcd82d2dc8402",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a23_oss_tokio_waker_clone_vtable",
+      "track": "A2",
+      "family": "oss_tokio_waker_clone_vtable",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "03431b33429a0e465348ecbaf244d5985fad80c5dac539f335c958c12762d4f5",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a23_oss_zod_cyclic_memo_reparse",
+      "track": "A2",
+      "family": "oss_zod_cyclic_memo_reparse",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-22",
+      "content_sha256": "fa70e91211d95000e4111ff9960674c30855968b66683b6942d5a7680e4d30c6",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "b23_go_distributed_saga_compensation_coordinator",
+      "track": "B",
+      "family": "go_distributed_saga",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-11-27",
+      "content_sha256": "b370e4d42938e6a94cfe6ae2996089efb675c7cac25f33c62557ad6378ed2cd7",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b23_go_multi_region_failover_fencing_director",
+      "track": "B",
+      "family": "go_multi_region_failover",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-27",
+      "content_sha256": "73c9d49f9a92b4ac4f42f3d9d1dafa5b793bb677c7278e27f8d288e6a87efd80",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b23_go_raft_joint_membership_snapshot_arbiter",
+      "track": "B",
+      "family": "go_raft_membership_snapshot",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-27",
+      "content_sha256": "06275525515d4c505afc0eea197bccfad3ae37bee3e98ec2d7a1a665547baf42",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b23_rs_distributed_scheduler_preemption_gang_arbiter",
+      "track": "B",
+      "family": "rs_gang_scheduler",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-27",
+      "content_sha256": "f53bdf92af3d7f745c60c91ffcb61ae4a8e436a118326e1789cc14cac788a84c",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b23_rs_lsm_compaction_snapshot_mvcc_arbiter",
+      "track": "B",
+      "family": "rs_lsm_mvcc_compaction",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-27",
+      "content_sha256": "72906e40930a415bc3761e5dbb6775ae6d41011235a62199bedaba567f59fadc",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b23_ts_agent_tree_approval_budget_arbiter",
+      "track": "B",
+      "family": "ts_agent_tree_budget",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-11-27",
+      "content_sha256": "de0d00c11a2b5b4131249b54bd96bc55c16aab3d4128f9aef0ccc1c4af342b50",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b23_ts_crdt_acl_offline_branch_merger",
+      "track": "B",
+      "family": "ts_crdt_acl_merger",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-27",
+      "content_sha256": "7e15f5cac37e3b14834c94c3e2bb4a4353aec52556068b4c4b358fba42ed81bc",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b23_ts_realtime_voice_turn_bargein_director",
+      "track": "B",
+      "family": "ts_voice_turn_bargein",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-27",
+      "content_sha256": "3e76f97c98dd7facb65fcea188cedd3c761be5ee62ed8a04d5a686b7819f3b22",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "c23_go_controller_worker_lease_pool",
+      "track": "C",
+      "family": "controller_worker_lease_pool",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-27",
+      "content_sha256": "627f25715d5ca1d3fccff09b2335dff207e6e3c596e58f2cedaa14c6a8bb54f9",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c23_go_webhook_delivery_circuit_router",
+      "track": "C",
+      "family": "webhook_delivery_circuit_router",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-11-27",
+      "content_sha256": "5dc52236ba6059bdee45f1f4a13d4bd2daee24651f3c3402e15d219b8a9608fb",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c23_rs_artifact_build_cache_daemon",
+      "track": "C",
+      "family": "artifact_build_cache",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-27",
+      "content_sha256": "303d00dd65dc3540730d521f9eb822d9a248e5d22cd33b1a6654a9eb1808522b",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c23_rs_replicated_wal_broker_cli",
+      "track": "C",
+      "family": "replicated_wal_broker",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-27",
+      "content_sha256": "f8fd85089abb9389a5f3560750c4eb6eca4ad9b5df6dbde865e8556f417bf02e",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c23_ts_collab_workspace_sync_gateway",
+      "track": "C",
+      "family": "collab_workspace_sync",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-27",
+      "content_sha256": "131d73abdf854a96e4ca9b58ab40b0352c0e27400716d8c321f08796e6238485",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c23_ts_payment_outbox_reconciler_daemon",
+      "track": "C",
+      "family": "payment_outbox_reconciler",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-11-27",
+      "content_sha256": "968c446c41aef36a20b2ff832529e43f9ea2774f0ea081045f7562636ce4e16b",
+      "is_private_anchor": false,
+      "retired": false
+    }
+  ]
+}

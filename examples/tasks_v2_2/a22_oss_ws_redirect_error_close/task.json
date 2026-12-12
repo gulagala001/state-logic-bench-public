@@ -1,0 +1,64 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "javascript",
+  "task_id": "a22_oss_ws_redirect_error_close",
+  "origin_date": "2026-11-13",
+  "family": "oss_ws_redirect_error_close",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "d3872194f8f82e30732e6fbd89ea8cd4014b3474",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "websockets/ws",
+    "upstream_pr": 2359,
+    "upstream_title": "[fix] Emit errors thrown while creating the redirect request",
+    "upstream_url": "https://github.com/websockets/ws/pull/2359",
+    "merged_at": "2026-11-13T14:35:27Z",
+    "base_commit": "d3872194f8f82e30732e6fbd89ea8cd4014b3474",
+    "merge_commit": "fc667e495bd63052ac78fc2a149dbf948d1d3d02",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "lib/websocket.js"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "test/slb_ws_redirect_error_close.test.js::cross_protocol_redirect_errors_then_closes",
+      "test/slb_ws_redirect_error_close.test.js::https_location_does_not_open",
+      "test/slb_ws_redirect_error_close.test.js::multiple_redirects_end_in_the_same_error_lifecycle",
+      "test/slb_ws_redirect_error_close.test.js::redirect_agent_setup_error_is_delivered_to_the_client"
+    ],
+    "p2p_tests": [
+      "test/slb_ws_redirect_error_close.test.js::initial_incompatible_agent_throws_synchronously",
+      "test/slb_ws_redirect_error_close.test.js::same_protocol_redirect_exchanges_messages",
+      "test/slb_ws_redirect_error_close.test.js::disabled_redirects_error_and_close",
+      "test/slb_ws_redirect_error_close.test.js::redirect_limit_errors_and_closes",
+      "test/slb_ws_redirect_error_close.test.js::direct_connection_exchanges_messages_and_closes_cleanly"
+    ],
+    "test_command": [
+      "node",
+      "--test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

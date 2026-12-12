@@ -1,0 +1,62 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_urllib3_stream_decoder_eof",
+  "origin_date": "2026-11-11",
+  "family": "oss_urllib3_stream_decoder_eof",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "6ddeb83d01964d2b043704fd73072c3de14ca251",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "urllib3/urllib3",
+    "upstream_pr": 5316,
+    "upstream_url": "https://github.com/urllib3/urllib3/pull/5316",
+    "merge_commit": "6da1f82193a6665544381002914aa82563386191",
+    "license": "MIT"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "slb_test_urllib3_stream_decoder_eof.py::test_raw_deflate_64_byte_reads",
+      "slb_test_urllib3_stream_decoder_eof.py::test_stacked_raw_deflate_in_gzip",
+      "slb_test_urllib3_stream_decoder_eof.py::test_small_chunk_sizes_preserve_tail",
+      "slb_test_urllib3_stream_decoder_eof.py::test_stream_after_read1_preserves_tail",
+      "slb_test_urllib3_stream_decoder_eof.py::test_full_read_after_partial_deflate_read"
+    ],
+    "p2p_tests": [
+      "slb_test_urllib3_stream_decoder_eof.py::test_repeated_full_read_keeps_cached_body",
+      "slb_test_urllib3_stream_decoder_eof.py::test_read1_preserves_body",
+      "slb_test_urllib3_stream_decoder_eof.py::test_full_read_decodes_compressed_body",
+      "slb_test_urllib3_stream_decoder_eof.py::test_empty_encoded_body_reaches_eof",
+      "slb_test_urllib3_stream_decoder_eof.py::test_read_zero_does_not_consume_body",
+      "slb_test_urllib3_stream_decoder_eof.py::test_decoding_bypass_returns_wire_bytes",
+      "slb_test_urllib3_stream_decoder_eof.py::test_plain_body_can_be_read_incrementally",
+      "slb_test_urllib3_stream_decoder_eof.py::test_full_read_decodes_stacked_deflate"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

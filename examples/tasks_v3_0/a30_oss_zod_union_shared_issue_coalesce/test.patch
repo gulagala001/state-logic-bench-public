@@ -1,0 +1,170 @@
+diff --git a/slb-tests/zod-union-shared-issue.test.ts b/slb-tests/zod-union-shared-issue.test.ts
+new file mode 100644
+index 0000000..2b3c2e7
+--- /dev/null
++++ b/slb-tests/zod-union-shared-issue.test.ts
+@@ -0,0 +1,164 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import * as z from '../packages/zod/src/v4/index.ts';
++
++type Path = (string | number)[];
++function failure(result: z.ZodSafeParseResult<unknown>) {
++  assert.equal(result.success, false, 'invalid input was accepted');
++  return result.error.issues;
++}
++
++// Use the public leaf validators as the reference for messages and issue metadata.
++// Paths and the contents, order, and boundaries of the option lists are explicit.
++function at(path: Path, schema: z.ZodType, value: unknown) {
++  const issues = failure(schema.safeParse(value));
++  assert.equal(issues.length, 1);
++  return { ...issues[0], path: [...path, ...issues[0]!.path] };
++}
++const wording = { error: 'No available format' };
++const choice = (path: Path, errors: unknown[][]) => ({ code: 'invalid_union', path, errors, message: wording.error });
++
++test('three_way_union_retains_exact_option_residuals', () => {
++  const envelope = z.union([
++    z.object({ id: z.string(), mode: z.literal('fast'), limit: z.int(), token: z.string() }),
++    z.object({ mode: z.literal('fast'), limit: z.int(), id: z.string() }),
++    z.object({ mode: z.literal('safe'), version: z.number(), id: z.string(), limit: z.int() }),
++  ], wording);
++  const value = { id: false, mode: 'other', limit: null, token: true, version: false };
++  const fast = at(['mode'], z.literal('fast'), 'other');
++  const issues = failure(z.object({ jobs: z.array(envelope) }).safeParse({ jobs: [value] }));
++  assert.equal(issues.length, 3);
++  assert.deepEqual(issues, [
++    choice(['jobs', 0], [
++      [fast, at(['token'], z.string(), true)],
++      [fast],
++      [at(['mode'], z.literal('safe'), 'other'), at(['version'], z.number(), false)],
++    ]),
++    at(['jobs', 0, 'id'], z.string(), false),
++    at(['jobs', 0, 'limit'], z.int(), null),
++  ]);
++});
++
++test('closest_option_reports_only_common_failures', () => {
++  const row = z.union([
++    z.object({ city: z.string(), weight: z.number(), tag: z.literal('postal') }),
++    z.object({ tag: z.literal('freight'), weight: z.number(), city: z.string() }),
++    z.object({ city: z.string(), zone: z.string(), weight: z.number() }),
++  ], wording);
++  assert.deepEqual(failure(row.safeParse({ city: 12, weight: 'heavy', tag: 'freight' })), [
++    at(['city'], z.string(), 12), at(['weight'], z.number(), 'heavy'),
++  ]);
++});
++
++test('recursive_union_reports_one_choice_per_failing_level', () => {
++  const Step: z.ZodType = z.union([
++    z.object({ kind: z.literal('load'), get next() { return Step.optional(); } }),
++    z.object({ kind: z.literal('save'), get next() { return Step.optional(); } }),
++  ], wording);
++  let chain: { kind: string; next?: unknown } = { kind: '?' };
++  for (let i = 1; i < 4; i++) chain = { kind: '?', next: chain };
++  const issues = failure(Step.safeParse(chain));
++  assert.equal(issues.length, 4);
++  const local = ['load', 'save'].map(kind => [at(['kind'], z.literal(kind), '?')]);
++  assert.deepEqual(issues, Array.from({ length: 4 }, (_, i) => choice(Array(i).fill('next'), local)));
++});
++
++test('shared_cycle_reports_one_diagnostic_with_original_input', () => {
++  const Entry: z.ZodType = z.object({ value: z.number(), get next() { return Entry.optional(); } });
++  const record: { next?: unknown; value?: unknown } = {};
++  record.next = record;
++  record.value = record;
++  const schema = z.union([
++    z.object({ row: Entry, channel: z.literal('web') }),
++    z.object({ row: Entry, channel: z.literal('mail') }),
++  ], wording);
++  const issues = failure(schema.safeParse({ row: record, channel: 'mail' }, { reportInput: true }));
++  assert.equal(issues.length, 1);
++  const { input, ...issue } = issues[0]!;
++  assert.strictEqual(input, record);
++  assert.deepEqual(issue, at(['row', 'value'], z.number(), record));
++});
++
++test('async_xor_coalesces_only_when_no_option_matches', async () => {
++  const unavailable = () => z.string().refine(async () => false, { error: 'not in directory' });
++  const schema = z.xor([
++    z.object({ user: unavailable(), action: z.literal('put') }),
++    z.object({ action: z.literal('get'), user: unavailable() }),
++  ], wording);
++  const issues = failure(await schema.safeParseAsync({ user: 'unknown', action: 'patch' }));
++  assert.deepEqual(issues, [
++    choice([], ['put', 'get'].map(action => [at(['action'], z.literal(action), 'patch')])),
++    { path: ['user'], code: 'custom', message: 'not in directory' },
++  ]);
++});
++
++test('wide_options_keep_ambiguous_field_paths_distinct', () => {
++  // Spreadsheet imports can have both a literal dotted column name and a nested address.
++  const headings = Array.from({ length: 20 }, (_, i) => `metric_${i}`);
++  const metrics = Object.fromEntries(headings.map(name => [name, z.number()]));
++  const schema = z.union([
++    z.object({ ...metrics, 'delivery.zip': z.string() }),
++    z.object({ delivery: z.object({ zip: z.string() }), ...metrics }),
++  ], wording);
++  const input = { ...Object.fromEntries(headings.map(h => [h, '?'])), 'delivery.zip': 42, delivery: { zip: 42 } };
++  const issues = failure(schema.safeParse(input));
++  assert.equal(issues.length, headings.length + 1);
++  assert.deepEqual(issues, [
++    choice([], [[at(['delivery.zip'], z.string(), 42)], [at(['delivery', 'zip'], z.string(), 42)]]),
++    ...headings.map(h => at([h], z.number(), '?')),
++  ]);
++});
++
++test('promoted_check_keeps_enclosing_refinement_live', () => {
++  const schema = z.union([z.string().min(4), z.string().min(4)])
++    .refine(value => value.startsWith('A'), { error: 'must start with A' });
++  assert.deepEqual(failure(schema.safeParse('x')), [
++    at([], z.string().min(4), 'x'), { code: 'custom', path: [], message: 'must start with A' },
++  ]);
++});
++
++test('pairwise_agreement_is_not_unanimity', () => {
++  const variants = ['byte count', 'byte count', 'duration'].map(error => z.object({ cost: z.int({ error }) }));
++  const schema = z.union(variants, wording);
++  assert.deepEqual(failure(schema.safeParse({ cost: true })), [
++    choice([], ['byte count', 'byte count', 'duration'].map(error => [at(['cost'], z.int({ error }), true)])),
++  ]);
++});
++
++test('same_message_and_path_do_not_erase_distinct_constraints', () => {
++  const lengths = [4, 8].map(min => z.string().min(min, { error: 'too short' }));
++  const schema = z.union(lengths, wording);
++  assert.deepEqual(failure(schema.safeParse('x')), [choice([], lengths.map(length => [at([], length, 'x')]))]);
++});
++
++test('nested_choices_with_different_alternatives_remain_separate', () => {
++  const first = z.union([z.literal(2), z.literal(4)], wording);
++  const second = z.union([z.literal(2), z.literal(6)], wording);
++  const schema = z.union([z.object({ qty: first }), z.object({ qty: second })], wording);
++  assert.deepEqual(failure(schema.safeParse({ qty: 3 })), [
++    choice([], [[at(['qty'], first, 3)], [at(['qty'], second, 3)]]),
++  ]);
++});
++
++test('one_type_matching_option_keeps_its_own_check_failure', () => {
++  const text = z.string().min(6, { error: 'too short' });
++  const schema = z.union([z.boolean(), text, z.number()], wording);
++  assert.deepEqual(failure(schema.safeParse('hi')), [at([], text, 'hi')]);
++});
++
++test('successful_union_keeps_first_matching_output', () => {
++  const schema = z.union([
++    z.literal('scheduled').transform(() => 'special'),
++    z.string().transform(text => text.toUpperCase()),
++  ]);
++  assert.equal(schema.parse('scheduled'), 'special');
++  assert.equal(schema.parse('deferred'), 'DEFERRED');
++});
++
++test('exclusive_union_preserves_match_results', () => {
++  const schema = z.xor([z.number(), z.literal(3), z.string().transform(s => s.length)], wording);
++  assert.equal(schema.parse('hi'), 2);
++  assert.deepEqual(failure(schema.safeParse(3)), [
++    { ...choice([], []), inclusive: false, matches: [0, 1] },
++  ]);
++});

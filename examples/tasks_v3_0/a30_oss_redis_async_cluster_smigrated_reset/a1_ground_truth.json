@@ -1,0 +1,49 @@
+{
+  "scenarios": {
+    "source_keeps_slots": {
+      "base_outcome": "MAINTENANCE_TIMEOUT",
+      "fixed_outcome": "CONFIGURED_TIMEOUT",
+      "violates_contract": true
+    },
+    "bystander_reads_finish": {
+      "base_outcome": "MAINTENANCE_TIMEOUT",
+      "fixed_outcome": "CONFIGURED_TIMEOUT",
+      "violates_contract": true
+    },
+    "late_copy_on_bystander": {
+      "base_outcome": "MAINTENANCE_TIMEOUT",
+      "fixed_outcome": "CONFIGURED_TIMEOUT",
+      "violates_contract": true
+    },
+    "start_without_finish": {
+      "base_outcome": "MAINTENANCE_TIMEOUT",
+      "fixed_outcome": "MAINTENANCE_TIMEOUT",
+      "violates_contract": false
+    },
+    "finish_seen_elsewhere": {
+      "base_outcome": "MAINTENANCE_TIMEOUT",
+      "fixed_outcome": "MAINTENANCE_TIMEOUT",
+      "violates_contract": false
+    },
+    "close_during_migration": {
+      "base_outcome": "CONFIGURED_TIMEOUT",
+      "fixed_outcome": "CONFIGURED_TIMEOUT",
+      "violates_contract": false
+    },
+    "xread_after_retirement": {
+      "base_outcome": "READ_FAILED_RETIRED_ENDPOINT",
+      "fixed_outcome": "READ_OK",
+      "violates_contract": true
+    },
+    "xread_after_partial_move": {
+      "base_outcome": "READ_OK",
+      "fixed_outcome": "READ_OK",
+      "violates_contract": false
+    },
+    "get_after_retirement": {
+      "base_outcome": "READ_OK",
+      "fixed_outcome": "READ_OK",
+      "violates_contract": false
+    }
+  }
+}

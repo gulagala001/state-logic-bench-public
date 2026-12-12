@@ -1,0 +1,75 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "rust",
+  "task_id": "a22_oss_async_task_waker_vtable_identity",
+  "origin_date": "2026-11-14",
+  "family": "oss_async_task_waker_vtable_identity",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "f98b30bb047426104c23b81e1c2fa083b177a567",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "smol-rs/async-task",
+    "upstream_pr": 108,
+    "upstream_title": "Fix task waker vtable identity",
+    "upstream_url": "https://github.com/smol-rs/async-task/pull/108",
+    "merged_at": "2026-11-14T10:43:38Z",
+    "base_commit": "f98b30bb047426104c23b81e1c2fa083b177a567",
+    "merge_commit": "41fd3359c75e221bd8b187a8ee361aa309c1714c",
+    "license": "Apache-2.0 OR MIT",
+    "license_paths": [
+      "LICENSE-APACHE",
+      "LICENSE-MIT"
+    ],
+    "production_files": [
+      "src/raw.rs"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/slb_waker_identity.rs::context_waker_recognizes_its_owned_clones",
+      "tests/slb_waker_identity.rs::next_poll_recognizes_a_waker_saved_before_parking",
+      "tests/slb_waker_identity.rs::runnable_and_poll_context_wakers_agree_before_and_after_rescheduling",
+      "tests/slb_waker_identity.rs::refreshing_the_same_waiter_does_not_cause_an_idle_poll_loop"
+    ],
+    "p2p_tests": [
+      "tests/slb_waker_identity.rs::different_allocations_of_the_same_future_type_have_distinct_wakers",
+      "tests/slb_waker_identity.rs::wakes_before_run_and_while_idle_are_coalesced",
+      "tests/slb_waker_identity.rs::wakes_inside_poll_are_deferred_and_coalesced",
+      "tests/slb_waker_identity.rs::cancelling_a_parked_task_waits_for_cleanup_and_notifies_the_joiner",
+      "tests/slb_waker_identity.rs::dropping_an_unrun_runnable_resolves_a_fallible_join",
+      "tests/slb_waker_identity.rs::completion_notifies_joiner_and_saved_waker_owns_task_until_dropped"
+    ],
+    "test_command": [
+      "python",
+      "-m",
+      "slb.track_a.rustc_test",
+      "--crate-name",
+      "async_task",
+      "--edition",
+      "2021",
+      "--cfg",
+      "feature=\"std\""
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 90.0
+    }
+  }
+}

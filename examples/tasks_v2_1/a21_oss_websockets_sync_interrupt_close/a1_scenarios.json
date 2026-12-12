@@ -1,0 +1,83 @@
+{
+  "outcome_tokens": [
+    "ABNORMAL_CLOSE_REPORTED",
+    "CLEAN_CLOSE_REPORTED",
+    "CLOSE_RETURNED_AND_RECEIVE_ENDED",
+    "HTTP_REJECTION_REPORTED",
+    "OPEN_TIMEOUT_REPORTED",
+    "PONG_ACKNOWLEDGED",
+    "RECEIVE_TIMED_OUT_THEN_RECOVERED",
+    "STALLED_UNTIL_PEER_EOF",
+    "TEXT_DELIVERED",
+    "WRITE_FAILURE_REPORTED"
+  ],
+  "scenarios": [
+    {
+      "id": "opening_timeout",
+      "description": "A synchronous client sends an opening request over a socket pair. The peer reads it but sends neither a response nor EOF. Local transport teardown cannot wake a blocked read in this fixture. After the opening deadline, does the application get its timeout without peer input?"
+    },
+    {
+      "id": "silent_peer_close",
+      "description": "On a socket pair with an open connection, one thread starts receiving and another closes the connection. The peer reads the Close frame but sends no reply or EOF. Local transport teardown cannot wake a blocked read. Do both calls finish after the close deadline, and how does receive end?"
+    },
+    {
+      "id": "peer_close_without_eof",
+      "description": "On a socket pair with an open connection, the peer sends a Close frame and reads the client’s reply but withholds transport EOF. The application then closes the connection. Local transport teardown cannot wake a blocked read. Does close return and what does a subsequent receive report?"
+    },
+    {
+      "id": "write_failure",
+      "description": "On a socket pair with an open connection, the peer stays silent and the transport raises BrokenPipeError on the next write. The read side remains open, and local transport teardown cannot wake a blocked read. Does send report closure with the original cause without peer EOF?"
+    },
+    {
+      "id": "text_round_trip",
+      "description": "On a normal socket pair, send a text message containing non-ASCII UTF-8. The peer checks the frame kind and echoes the payload as text. What does the client receive?"
+    },
+    {
+      "id": "unexpected_peer_eof",
+      "description": "On a normal socket pair with an open connection, the peer ends its transport output without sending a WebSocket Close frame. Observe what the next application receive reports."
+    },
+    {
+      "id": "ping_pong",
+      "description": "On a normal socket pair, send a Ping. Check its acknowledgement after the peer replies with a Pong carrying the same payload."
+    },
+    {
+      "id": "clean_close",
+      "description": "On a normal socket pair, the client sends a Close frame with code 1000 and a reason. The peer replies and sends transport EOF. Observe close completion and the next receive."
+    },
+    {
+      "id": "receive_timeout_then_message",
+      "description": "On a normal socket pair, poll for a message on an idle connection with a zero receive timeout. After the poll, the peer sends text. Observe the poll and the next receive."
+    },
+    {
+      "id": "rejected_upgrade",
+      "description": "On a normal socket pair, the peer answers the opening request with HTTP 410 and an explicit zero-length body, keeping the transport open. Does the connection attempt report the HTTP rejection?"
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "sync_websocket_connection",
+    "state_vocabulary": [
+      "CONNECTING",
+      "OPEN",
+      "CLOSING",
+      "CLOSED_READER_PENDING",
+      "TERMINATED"
+    ],
+    "event_vocabulary": [
+      "opening_accepted",
+      "opening_rejected",
+      "local_close",
+      "peer_close_frame",
+      "peer_eof",
+      "opening_timeout",
+      "write_failure",
+      "closing_timeout",
+      "shutdown_without_peer_activity"
+    ],
+    "invariant_vocabulary": [
+      "receive_timeout_preserves_open_connection",
+      "shutdown_completes_without_peer_io",
+      "matched_pong_acknowledges_ping",
+      "clean_close_preserves_peer_code_and_reason"
+    ]
+  }
+}

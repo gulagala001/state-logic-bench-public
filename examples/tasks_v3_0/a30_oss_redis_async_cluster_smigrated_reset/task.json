@@ -1,0 +1,75 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "python",
+  "task_id": "a30_oss_redis_async_cluster_smigrated_reset",
+  "origin_date": "2026-12-03",
+  "family": "oss_redis_async_cluster_smigrated_reset",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "432e3171c876e4c8a913fbbf4bdc26fa028dc172",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "redis/redis-py",
+    "upstream_pr": 4728,
+    "upstream_url": "https://github.com/redis/redis-py/pull/4728",
+    "upstream_title": "fix(asyncio): reset relaxed cluster connections on SMIGRATED and refresh the commands parser node after it",
+    "merged_at": "2026-12-03T10:06:40Z",
+    "base_commit": "7eb74b7a13ba87a674ceca575666d9a743cb0e80",
+    "merge_commit": "db31d005d7862ba29d1693a535bbf01b884054c2",
+    "upstream_base_tree": "d136241143eb64007513c5987646752d4ef2c43b",
+    "snapshot_tree": "45ea7e1899204cc072cfec2ef2a4281c026a6910",
+    "snapshot_note": "Parentless snapshot of the first parent, omitting only tests/: the upstream integration-suite pytest session hook probes live Redis endpoints during collection. All remaining tree entries are identical to upstream.",
+    "production_files": [
+      "redis/_parsers/base.py",
+      "redis/asyncio/maint_notifications.py"
+    ],
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "merge_first_parent": "7eb74b7a13ba87a674ceca575666d9a743cb0e80",
+    "production_tree": "5872abfe58708edff6e0cff20f2d4237a8e5d77b"
+  },
+  "a1": {
+    "mode": "exec_repro",
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "repro_target_path": "tests/test_slb_a1_repro.py",
+    "repro_test_command": [
+      "pytest",
+      "-q"
+    ],
+    "repro_test_selector": "tests/test_slb_a1_repro.py::test_slb_repro_smigrated_reset",
+    "reference_repro_path": "a1_reference_repro_test.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_a2_smigrated_reset.py::test_surviving_source_restores_read_deadline",
+      "tests/test_slb_a2_smigrated_reset.py::test_each_recipient_reports_its_own_completion_once",
+      "tests/test_slb_a2_smigrated_reset.py::test_xread_survives_loss_of_original_node"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_a2_smigrated_reset.py::test_start_relaxes_only_the_receiving_node",
+      "tests/test_slb_a2_smigrated_reset.py::test_end_without_start_refreshes_without_completion_event",
+      "tests/test_slb_a2_smigrated_reset.py::test_disabled_relaxation_keeps_migration_routing"
+    ],
+    "test_command": [
+      "pytest",
+      "-q"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 30.0,
+      "max_wall_seconds": 120.0
+    }
+  }
+}

@@ -1,0 +1,88 @@
+{
+  "outcome_tokens": [
+    "ABANDONED_JOB_RELEASED",
+    "ACTIVE_LEASE_RETAINED",
+    "EXPIRED_LEASE_RETAINED",
+    "FINISHED_SCHEDULE_REMOVED",
+    "FINISHED_SCHEDULE_RETAINED",
+    "LATER_SCHEDULE_IS_NEXT",
+    "LEASE_CLEARED",
+    "NO_SCHEDULE_UPDATE",
+    "ORPHAN_DID_NOT_FIRE",
+    "ORPHAN_FIRED_ON_RESTART",
+    "ORPHAN_IS_NEXT",
+    "PAUSED_SCHEDULE_SKIPPED",
+    "SCHEDULE_UPDATE_PUBLISHED"
+  ],
+  "scenarios": [
+    {
+      "id": "memory_expired_lease",
+      "description": "In MemoryDataStore, a due, unpaused schedule is acquired, its holder disappears without releasing it, and the lease is already expired. Run cleanup and read back the owner and lease deadline before making any new acquisition."
+    },
+    {
+      "id": "sqlite_expired_lease",
+      "description": "In an on-disk SQLite SQLAlchemyDataStore, leave a due, unpaused schedule acquired with an already expired lease. Close that datastore without releasing the schedule, open a separate datastore on the same file, run cleanup, and read back the lease fields before any new acquisition."
+    },
+    {
+      "id": "sqlite_next_run_after_crash",
+      "description": "In a SQLite file, leave a due schedule held by a dead scheduler with an expired lease and a second, unclaimed schedule due well in the future. Reopen the file with a fresh SQLAlchemyDataStore, run cleanup, and query get_next_schedule_run_time before trying to acquire anything. Which schedule supplies the time?"
+    },
+    {
+      "id": "memory_recovery_notification",
+      "description": "In MemoryDataStore, leave a due, unpaused schedule with an expired lease. After setup, subscribe to ScheduleUpdated, run cleanup exactly once and let the broker finish delivering any notifications. Was a ScheduleUpdated for that schedule published?"
+    },
+    {
+      "id": "sqlite_live_lease",
+      "description": "Acquire the only due schedule in SQLite with a lease still valid for an hour. Run cleanup, inspect the lease, then try to acquire it under a different scheduler identity before it expires."
+    },
+    {
+      "id": "memory_expired_job",
+      "description": "In MemoryDataStore, acquire a standalone job with result retention enabled and let its job lease expire. Run cleanup before any other worker acquires it. Check both the job queue and the stored job result."
+    },
+    {
+      "id": "sqlite_finished_without_jobs",
+      "description": "In SQLite, store a schedule with an exhausted trigger, no next fire time and no associated jobs. Run cleanup and check whether the schedule still exists."
+    },
+    {
+      "id": "memory_finished_with_job",
+      "description": "In MemoryDataStore, store a finished schedule with no next fire time and an associated job that a worker holds under a still-valid lease. Run cleanup and check whether the schedule and job are kept."
+    },
+    {
+      "id": "sqlite_paused_next_run",
+      "description": "In SQLite, store an unleased paused schedule whose stored fire time is already due and a later unpaused schedule due well in the future. Query get_next_schedule_run_time and try to acquire due schedules. Is the paused schedule considered?"
+    },
+    {
+      "id": "sqlite_restart",
+      "description": "On SQLite, a scheduler leaves a due schedule held under its identity and exits without releasing it. Start a new AsyncScheduler with a different identity against the same file. The first scheduling pass is completed while the old lease is still valid and the next visible run is far in the future. Now let the old lease expire and let automatic housekeeping run once. Observe whether the orphaned schedule actually executes before the later schedule, without adding or changing any schedules after startup."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "schedule",
+    "state_vocabulary": [
+      "ACTIVE_UNACQUIRED",
+      "ACQUIRED_ACTIVE_LEASE",
+      "ACQUIRED_EXPIRED_LEASE",
+      "PAUSED",
+      "FINISHED",
+      "REMOVED"
+    ],
+    "event_vocabulary": [
+      "acquire_schedules",
+      "release_schedules",
+      "scheduler_crash",
+      "lease_expires",
+      "cleanup",
+      "pause_schedule",
+      "unpause_schedule",
+      "schedule_updated_wakeup",
+      "remove_schedules"
+    ],
+    "invariant_vocabulary": [
+      "EXPIRED_SCHEDULE_LEASE_RECOVERED_ON_CLEANUP",
+      "ACTIVE_SCHEDULE_LEASE_NOT_PREEMPTED",
+      "FINISHED_SCHEDULE_RETAINED_WHILE_JOBS_ACTIVE",
+      "PAUSED_SCHEDULE_NOT_ACQUIRED",
+      "FINISHED_SCHEDULE_WITHOUT_JOBS_PURGED"
+    ]
+  }
+}

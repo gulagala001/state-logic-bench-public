@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_http_sqlite",
+  "track": "C",
+  "task_id": "c21_collab_task_board_service",
+  "origin_date": "2026-11-25",
+  "family": "collab_task_board_service",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "http_service_spec": "collab_task_board_service",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

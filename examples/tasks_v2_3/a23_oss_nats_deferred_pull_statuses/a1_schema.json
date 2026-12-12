@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "shared_completion_timeout",
+        "shared_duplicate_completion",
+        "shared_completion_byte_limit",
+        "separate_inboxes",
+        "reuse_after_drain",
+        "empty_no_wait"
+      ],
+      "properties": {
+        "shared_completion_timeout": {
+          "$ref": "#/$defs/prediction"
+        },
+        "shared_duplicate_completion": {
+          "$ref": "#/$defs/prediction"
+        },
+        "shared_completion_byte_limit": {
+          "$ref": "#/$defs/prediction"
+        },
+        "separate_inboxes": {
+          "$ref": "#/$defs/prediction"
+        },
+        "reuse_after_drain": {
+          "$ref": "#/$defs/prediction"
+        },
+        "empty_no_wait": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "replicated_pull_reply"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "IDLE",
+              "PENDING_NO_STATUS",
+              "PENDING_ONE_STATUS",
+              "PENDING_LOST_STATUS",
+              "PENDING_ALL_STATUSES"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "preserve_every_deferred_status_in_order_after_last_delivery",
+            "publish_status_immediately_without_pending_delivery",
+            "do_not_flush_on_an_earlier_delivery",
+            "clear_reply_tracking_on_last_delivery"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "TIMEOUT_1",
+            "COMPLETE_THEN_TIMEOUT_1",
+            "COMPLETE",
+            "COMPLETE_THEN_COMPLETE_THEN_COMPLETE",
+            "BYTE_LIMIT",
+            "COMPLETE_THEN_BYTE_LIMIT",
+            "COMPLETE_AND_TIMEOUT_1",
+            "COMPLETE_THEN_NONE",
+            "NO_MESSAGES"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "IDLE",
+            "PENDING_NO_STATUS",
+            "PENDING_ONE_STATUS",
+            "PENDING_LOST_STATUS",
+            "PENDING_ALL_STATUSES"
+          ]
+        },
+        "event": {
+          "enum": [
+            "queue_delivery",
+            "issue_status",
+            "apply_earlier_delivery",
+            "apply_last_delivery",
+            "reset_leader_work"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "IDLE",
+            "PENDING_NO_STATUS",
+            "PENDING_ONE_STATUS",
+            "PENDING_LOST_STATUS",
+            "PENDING_ALL_STATUSES"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

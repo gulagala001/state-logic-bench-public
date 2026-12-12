@@ -1,0 +1,14 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c23_go_webhook_delivery_circuit_router",
+  "language": "go",
+  "origin_date": "2026-11-27",
+  "family": "webhook_delivery_circuit_router",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "program_service_spec": "go_webhook_circuit_router",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

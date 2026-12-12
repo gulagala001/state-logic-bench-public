@@ -1,0 +1,324 @@
+diff --git a/tests/test_slb_memory_stream_close_wakeup.py b/tests/test_slb_memory_stream_close_wakeup.py
+new file mode 100644
+index 0000000..02cdada
+--- /dev/null
++++ b/tests/test_slb_memory_stream_close_wakeup.py
+@@ -0,0 +1,318 @@
++from __future__ import annotations
++
++from typing import TYPE_CHECKING
++
++import anyio
++import pytest
++
++if TYPE_CHECKING:
++    from collections.abc import Awaitable, Callable
++
++GUARD_SECONDS = 5
++
++
++async def record_outcome(
++    outcomes: list[object], operation: Callable[..., Awaitable[object]], *args: object
++) -> None:
++    try:
++        result = await operation(*args)
++    except (
++        anyio.ClosedResourceError,
++        anyio.EndOfStream,
++        anyio.BrokenResourceError,
++    ) as exc:
++        outcomes.append(type(exc))
++    else:
++        outcomes.append(result)
++
++
++def test_aclose_wakes_own_blocked_receive() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](0)
++        outcomes: list[object] = []
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                group.start_soon(record_outcome, outcomes, receive.receive)
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                # The peer stays open and sends nothing.
++                await receive.aclose()
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == [anyio.ClosedResourceError]
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_close_wakes_own_blocked_send_and_withdraws_payload() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](1)
++        outcomes: list[object] = []
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            send.send_nowait("accepted before close")
++            async with anyio.create_task_group() as group:
++                group.start_soon(record_outcome, outcomes, send.send, "withdrawn")
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                send.close()
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == [anyio.ClosedResourceError]
++                assert receive.receive_nowait() == "accepted before close"
++                with pytest.raises(anyio.EndOfStream):
++                    receive.receive_nowait()
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_receive_clone_close_wakes_only_its_blocked_calls() -> None:
++    async def scenario(immediate_handoff: bool) -> None:
++        send, sibling = anyio.create_memory_object_stream[str](0)
++        closing = sibling.clone()
++        closed_outcomes: list[object] = []
++        live_outcomes: list[object] = []
++        with send, sibling, closing, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                for _ in range(2):
++                    group.start_soon(record_outcome, closed_outcomes, closing.receive)
++                await anyio.wait_all_tasks_blocked()
++                assert not closed_outcomes
++
++                for _ in range(2):
++                    group.start_soon(record_outcome, live_outcomes, sibling.receive)
++                await anyio.wait_all_tasks_blocked()
++                assert not closed_outcomes and not live_outcomes
++
++                closing.close()
++                if not immediate_handoff:
++                    # Close alone must finish every local call and no sibling call.
++                    await anyio.wait_all_tasks_blocked()
++                    assert closed_outcomes == [anyio.ClosedResourceError] * 2
++                    assert not live_outcomes
++
++                # In the immediate case, no waiter has run since close. Even so,
++                # only the sibling can take the item.
++                send.send_nowait("first live item")
++                await anyio.wait_all_tasks_blocked()
++                assert closed_outcomes == [anyio.ClosedResourceError] * 2
++                assert live_outcomes == ["first live item"]
++
++                send.send_nowait("second live item")
++                await anyio.wait_all_tasks_blocked()
++                assert live_outcomes == ["first live item", "second live item"]
++
++    anyio.run(scenario, False, backend="asyncio")
++    anyio.run(scenario, True, backend="asyncio")
++
++
++def test_send_clone_close_withdraws_only_its_blocked_writes() -> None:
++    async def scenario(immediate_handoff: bool) -> None:
++        sibling, receive = anyio.create_memory_object_stream[str](0)
++        closing = sibling.clone()
++        closed_outcomes: list[object] = []
++        live_outcomes: list[object] = []
++        live_items = ("live a", "live b")
++        with sibling, receive, closing, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                for item in ("withdrawn a", "withdrawn b"):
++                    group.start_soon(
++                        record_outcome, closed_outcomes, closing.send, item
++                    )
++                await anyio.wait_all_tasks_blocked()
++                assert not closed_outcomes
++
++                for item in live_items:
++                    group.start_soon(record_outcome, live_outcomes, sibling.send, item)
++                await anyio.wait_all_tasks_blocked()
++                assert not closed_outcomes and not live_outcomes
++
++                closing.close()
++                if not immediate_handoff:
++                    await anyio.wait_all_tasks_blocked()
++                    assert closed_outcomes == [anyio.ClosedResourceError] * 2
++                    assert not live_outcomes
++
++                # In the immediate case, the withdrawn writes have not had a
++                # chance to clean themselves up after close() returns.
++                first = receive.receive_nowait()
++                assert first in live_items
++                await anyio.wait_all_tasks_blocked()
++                assert closed_outcomes == [anyio.ClosedResourceError] * 2
++                assert live_outcomes == [None]
++
++                second = receive.receive_nowait()
++                assert {first, second} == {"live a", "live b"}
++                with pytest.raises(anyio.WouldBlock):
++                    receive.receive_nowait()
++                await anyio.wait_all_tasks_blocked()
++                assert live_outcomes == [None, None]
++
++    anyio.run(scenario, False, backend="asyncio")
++    anyio.run(scenario, True, backend="asyncio")
++
++
++def test_last_sender_close_wakes_receive_with_eof() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](0)
++        outcomes: list[object] = []
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                group.start_soon(record_outcome, outcomes, receive.receive)
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                send.close()
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == [anyio.EndOfStream]
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_last_receiver_close_wakes_send_with_broken_resource() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](0)
++        outcomes: list[object] = []
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                group.start_soon(record_outcome, outcomes, send.send, "undeliverable")
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                await receive.aclose()
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == [anyio.BrokenResourceError]
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_nonlast_sender_close_leaves_peer_receive_pending() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](0)
++        sibling = send.clone()
++        outcomes: list[object] = []
++        with send, receive, sibling, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                group.start_soon(record_outcome, outcomes, receive.receive)
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                send.close()
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                sibling.send_nowait("sent by the open clone")
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == ["sent by the open clone"]
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_nonlast_receiver_close_leaves_peer_send_pending() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](0)
++        sibling = receive.clone()
++        outcomes: list[object] = []
++        with send, receive, sibling, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                item = "read by the clone"
++                group.start_soon(record_outcome, outcomes, send.send, item)
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                receive.close()
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                assert sibling.receive_nowait() == item
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == [None]
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_receive_handoff_survives_local_close() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](0)
++        outcomes: list[object] = []
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                group.start_soon(record_outcome, outcomes, receive.receive)
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                # Commit the handoff, then close without yielding to the receiver.
++                send.send_nowait("already delivered")
++                receive.close()
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == ["already delivered"]
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_send_handoff_survives_local_close() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](0)
++        outcomes: list[object] = []
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            async with anyio.create_task_group() as group:
++                item = "already accepted"
++                group.start_soon(record_outcome, outcomes, send.send, item)
++                await anyio.wait_all_tasks_blocked()
++                assert not outcomes
++
++                # The peer already took the payload, but send() has not returned.
++                assert receive.receive_nowait() == item
++                send.close()
++                await anyio.wait_all_tasks_blocked()
++                assert outcomes == [None]
++                with pytest.raises(anyio.EndOfStream):
++                    receive.receive_nowait()
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_buffer_drains_fifo_after_last_sender_close() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](3)
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            items = ["first", "second", "third"]
++            for item in items:
++                await send.send(item)
++            await send.aclose()
++
++            assert [await receive.receive() for _ in items] == items
++            with pytest.raises(anyio.EndOfStream):
++                await receive.receive()
++
++    anyio.run(scenario, backend="asyncio")
++
++
++def test_cancelled_send_does_not_consume_capacity_or_leak_payload() -> None:
++    async def scenario() -> None:
++        send, receive = anyio.create_memory_object_stream[str](1)
++        cancel_write = anyio.CancelScope()
++        finished = anyio.Event()
++
++        async def write() -> None:
++            with cancel_write, pytest.raises(anyio.get_cancelled_exc_class()):
++                await send.send("cancelled")
++            finished.set()
++
++        with send, receive, anyio.fail_after(GUARD_SECONDS):
++            send.send_nowait("already buffered")
++            async with anyio.create_task_group() as group:
++                group.start_soon(write)
++                await anyio.wait_all_tasks_blocked()
++                assert not finished.is_set()
++
++                cancel_write.cancel()
++                await anyio.wait_all_tasks_blocked()
++                assert finished.is_set()
++
++                assert receive.receive_nowait() == "already buffered"
++                send.send_nowait("new item")
++                assert receive.receive_nowait() == "new item"
++                with pytest.raises(anyio.WouldBlock):
++                    receive.receive_nowait()
++
++    anyio.run(scenario, backend="asyncio")

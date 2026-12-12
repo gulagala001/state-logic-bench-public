@@ -1,0 +1,72 @@
+{
+  "outcome_tokens": [
+    "UNSET_ZERO",
+    "OK_200_ZERO",
+    "OK_200_TWO",
+    "ACCEPTED_202_ZERO",
+    "BAD_GATEWAY_502_ZERO",
+    "CREATED_201_TWO",
+    "UNSET_ZERO_THEN_OK_200_TWO"
+  ],
+  "scenarios": [
+    {
+      "id": "empty_copy",
+      "description": "On a fresh wrapper, copy from an empty reader. Observe immediately after the copy."
+    },
+    {
+      "id": "empty_then_explicit",
+      "description": "On a fresh wrapper, copy from an empty reader, then call WriteHeader(202)."
+    },
+    {
+      "id": "error_then_explicit",
+      "description": "On a fresh wrapper, copy from a reader that returns an error on its first read, then call WriteHeader(502)."
+    },
+    {
+      "id": "explicit_then_empty_then_write",
+      "description": "Call WriteHeader(201), copy from an empty reader, then call WriteHeader(404) and Write two bytes."
+    },
+    {
+      "id": "nonempty_copy",
+      "description": "On a fresh wrapper, copy two bytes, then call WriteHeader(202)."
+    },
+    {
+      "id": "partial_error",
+      "description": "On a fresh wrapper, copy from a reader yielding two bytes before a read error. Then call WriteHeader(502)."
+    },
+    {
+      "id": "flush_then_empty",
+      "description": "Flush a fresh wrapper, copy from an empty reader, then call WriteHeader(202)."
+    },
+    {
+      "id": "tee_empty_then_nonempty",
+      "description": "Set a tee on a fresh wrapper. Copy from an empty reader and observe, then copy two bytes and observe again."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "WrapResponseWriter",
+    "state_vocabulary": [
+      "UNCOMMITTED",
+      "DEFAULT_NO_BODY",
+      "EXPLICIT_NO_BODY",
+      "DEFAULT_WITH_BODY",
+      "EXPLICIT_WITH_BODY"
+    ],
+    "event_vocabulary": [
+      "readfrom_empty",
+      "readfrom_initial_error",
+      "readfrom_body",
+      "readfrom_partial_error",
+      "write_explicit_header",
+      "write_body",
+      "flush",
+      "tee_readfrom_empty",
+      "tee_readfrom_body"
+    ],
+    "invariant_vocabulary": [
+      "first_final_status_is_retained",
+      "zero_byte_copy_does_not_commit_final_status",
+      "copied_body_bytes_are_counted_once",
+      "empty_tee_copy_has_no_body_output"
+    ]
+  }
+}

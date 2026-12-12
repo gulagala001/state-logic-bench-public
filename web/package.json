@@ -1,0 +1,32 @@
+{
+  "name": "statelogic-bench-web",
+  "private": true,
+  "version": "1.1.0",
+  "type": "module",
+  "scripts": {
+    "sync:tasks": "uv run --project .. --locked python scripts/sync_bench_data.py",
+    "check:tasks": "npm run sync:tasks -- --check",
+    "sync:delta": "uv run --project .. --locked python ../scripts/sync_v3_results.py --out src/data/v3Results.json",
+    "sync:costs": "python3 ../scripts/sync_model_costs.py --out src/data/modelCosts.json",
+    "sync:active": "uv run --project .. --locked python ../scripts/sync_active_results.py --out src/data/activeResults.json",
+    "sync:data": "npm run sync:tasks && npm run sync:delta && npm run sync:active && npm run sync:costs",
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "prepreview": "npm run build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "lucide-react": "^0.511.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.4",
+    "@types/react": "^19.1.2",
+    "@types/react-dom": "^19.1.2",
+    "@vitejs/plugin-react": "^4.4.1",
+    "tailwindcss": "^4.1.4",
+    "typescript": "~5.8.3",
+    "vite": "^6.3.5"
+  }
+}

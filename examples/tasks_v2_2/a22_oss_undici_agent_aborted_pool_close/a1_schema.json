@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "cancel_response_body",
+        "abort_before_headers",
+        "admit_next_origin_after_cancel",
+        "cancel_while_other_origin_active",
+        "consume_body_and_disconnect",
+        "cancel_with_active_sibling",
+        "cancel_with_queued_sibling",
+        "close_agent_with_active_request"
+      ],
+      "properties": {
+        "cancel_response_body": {
+          "$ref": "#/$defs/prediction"
+        },
+        "abort_before_headers": {
+          "$ref": "#/$defs/prediction"
+        },
+        "admit_next_origin_after_cancel": {
+          "$ref": "#/$defs/prediction"
+        },
+        "cancel_while_other_origin_active": {
+          "$ref": "#/$defs/prediction"
+        },
+        "consume_body_and_disconnect": {
+          "$ref": "#/$defs/prediction"
+        },
+        "cancel_with_active_sibling": {
+          "$ref": "#/$defs/prediction"
+        },
+        "cancel_with_queued_sibling": {
+          "$ref": "#/$defs/prediction"
+        },
+        "close_agent_with_active_request": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "agent_origin_pool"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "unregistered",
+              "registered_connecting",
+              "POOL_ACTIVE",
+              "DISCONNECT_WITH_PENDING",
+              "POOL_LEAKED_AFTER_ABORT",
+              "POOL_RECLAIMED",
+              "agent_closing",
+              "agent_closed"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "reclaim_disconnected_pool_once_no_work_remains",
+            "keep_queued_requests_serviceable_across_disconnect",
+            "isolate_live_pools_by_origin",
+            "drain_accepted_work_on_agent_close"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "EMPTY_POOL_RETAINED",
+            "NEW_ORIGIN_REJECTED",
+            "CANCELLED_A_RETAINED_B_UNAFFECTED",
+            "BODY_CONSUMED_POOL_RECLAIMED_AND_REPLACED",
+            "ACTIVE_SIBLING_SERVED_BY_SAME_POOL",
+            "QUEUED_SIBLING_SERVED_BY_SAME_POOL",
+            "AGENT_CLOSE_DRAINS_AND_REJECTS_LATER_FETCH",
+            "EMPTY_POOL_RECLAIMED",
+            "NEW_ORIGIN_ADMITTED",
+            "CANCELLED_A_RECLAIMED_B_UNAFFECTED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "unregistered",
+            "registered_connecting",
+            "POOL_ACTIVE",
+            "DISCONNECT_WITH_PENDING",
+            "POOL_LEAKED_AFTER_ABORT",
+            "POOL_RECLAIMED",
+            "agent_closing",
+            "agent_closed"
+          ]
+        },
+        "event": {
+          "enum": [
+            "dispatch_without_pool",
+            "connection_established",
+            "last_disconnect_idle",
+            "last_disconnect_with_pending_work",
+            "disconnect_with_connected_sibling",
+            "discard_last_aborted_entry",
+            "recheck_after_pending_clears",
+            "queued_work_reconnects",
+            "call_agent_close",
+            "accepted_work_drained"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "unregistered",
+            "registered_connecting",
+            "POOL_ACTIVE",
+            "DISCONNECT_WITH_PENDING",
+            "POOL_LEAKED_AFTER_ABORT",
+            "POOL_RECLAIMED",
+            "agent_closing",
+            "agent_closed"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

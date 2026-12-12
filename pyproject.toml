@@ -1,0 +1,37 @@
+[project]
+name = "state-logic-bench"
+version = "0.1.0"
+description = "StateLogic-Bench: automated three-stage state-machine logic benchmark"
+requires-python = ">=3.12"
+dependencies = [
+    "pyyaml>=6.0.2",
+    "hypothesis>=6.120.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+    "anyio>=4.0.0",
+    "attrs>=22.1.0",
+    "tenacity>=8.0.0,<10.0.0",
+    "tzlocal>=3.0.0",
+    "sqlalchemy[asyncio]>=2.0.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "httpx>=0.28.0",
+]
+
+[project.scripts]
+slb = "slb.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.0,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "slb"
+module-root = "src"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

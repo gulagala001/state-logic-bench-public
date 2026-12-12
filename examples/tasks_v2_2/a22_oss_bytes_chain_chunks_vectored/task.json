@@ -1,0 +1,72 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "rust",
+  "task_id": "a22_oss_bytes_chain_chunks_vectored",
+  "origin_date": "2026-11-17",
+  "family": "oss_bytes_chain_chunks_vectored",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "f2cf483f13c9956a0f24ce2b7527f2318b0c8a2c",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "tokio-rs/bytes",
+    "upstream_pr": 872,
+    "upstream_title": "Preserve buffer order in Chain::chunks_vectored (updated)",
+    "upstream_url": "https://github.com/tokio-rs/bytes/pull/872",
+    "merged_at": "2026-11-17T18:45:35Z",
+    "base_commit": "f2cf483f13c9956a0f24ce2b7527f2318b0c8a2c",
+    "merge_commit": "847ea1b51a48da779fd4ce3d79583764243e5fc4",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "src/buf/chain.rs"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_chain_vectored.rs::partial_first_view_is_an_ordered_prefix",
+      "tests/test_slb_chain_vectored.rs::multi_slice_partial_first_view_is_an_ordered_prefix",
+      "tests/test_slb_chain_vectored.rs::nested_views_do_not_jump_over_unread_bytes",
+      "tests/test_slb_chain_vectored.rs::advancing_by_reported_bytes_round_trips_stream"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_chain_vectored.rs::contiguous_views_survive_advancing_across_boundary",
+      "tests/test_slb_chain_vectored.rs::multi_slice_first_view_can_cover_all_its_bytes",
+      "tests/test_slb_chain_vectored.rs::one_slot_returns_only_the_first_slice",
+      "tests/test_slb_chain_vectored.rs::empty_first_buffer_exposes_the_second",
+      "tests/test_slb_chain_vectored.rs::zero_slots_leave_cursor_untouched",
+      "tests/test_slb_chain_vectored.rs::exhausted_chain_leaves_slots_untouched"
+    ],
+    "test_command": [
+      "python",
+      "-m",
+      "slb.track_a.rustc_test",
+      "--crate-name",
+      "bytes",
+      "--edition",
+      "2021",
+      "--cfg",
+      "feature=\"std\""
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

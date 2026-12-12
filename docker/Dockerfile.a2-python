@@ -1,0 +1,11 @@
+# Official isolated Track A2 Python grading image for StateLogic-Bench.
+# Build: docker build -f docker/Dockerfile.a2-python -t slb-a2-py:3.12 .
+# Usage: slb grade --task <a2_task_dir> --track A2 --candidate <patch> --sandbox docker --docker-image slb-a2-py:3.12
+FROM python:3.12-slim
+
+RUN pip install --no-cache-dir \
+    "pytest>=8.3.0" "hypothesis>=6.120.0" \
+    "anyio>=4.0.0" "attrs>=22.1.0" "tenacity>=8.0.0,<10.0.0" \
+    "tzlocal>=3.0.0" "sqlalchemy[asyncio]>=2.0.0"
+
+WORKDIR /workspace

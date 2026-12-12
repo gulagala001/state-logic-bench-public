@@ -1,0 +1,244 @@
+{
+  "scenarios": {
+    "shared_completion_timeout": {
+      "base_outcome": "TIMEOUT_1",
+      "fixed_outcome": "COMPLETE_THEN_TIMEOUT_1",
+      "violates_contract": true
+    },
+    "shared_duplicate_completion": {
+      "base_outcome": "COMPLETE",
+      "fixed_outcome": "COMPLETE_THEN_COMPLETE_THEN_COMPLETE",
+      "violates_contract": true
+    },
+    "shared_completion_byte_limit": {
+      "base_outcome": "BYTE_LIMIT",
+      "fixed_outcome": "COMPLETE_THEN_BYTE_LIMIT",
+      "violates_contract": true
+    },
+    "separate_inboxes": {
+      "base_outcome": "COMPLETE_AND_TIMEOUT_1",
+      "fixed_outcome": "COMPLETE_AND_TIMEOUT_1",
+      "violates_contract": false
+    },
+    "reuse_after_drain": {
+      "base_outcome": "COMPLETE_THEN_NONE",
+      "fixed_outcome": "COMPLETE_THEN_NONE",
+      "violates_contract": false
+    },
+    "empty_no_wait": {
+      "base_outcome": "NO_MESSAGES",
+      "fixed_outcome": "NO_MESSAGES",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "deliveries_awaiting_apply": [
+      "consumer.pendingDeliveries",
+      "pendingDeliveries"
+    ],
+    "per_reply_tracking": [
+      "consumer.waitingDeliveries",
+      "waitingDeliveries"
+    ],
+    "last_stream_sequence": [
+      "waitingDelivery.seq",
+      "seq"
+    ],
+    "deferred_status": [
+      "waitingDelivery.hdr",
+      "hdr"
+    ],
+    "outgoing_messages": [
+      "consumer.outq",
+      "outq"
+    ]
+  },
+  "affected_entrypoints": {
+    "select_and_deliver": [
+      "consumer.deliverMsg",
+      "deliverMsg"
+    ],
+    "record_replicated_delivery": [
+      "consumer.addReplicatedQueuedMsg",
+      "addReplicatedQueuedMsg"
+    ],
+    "route_status": [
+      "consumer.sendPullStatus",
+      "sendPullStatus"
+    ],
+    "expire_waiting_requests": [
+      "consumer.processWaiting",
+      "processWaiting"
+    ],
+    "handle_byte_limit": [
+      "consumer.nextWaiting",
+      "nextWaiting"
+    ],
+    "apply_delivery": [
+      "jetStream.applyConsumerMsgOpLocked",
+      "applyConsumerMsgOpLocked"
+    ],
+    "clear_on_stepdown": [
+      "consumer.resetPendingDeliveries",
+      "resetPendingDeliveries"
+    ]
+  },
+  "state_machine": {
+    "entity": "replicated_pull_reply",
+    "required_states": [
+      "IDLE",
+      "PENDING_NO_STATUS",
+      "PENDING_ONE_STATUS",
+      "PENDING_LOST_STATUS"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "IDLE",
+        "event": "queue_delivery",
+        "to_state": "PENDING_NO_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "IDLE",
+        "event": "issue_status",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_NO_STATUS",
+        "event": "issue_status",
+        "to_state": "PENDING_ONE_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "issue_status",
+        "to_state": "PENDING_LOST_STATUS",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "PENDING_LOST_STATUS",
+        "event": "issue_status",
+        "to_state": "PENDING_LOST_STATUS",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "issue_status",
+        "to_state": "PENDING_ALL_STATUSES",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "PENDING_NO_STATUS",
+        "event": "queue_delivery",
+        "to_state": "PENDING_NO_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_NO_STATUS",
+        "event": "apply_earlier_delivery",
+        "to_state": "PENDING_NO_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_NO_STATUS",
+        "event": "apply_last_delivery",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_NO_STATUS",
+        "event": "reset_leader_work",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "queue_delivery",
+        "to_state": "PENDING_ONE_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "apply_earlier_delivery",
+        "to_state": "PENDING_ONE_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "apply_last_delivery",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "reset_leader_work",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_LOST_STATUS",
+        "event": "queue_delivery",
+        "to_state": "PENDING_LOST_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_LOST_STATUS",
+        "event": "apply_earlier_delivery",
+        "to_state": "PENDING_LOST_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_LOST_STATUS",
+        "event": "apply_last_delivery",
+        "to_state": "IDLE",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "PENDING_LOST_STATUS",
+        "event": "reset_leader_work",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "issue_status",
+        "to_state": "PENDING_ALL_STATUSES",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "issue_status",
+        "to_state": "PENDING_ONE_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_LOST_STATUS",
+        "event": "issue_status",
+        "to_state": "PENDING_LOST_STATUS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_LOST_STATUS",
+        "event": "apply_last_delivery",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "apply_earlier_delivery",
+        "to_state": "IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PENDING_ONE_STATUS",
+        "event": "queue_delivery",
+        "to_state": "PENDING_NO_STATUS",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "preserve_every_deferred_status_in_order_after_last_delivery"
+  }
+}

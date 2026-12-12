@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "go",
+  "task_id": "b23_go_raft_joint_membership_snapshot_arbiter",
+  "origin_date": "2026-11-27",
+  "family": "go_raft_membership_snapshot",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "design_kernel_spec": "go_raft_membership_snapshot",
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

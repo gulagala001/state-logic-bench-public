@@ -1,0 +1,383 @@
+diff --git a/tests/test_slb_sentinel_stale_master_pool.py b/tests/test_slb_sentinel_stale_master_pool.py
+new file mode 100644
+index 0000000..4062cd3
+--- /dev/null
++++ b/tests/test_slb_sentinel_stale_master_pool.py
+@@ -0,0 +1,377 @@
++"""Loopback Redis/Sentinel tests; no Redis daemon or pytest plugin is needed."""
++
++import asyncio
++from contextlib import AsyncExitStack
++from dataclasses import dataclass, field
++
++from redis.asyncio.retry import Retry
++from redis.asyncio.sentinel import Sentinel
++from redis.backoff import NoBackoff
++
++
++HOST = "127.0.0.1"
++SERVICE = "orders"
++GUARD_SECONDS = 5
++NODE_KEY = b"server-identity"
++
++
++def bulk(value):
++    return b"$%d\r\n%s\r\n" % (len(value), value)
++
++
++def array(*items):
++    return b"*%d\r\n" % len(items) + b"".join(items)
++
++
++async def read_command(reader):
++    header = await reader.readline()
++    if not header:
++        return None
++    assert header.startswith(b"*")
++    command = []
++    for _ in range(int(header[1:])):
++        size = await reader.readline()
++        assert size.startswith(b"$")
++        item = await reader.readexactly(int(size[1:]) + 2)
++        assert item.endswith(b"\r\n")
++        command.append(item[:-2])
++    return command
++
++
++@dataclass
++class Peer:
++    node: bytes
++    number: int
++    writer: asyncio.StreamWriter
++    closed: asyncio.Event = field(default_factory=asyncio.Event)
++
++
++class RespEndpoint:
++    def __init__(self, node, reply):
++        self.node = node
++        self.reply = reply
++        self.peers = []
++        self.workers = []
++
++    async def __aenter__(self):
++        self.listener = await asyncio.start_server(self.accept, HOST, 0)
++        self.address = self.listener.sockets[0].getsockname()
++        return self
++
++    def accept(self, reader, writer):
++        peer = Peer(self.node, len(self.peers) + 1, writer)
++        self.peers.append(peer)
++        self.workers.append(asyncio.create_task(self.serve(peer, reader)))
++
++    async def serve(self, peer, reader):
++        try:
++            while (command := await read_command(reader)) is not None:
++                if command[:2] == [b"CLIENT", b"SETINFO"]:
++                    response = b"+OK\r\n"
++                elif command == [b"CLIENT", b"ID"]:
++                    response = b":%d\r\n" % peer.number
++                elif command == [b"PING"]:
++                    response = b"+PONG\r\n"
++                else:
++                    response = await self.reply(peer, command)
++                peer.writer.write(response)
++                await peer.writer.drain()
++        except (OSError, asyncio.IncompleteReadError):
++            pass  # A client can close the TCP session while we're reading it.
++        finally:
++            peer.writer.close()
++            peer.closed.set()
++
++    async def __aexit__(self, *exc):
++        self.listener.close()
++        for peer in self.peers:
++            peer.writer.close()
++        for worker in self.workers:
++            if not worker.done():
++                worker.cancel()
++        results = await asyncio.gather(*self.workers, return_exceptions=True)
++        await asyncio.gather(
++            *(peer.writer.wait_closed() for peer in self.peers),
++            return_exceptions=True,
++        )
++        await self.listener.wait_closed()
++        for result in results:
++            if isinstance(result, Exception):
++                raise result
++
++
++class ReplyGate:
++    def __init__(self):
++        self.arrived = asyncio.get_running_loop().create_future()
++        self.proceed = asyncio.Event()
++
++    async def pause(self, peer):
++        self.arrived.set_result(peer)
++        await self.proceed.wait()
++
++
++@dataclass
++class HeldRead:
++    gate: ReplyGate
++    peer: Peer
++    task: asyncio.Task
++
++    async def finish(self):
++        self.gate.proceed.set()
++        return await self.task
++
++
++class DataNode:
++    def __init__(self, name, gates):
++        self.values = {NODE_KEY: name}
++        self.gates = gates
++        self.endpoint = RespEndpoint(name, self.reply)
++
++    async def reply(self, peer, command):
++        match command:
++            case [b"SET", key, value]:
++                self.values[key] = value
++                return b"+OK\r\n"
++            case [b"GET", key]:
++                value = self.values.get(key)
++                if (gate := self.gates.pop(key, None)) is not None:
++                    await gate.pause(peer)
++                return b"$-1\r\n" if value is None else bulk(value)
++            case _:
++                return b"-ERR unsupported test data command\r\n"
++
++
++def sentinel_row(address, role):
++    host, port = address
++    fields = (
++        b"name",
++        SERVICE.encode() if role == b"master" else b"replica-r",
++        b"ip",
++        host.encode(),
++        b"port",
++        str(port).encode(),
++        b"flags",
++        role,
++        b"num-other-sentinels",
++        b"0",
++    )
++    return array(*(bulk(field) for field in fields))
++
++
++class Topology:
++    def __init__(self):
++        self.gates = {}
++        self.tasks = []
++        self.nodes = {
++            name: DataNode(name, self.gates) for name in (b"A", b"B", b"C", b"R")
++        }
++        self.promote(b"A")
++        self.next_discovery = None
++
++    async def open(self, stack):
++        for node in self.nodes.values():
++            await stack.enter_async_context(node.endpoint)
++        endpoint = await stack.enter_async_context(RespEndpoint(b"sentinel", self.reply))
++        return await stack.enter_async_context(
++            Sentinel(
++                [endpoint.address],
++                sentinel_kwargs={"protocol": 2, "socket_timeout": GUARD_SECONDS},
++                protocol=2,
++                socket_connect_timeout=GUARD_SECONDS,
++                socket_timeout=GUARD_SECONDS,
++                retry=Retry(NoBackoff(), 0),
++            )
++        )
++
++    def promote(self, node):
++        # Change Sentinel's report, not the data servers. A former master that
++        # hasn't learned of its demotion yet can still accept commands.
++        self.primary = node
++
++    async def reply(self, peer, command):
++        if command == [b"SENTINEL", b"MASTERS"]:
++            address = self.nodes[self.primary].endpoint.address
++            if self.next_discovery is not None:
++                gate, self.next_discovery = self.next_discovery, None
++                await gate.pause(peer)
++            return array(sentinel_row(address, b"master"))
++        if command in (
++            [b"SENTINEL", b"SLAVES", SERVICE.encode()],
++            [b"SENTINEL", b"REPLICAS", SERVICE.encode()],
++        ):
++            return array(sentinel_row(self.nodes[b"R"].endpoint.address, b"slave"))
++        return b"-ERR unsupported test Sentinel command\r\n"
++
++    def spawn(self, awaitable):
++        task = asyncio.create_task(awaitable)
++        self.tasks.append(task)
++        return task
++
++    async def hold_read(self, client, name, expected_node):
++        key = b"hold:" + name
++        for node, server in self.nodes.items():
++            server.values[key] = node
++        gate = self.gates[key] = ReplyGate()
++        task = self.spawn(client.get(key))
++        peer = await gate.arrived
++        assert peer.node == expected_node
++        return HeldRead(gate, peer, task)
++
++    async def cancel_pending(self):
++        for task in self.tasks:
++            if not task.done():
++                task.cancel()
++        await asyncio.gather(*self.tasks, return_exceptions=True)
++
++
++def run(scenario):
++    async def main():
++        async with asyncio.timeout(GUARD_SECONDS), AsyncExitStack() as stack:
++            topo = Topology()
++            sentinel = await topo.open(stack)
++            client = await stack.enter_async_context(sentinel.master_for(SERVICE))
++            try:
++                await scenario(topo, sentinel, client)
++            finally:
++                await topo.cancel_pending()
++
++    asyncio.run(main())
++
++
++def test_late_old_master_reply_does_not_misroute_next_write():
++    async def scenario(topo, sentinel, client):
++        old = await topo.hold_read(client, b"before promotion", b"A")
++        topo.promote(b"B")
++        assert await client.get(NODE_KEY) == b"B"
++        # The new connection has already returned before A finishes. Use two
++        # simultaneous borrowers so the check does not depend on which returns
++        # from the pool first.
++        assert await old.finish() == b"A"
++        async with client.client() as first, client.client() as second:
++            assert await first.set(b"invoice:1", b"paid")
++            assert await second.set(b"invoice:2", b"paid")
++
++        async with sentinel.master_for(SERVICE) as fresh:
++            assert await fresh.get(NODE_KEY) == b"B"
++            assert [await fresh.get(key) for key in (b"invoice:1", b"invoice:2")] == [
++                b"paid",
++                b"paid",
++            ], "an acknowledged write did not reach the promoted master"
++
++    run(scenario)
++
++
++def test_late_old_master_reply_while_new_master_is_busy_does_not_misroute_reads():
++    async def scenario(topo, sentinel, client):
++        old = await topo.hold_read(client, b"started on A", b"A")
++        topo.promote(b"B")
++        new = await topo.hold_read(client, b"started on B", b"B")
++        # Keep B's connection busy even after A returns. B contains a known
++        # value that couldn't have been read from the previously active master.
++        async with sentinel.master_for(SERVICE) as fresh:
++            assert await fresh.set(b"ledger", b"new balance")
++        assert await old.finish() == b"A"
++        observed = await client.get(NODE_KEY), await client.get(b"ledger")
++        assert await new.finish() == b"B"
++        assert observed == (b"B", b"new balance")
++
++    run(scenario)
++
++
++def test_overlapping_failovers_do_not_reuse_either_retired_master():
++    async def scenario(topo, sentinel, client):
++        first = await topo.hold_read(client, b"on first primary", b"A")
++        topo.promote(b"B")
++        second = await topo.hold_read(client, b"on second primary", b"B")
++        topo.promote(b"C")
++        current = await topo.hold_read(client, b"on third primary", b"C")
++
++        # Return the more recently retired operation first. Keep its successor
++        # busy during the second return so neither available slot can hide the
++        # other, without expecting a specific order for idle connections.
++        assert await second.finish() == b"B"
++        async with client.client() as after_second:
++            assert await after_second.set(b"after-B", b"on C")
++            assert await first.finish() == b"A"
++            assert await client.set(b"after-A", b"on C")
++        assert await current.finish() == b"C"
++
++        async with sentinel.master_for(SERVICE) as fresh:
++            assert await fresh.get(NODE_KEY) == b"C"
++            assert [await fresh.get(key) for key in (b"after-B", b"after-A")] == [
++                b"on C",
++                b"on C",
++            ], "an acknowledged write reached a retired master during overlapping failovers"
++
++    run(scenario)
++
++
++def test_stable_master_reuses_a_live_connection():
++    async def scenario(topo, sentinel, client):
++        session = await client.client_id()
++        for value in (b"created", b"shipped", b"delivered"):
++            assert await client.set(b"order:42", value)
++            assert await client.get(b"order:42") == value
++            assert await client.get(NODE_KEY) == b"A"
++            assert await client.client_id() == session
++
++    run(scenario)
++
++
++def test_concurrent_and_fresh_clients_reach_new_master():
++    async def scenario(topo, sentinel, client):
++        old = await topo.hold_read(client, b"in progress at A", b"A")
++        topo.promote(b"B")
++        assert await client.set(b"after-promote", b"confirmed")
++        async with sentinel.master_for(SERVICE) as fresh:
++            assert await fresh.get(NODE_KEY) == b"B"
++            assert await fresh.get(b"after-promote") == b"confirmed"
++        await old.finish()
++
++    run(scenario)
++
++
++def test_observed_switch_closes_an_idle_old_master_socket():
++    async def scenario(topo, sentinel, client):
++        old = await topo.hold_read(client, b"finishes before discovery", b"A")
++        topo.promote(b"B")
++        discovery = topo.next_discovery = ReplyGate()
++        new_read = topo.spawn(client.get(NODE_KEY))
++        # A new connection has to ask Sentinel while A is still busy. Delay
++        # the answer so A is already idle when the pool observes the change.
++        await discovery.arrived
++        assert await old.finish() == b"A"
++        discovery.proceed.set()
++        assert await new_read == b"B"
++        await old.peer.closed.wait()
++
++    run(scenario)
++
++
++def test_observed_switch_preserves_an_inflight_reply():
++    async def scenario(topo, sentinel, client):
++        old = await topo.hold_read(client, b"finishes after discovery", b"A")
++        topo.promote(b"B")
++        assert await client.get(NODE_KEY) == b"B"
++        assert not old.task.done()
++        # No replay against B or forced failure of the read already sent to A.
++        assert await old.finish() == b"A"
++
++    run(scenario)
++
++
++def test_replica_connection_is_reused_across_master_switch():
++    async def scenario(topo, sentinel, client):
++        async with sentinel.replica_for(SERVICE) as replica:
++            assert await replica.get(NODE_KEY) == b"R"
++            replica_session = await replica.client_id()
++            replica_read = await topo.hold_read(replica, b"replica before switch", b"R")
++            old = await topo.hold_read(client, b"master before switch", b"A")
++            topo.promote(b"B")
++            assert await client.get(NODE_KEY) == b"B"
++            assert await old.finish() == b"A"
++            assert await replica_read.finish() == b"R"
++            assert await replica.get(NODE_KEY) == b"R"
++            assert await replica.client_id() == replica_session
++
++    run(scenario)

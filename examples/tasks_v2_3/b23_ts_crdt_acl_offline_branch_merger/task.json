@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "typescript",
+  "task_id": "b23_ts_crdt_acl_offline_branch_merger",
+  "origin_date": "2026-11-27",
+  "family": "ts_crdt_acl_merger",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "ts_crdt_acl_merger",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

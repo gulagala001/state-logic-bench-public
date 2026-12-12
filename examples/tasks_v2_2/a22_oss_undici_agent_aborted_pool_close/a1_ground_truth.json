@@ -1,0 +1,342 @@
+{
+  "scenarios": {
+    "cancel_response_body": {
+      "base_outcome": "EMPTY_POOL_RETAINED",
+      "fixed_outcome": "EMPTY_POOL_RECLAIMED",
+      "violates_contract": true
+    },
+    "abort_before_headers": {
+      "base_outcome": "EMPTY_POOL_RETAINED",
+      "fixed_outcome": "EMPTY_POOL_RECLAIMED",
+      "violates_contract": true
+    },
+    "admit_next_origin_after_cancel": {
+      "base_outcome": "NEW_ORIGIN_REJECTED",
+      "fixed_outcome": "NEW_ORIGIN_ADMITTED",
+      "violates_contract": true
+    },
+    "cancel_while_other_origin_active": {
+      "base_outcome": "CANCELLED_A_RETAINED_B_UNAFFECTED",
+      "fixed_outcome": "CANCELLED_A_RECLAIMED_B_UNAFFECTED",
+      "violates_contract": true
+    },
+    "consume_body_and_disconnect": {
+      "base_outcome": "BODY_CONSUMED_POOL_RECLAIMED_AND_REPLACED",
+      "fixed_outcome": "BODY_CONSUMED_POOL_RECLAIMED_AND_REPLACED",
+      "violates_contract": false
+    },
+    "cancel_with_active_sibling": {
+      "base_outcome": "ACTIVE_SIBLING_SERVED_BY_SAME_POOL",
+      "fixed_outcome": "ACTIVE_SIBLING_SERVED_BY_SAME_POOL",
+      "violates_contract": false
+    },
+    "cancel_with_queued_sibling": {
+      "base_outcome": "QUEUED_SIBLING_SERVED_BY_SAME_POOL",
+      "fixed_outcome": "QUEUED_SIBLING_SERVED_BY_SAME_POOL",
+      "violates_contract": false
+    },
+    "close_agent_with_active_request": {
+      "base_outcome": "AGENT_CLOSE_DRAINS_AND_REJECTS_LATER_FETCH",
+      "fixed_outcome": "AGENT_CLOSE_DRAINS_AND_REJECTS_LATER_FETCH",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "agent_dispatcher_registry": [
+      "kClients",
+      "agent.js.kClients",
+      "agent.kClients",
+      "lib/dispatcher/agent.js.kClients",
+      "lib/dispatcher/agent.kClients",
+      "Agent.kClients",
+      "agent.js.Agent.kClients",
+      "agent.Agent.kClients",
+      "lib/dispatcher/agent.js.Agent.kClients",
+      "lib/dispatcher/agent.Agent.kClients",
+      "this.kClients",
+      "agent.js.this.kClients",
+      "agent.this.kClients",
+      "lib/dispatcher/agent.js.this.kClients",
+      "lib/dispatcher/agent.this.kClients"
+    ],
+    "agent_origin_accounting": [
+      "kOrigins",
+      "agent.js.kOrigins",
+      "agent.kOrigins",
+      "lib/dispatcher/agent.js.kOrigins",
+      "lib/dispatcher/agent.kOrigins",
+      "Agent.kOrigins",
+      "agent.js.Agent.kOrigins",
+      "agent.Agent.kOrigins",
+      "lib/dispatcher/agent.js.Agent.kOrigins",
+      "lib/dispatcher/agent.Agent.kOrigins",
+      "this.kOrigins",
+      "agent.js.this.kOrigins",
+      "agent.this.kOrigins",
+      "lib/dispatcher/agent.js.this.kOrigins",
+      "lib/dispatcher/agent.this.kOrigins"
+    ],
+    "pool_aggregate_pending_work": [
+      "PoolBase.kPending",
+      "pool-base.js.PoolBase.kPending",
+      "pool-base.PoolBase.kPending",
+      "lib/dispatcher/pool-base.js.PoolBase.kPending",
+      "lib/dispatcher/pool-base.PoolBase.kPending",
+      "kPending",
+      "pool-base.js.kPending",
+      "pool-base.kPending",
+      "lib/dispatcher/pool-base.js.kPending",
+      "lib/dispatcher/pool-base.kPending",
+      "Pool.kPending",
+      "pool-base.js.Pool.kPending",
+      "pool-base.Pool.kPending",
+      "lib/dispatcher/pool-base.js.Pool.kPending",
+      "lib/dispatcher/pool-base.Pool.kPending",
+      "dispatcher.kPending",
+      "pool-base.js.dispatcher.kPending",
+      "pool-base.dispatcher.kPending",
+      "lib/dispatcher/pool-base.js.dispatcher.kPending",
+      "lib/dispatcher/pool-base.dispatcher.kPending"
+    ],
+    "client_pending_queue_or_cursor": [
+      "Client.kPendingIdx",
+      "client.js.Client.kPendingIdx",
+      "client.Client.kPendingIdx",
+      "lib/dispatcher/client.js.Client.kPendingIdx",
+      "lib/dispatcher/client.Client.kPendingIdx",
+      "kPendingIdx",
+      "client.js.kPendingIdx",
+      "client.kPendingIdx",
+      "lib/dispatcher/client.js.kPendingIdx",
+      "lib/dispatcher/client.kPendingIdx",
+      "Client.kQueue",
+      "client.js.Client.kQueue",
+      "client.Client.kQueue",
+      "lib/dispatcher/client.js.Client.kQueue",
+      "lib/dispatcher/client.Client.kQueue",
+      "kQueue",
+      "client.js.kQueue",
+      "client.kQueue",
+      "lib/dispatcher/client.js.kQueue",
+      "lib/dispatcher/client.kQueue",
+      "client.js.client.kPendingIdx",
+      "client.client.kPendingIdx",
+      "lib/dispatcher/client.js.client.kPendingIdx",
+      "lib/dispatcher/client.client.kPendingIdx",
+      "client.js.client.kQueue",
+      "client.client.kQueue",
+      "lib/dispatcher/client.js.client.kQueue",
+      "lib/dispatcher/client.client.kQueue"
+    ]
+  },
+  "affected_entrypoints": {
+    "agent_routing": [
+      "Agent.kDispatch",
+      "agent.js.Agent.kDispatch",
+      "agent.Agent.kDispatch",
+      "lib/dispatcher/agent.js.Agent.kDispatch",
+      "lib/dispatcher/agent.Agent.kDispatch",
+      "Agent.dispatch",
+      "agent.js.Agent.dispatch",
+      "agent.Agent.dispatch",
+      "lib/dispatcher/agent.js.Agent.dispatch",
+      "lib/dispatcher/agent.Agent.dispatch",
+      "kDispatch",
+      "agent.js.kDispatch",
+      "agent.kDispatch",
+      "lib/dispatcher/agent.js.kDispatch",
+      "lib/dispatcher/agent.kDispatch"
+    ],
+    "unused_dispatcher_cleanup": [
+      "closeClientIfUnused",
+      "agent.js.closeClientIfUnused",
+      "agent.closeClientIfUnused",
+      "lib/dispatcher/agent.js.closeClientIfUnused",
+      "lib/dispatcher/agent.closeClientIfUnused",
+      "Agent.closeClientIfUnused",
+      "agent.js.Agent.closeClientIfUnused",
+      "agent.Agent.closeClientIfUnused",
+      "lib/dispatcher/agent.js.Agent.closeClientIfUnused",
+      "lib/dispatcher/agent.Agent.closeClientIfUnused",
+      "Agent.kDispatch.closeClientIfUnused",
+      "agent.js.Agent.kDispatch.closeClientIfUnused",
+      "agent.Agent.kDispatch.closeClientIfUnused",
+      "lib/dispatcher/agent.js.Agent.kDispatch.closeClientIfUnused",
+      "lib/dispatcher/agent.Agent.kDispatch.closeClientIfUnused"
+    ],
+    "http1_socket_close": [
+      "onHttpSocketClose",
+      "client-h1.js.onHttpSocketClose",
+      "client-h1.onHttpSocketClose",
+      "lib/dispatcher/client-h1.js.onHttpSocketClose",
+      "lib/dispatcher/client-h1.onHttpSocketClose"
+    ],
+    "client_queue_resumption": [
+      "_resume",
+      "client.js._resume",
+      "client._resume",
+      "lib/dispatcher/client.js._resume",
+      "lib/dispatcher/client._resume",
+      "resume",
+      "client.js.resume",
+      "client.resume",
+      "lib/dispatcher/client.js.resume",
+      "lib/dispatcher/client.resume",
+      "kResume",
+      "client.js.kResume",
+      "client.kResume",
+      "lib/dispatcher/client.js.kResume",
+      "lib/dispatcher/client.kResume",
+      "Client.kResume",
+      "client.js.Client.kResume",
+      "client.Client.kResume",
+      "lib/dispatcher/client.js.Client.kResume",
+      "lib/dispatcher/client.Client.kResume",
+      "Client.resume",
+      "client.js.Client.resume",
+      "client.Client.resume",
+      "lib/dispatcher/client.js.Client.resume",
+      "lib/dispatcher/client.Client.resume",
+      "client.js.client.kResume",
+      "client.client.kResume",
+      "lib/dispatcher/client.js.client.kResume",
+      "lib/dispatcher/client.client.kResume"
+    ],
+    "explicit_agent_close": [
+      "Agent.close",
+      "agent.js.Agent.close",
+      "agent.Agent.close",
+      "lib/dispatcher/agent.js.Agent.close",
+      "lib/dispatcher/agent.Agent.close",
+      "Agent.kClose",
+      "agent.js.Agent.kClose",
+      "agent.Agent.kClose",
+      "lib/dispatcher/agent.js.Agent.kClose",
+      "lib/dispatcher/agent.Agent.kClose",
+      "kClose",
+      "agent.js.kClose",
+      "agent.kClose",
+      "lib/dispatcher/agent.js.kClose",
+      "lib/dispatcher/agent.kClose",
+      "DispatcherBase.close",
+      "dispatcher-base.js.DispatcherBase.close",
+      "dispatcher-base.DispatcherBase.close",
+      "lib/dispatcher/dispatcher-base.js.DispatcherBase.close",
+      "lib/dispatcher/dispatcher-base.DispatcherBase.close"
+    ]
+  },
+  "state_machine": {
+    "entity": "agent_origin_pool",
+    "required_states": [
+      "unregistered",
+      "registered_connecting",
+      "POOL_ACTIVE",
+      "DISCONNECT_WITH_PENDING",
+      "POOL_LEAKED_AFTER_ABORT",
+      "POOL_RECLAIMED",
+      "agent_closing",
+      "agent_closed"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "unregistered",
+        "event": "dispatch_without_pool",
+        "to_state": "registered_connecting",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_RECLAIMED",
+        "event": "dispatch_without_pool",
+        "to_state": "registered_connecting",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "registered_connecting",
+        "event": "connection_established",
+        "to_state": "POOL_ACTIVE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_ACTIVE",
+        "event": "last_disconnect_idle",
+        "to_state": "POOL_RECLAIMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_ACTIVE",
+        "event": "last_disconnect_with_pending_work",
+        "to_state": "DISCONNECT_WITH_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DISCONNECT_WITH_PENDING",
+        "event": "discard_last_aborted_entry",
+        "to_state": "POOL_LEAKED_AFTER_ABORT",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "POOL_LEAKED_AFTER_ABORT",
+        "event": "recheck_after_pending_clears",
+        "to_state": "POOL_RECLAIMED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "DISCONNECT_WITH_PENDING",
+        "event": "queued_work_reconnects",
+        "to_state": "POOL_ACTIVE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_ACTIVE",
+        "event": "disconnect_with_connected_sibling",
+        "to_state": "POOL_ACTIVE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_ACTIVE",
+        "event": "call_agent_close",
+        "to_state": "agent_closing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "agent_closing",
+        "event": "accepted_work_drained",
+        "to_state": "agent_closed",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "POOL_ACTIVE",
+        "event": "last_disconnect_with_pending_work",
+        "to_state": "POOL_RECLAIMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_ACTIVE",
+        "event": "disconnect_with_connected_sibling",
+        "to_state": "POOL_RECLAIMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DISCONNECT_WITH_PENDING",
+        "event": "discard_last_aborted_entry",
+        "to_state": "POOL_RECLAIMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_LEAKED_AFTER_ABORT",
+        "event": "recheck_after_pending_clears",
+        "to_state": "POOL_RECLAIMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POOL_ACTIVE",
+        "event": "call_agent_close",
+        "to_state": "agent_closed",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "reclaim_disconnected_pool_once_no_work_remains"
+  }
+}

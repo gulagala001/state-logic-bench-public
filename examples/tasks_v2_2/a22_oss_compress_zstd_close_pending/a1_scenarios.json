@@ -1,0 +1,78 @@
+{
+  "outcome_tokens": [
+    "SIZE_ERROR_WITH_PENDING_OUTPUT",
+    "SIZE_ERROR_AFTER_DRAIN",
+    "READ_ERROR_WITH_PENDING_OUTPUT",
+    "READ_ERROR_AFTER_DRAIN",
+    "SINK_ERROR_AFTER_DRAIN",
+    "PREFIX_VISIBLE_STREAM_CONTINUES",
+    "RESET_STARTS_INDEPENDENT_FRAME"
+  ],
+  "scenarios": [
+    {
+      "id": "close_pledge_mismatch",
+      "description": "Pledge one byte more than the input with ResetContentSize. Write enough for one full block and a partial tail. The sink delays the first block write. Call Close while that write is still active; record when Close returns the size error."
+    },
+    {
+      "id": "close_after_read_error",
+      "description": "ReadFrom supplies one full block, a partial tail, then a distinct source error. The delayed destination itself succeeds. Once ReadFrom has returned the source error and the first block is in the writer, call Close; compare return and write completion."
+    },
+    {
+      "id": "flush_after_read_error",
+      "description": "Repeat the same failed ReadFrom setup on a new stream, but call Flush while the first block write is still active."
+    },
+    {
+      "id": "flush_sink_failure",
+      "description": "With a delayed destination that rejects its first block, write one full block and a partial tail. There is no source error. Call Flush before the destination has reported its result."
+    },
+    {
+      "id": "close_sink_failure",
+      "description": "Repeat the same failing destination setup on a new stream, without a pledged size, and call Close while the first block write is still active."
+    },
+    {
+      "id": "flush_and_continue",
+      "description": "Write data spanning several blocks and Flush to a buffer. Decode the flushed prefix, then write more, Close and decode the complete frame."
+    },
+    {
+      "id": "reset_after_error",
+      "description": "Close a short stream against a destination that rejects all writes. Reset to a fresh destination and write and close a new stream; check its decoded bytes."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "zstd_stream_encoder",
+    "state_vocabulary": [
+      "ready",
+      "buffered",
+      "encoding",
+      "writing",
+      "draining",
+      "fault_with_pending_output",
+      "returned_while_pending",
+      "returned_error_quiet",
+      "closed"
+    ],
+    "event_vocabulary": [
+      "accept_partial_input",
+      "submit_full_or_requested_block",
+      "handoff_to_destination",
+      "flush_with_no_known_error",
+      "close_with_no_known_error",
+      "flush_completes_successfully",
+      "close_completes_successfully",
+      "settle_reportable_error",
+      "source_error_while_writing",
+      "close_detects_pledge_mismatch",
+      "close_reports_error",
+      "flush_reports_error",
+      "outstanding_work_finishes",
+      "drain_before_reporting_error",
+      "reset_for_reuse"
+    ],
+    "invariant_vocabulary": [
+      "no_pending_output_after_drain_returns",
+      "flush_keeps_stream_open",
+      "output_failure_is_not_success",
+      "reset_starts_a_new_frame"
+    ]
+  }
+}

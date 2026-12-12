@@ -1,0 +1,79 @@
+{
+  "outcome_tokens": [
+    "EMPTY_POOL_RETAINED",
+    "NEW_ORIGIN_REJECTED",
+    "CANCELLED_A_RETAINED_B_UNAFFECTED",
+    "BODY_CONSUMED_POOL_RECLAIMED_AND_REPLACED",
+    "ACTIVE_SIBLING_SERVED_BY_SAME_POOL",
+    "QUEUED_SIBLING_SERVED_BY_SAME_POOL",
+    "AGENT_CLOSE_DRAINS_AND_REJECTS_LATER_FETCH",
+    "EMPTY_POOL_RECLAIMED",
+    "NEW_ORIGIN_ADMITTED",
+    "CANCELLED_A_RECLAIMED_B_UNAFFECTED"
+  ],
+  "scenarios": [
+    {
+      "id": "cancel_response_body",
+      "description": "An HTTP/1.1 loopback server sends headers and a body prefix but does not end the response. Cancel the unlocked fetch response body. Observe the socket close; after the Pool's disconnect notification and its immediate follow-up work, compare the Pool's work counts and closed flag with Agent.stats for this origin, before any explicit Agent shutdown."
+    },
+    {
+      "id": "abort_before_headers",
+      "description": "Start a fetch with an AbortSignal. After the server receives the request but before it sends any headers, abort the signal. Check the AbortError, the transport disconnect, and whether the now-empty Pool is still listed in Agent.stats and open."
+    },
+    {
+      "id": "admit_next_origin_after_cancel",
+      "description": "Use an Agent with maxOrigins: 1 and two distinct loopback listener ports. At origin A, cancel an unfinished fetch response body. After A disconnects and the immediate follow-up work settles, fetch a complete response from B. Observe whether the request reaches B or is rejected due to the origin cap."
+    },
+    {
+      "id": "cancel_while_other_origin_active",
+      "description": "Use an Agent that can admit both loopback origins A and B. Keep B streaming an unfinished body while cancelling a separate unfinished body at A. After A's disconnect, inspect A's empty Pool and B's active request. Finish reading B and issue another successful fetch to B, tracking its original Pool identity."
+    },
+    {
+      "id": "consume_body_and_disconnect",
+      "description": "The server sends Connection: close and an initially unfinished body. Permit the server to finish, consume the complete response body, and wait for that transport's disconnect and immediate follow-up work. Inspect the old Pool and Agent.stats, then issue another successful request to this origin and compare Pool identities."
+    },
+    {
+      "id": "cancel_with_active_sibling",
+      "description": "Allow two connections per Pool with HTTP/1.1 pipelining set to 1. Hold two response bodies open on distinct sockets of the same origin. Cancel the first and observe its disconnect while the second is still active; then let the second finish, consume its body, and send another successful fetch. Check whether both requests that survive use the original Pool."
+    },
+    {
+      "id": "cancel_with_queued_sibling",
+      "description": "Use a factory-created Pool limited to one connection with pipelining set to 1. Hold the first response body open. Start a second fetch and confirm via Pool.stats.queued that it is waiting and has not reached the server. Cancel the first body. Observe whether the second reaches the server over a new socket and completes successfully without replacing or closing its Pool."
+    },
+    {
+      "id": "close_agent_with_active_request",
+      "description": "Hold a response open on an Agent Pool and start agent.close(). Observe whether close can finish while the body is held. Let the server finish and consume the response. Check for shutdown completion, socket closure, empty Agent.stats, and rejection of a later fetch through that Agent."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "agent_origin_pool",
+    "state_vocabulary": [
+      "unregistered",
+      "registered_connecting",
+      "POOL_ACTIVE",
+      "DISCONNECT_WITH_PENDING",
+      "POOL_LEAKED_AFTER_ABORT",
+      "POOL_RECLAIMED",
+      "agent_closing",
+      "agent_closed"
+    ],
+    "event_vocabulary": [
+      "dispatch_without_pool",
+      "connection_established",
+      "last_disconnect_idle",
+      "last_disconnect_with_pending_work",
+      "disconnect_with_connected_sibling",
+      "discard_last_aborted_entry",
+      "recheck_after_pending_clears",
+      "queued_work_reconnects",
+      "call_agent_close",
+      "accepted_work_drained"
+    ],
+    "invariant_vocabulary": [
+      "reclaim_disconnected_pool_once_no_work_remains",
+      "keep_queued_requests_serviceable_across_disconnect",
+      "isolate_live_pools_by_origin",
+      "drain_accepted_work_on_agent_close"
+    ]
+  }
+}

@@ -1,0 +1,76 @@
+{
+  "outcome_tokens": [
+    "CLOSES_RETURN_SINK_ERROR_WRITE_ACCEPTS",
+    "CLOSES_AND_WRITE_RETURN_SINK_ERROR",
+    "REPEAT_CLOSE_PANICS",
+    "REPEAT_CLOSE_SUCCEEDS",
+    "CLOSED_WRITE_ACCEPTS",
+    "CLOSED_WRITE_REJECTS",
+    "CLOSED_FLUSH_PANICS",
+    "CLOSED_FLUSH_REJECTS",
+    "FLUSH_PREFIX_AND_COMPLETE_STREAM",
+    "DRAIN_ERROR_STAYS_STICKY",
+    "RESET_AFTER_CLOSE_STARTS_FRESH_STREAM",
+    "RESET_AFTER_ERROR_STARTS_FRESH_STREAM"
+  ],
+  "scenarios": [
+    {
+      "id": "terminal_error_then_write",
+      "description": "With NoCompression and no input buffered, enable failure on the sink, then call Close twice and Write(\"x\"). Observe the error identity and bytes accepted."
+    },
+    {
+      "id": "repeat_clean_close",
+      "description": "Write \"old\" at NoCompression, close successfully and confirm that \"old\" decodes. Call Close again; observe success without output or panic."
+    },
+    {
+      "id": "write_after_clean_close",
+      "description": "Write \"old\" at NoCompression and close successfully. On that writer, call Write(\"x\") and observe the count and error."
+    },
+    {
+      "id": "flush_after_clean_close",
+      "description": "Write \"old\" at NoCompression and close successfully. On that writer, call Flush and observe a returned error or panic."
+    },
+    {
+      "id": "flush_then_finish",
+      "description": "Write \"first\" at DefaultCompression, then Flush. Decode the prefix available so far. Write \"second\", close, and decode the complete stream."
+    },
+    {
+      "id": "drain_error_stays_sticky",
+      "description": "Write \"buffered\" at NoCompression while the sink is healthy. Enable sink failure before Close drains the input. Compare the errors from Close, Write(\"x\"), Flush and a second Close, and count sink calls after the first Close."
+    },
+    {
+      "id": "reset_after_clean_close",
+      "description": "Write \"old\" at NoCompression and close. Reset onto a fresh buffer, then write \"new\", flush and close. Decode both streams independently."
+    },
+    {
+      "id": "reset_after_terminal_error",
+      "description": "With NoCompression and an empty stream, enable sink failure and call Close. After it errors, reset onto a healthy buffer, write \"new\", flush and close. Decode the new stream and check that no more calls reached the failing sink."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "flate_writer",
+    "state_vocabulary": [
+      "OPEN",
+      "CLOSED",
+      "ERRORED",
+      "ERRORED_UNLATCHED",
+      "RESET"
+    ],
+    "event_vocabulary": [
+      "write_small",
+      "flush_healthy_sink",
+      "close_healthy_sink",
+      "close_error_draining_input",
+      "close_error_emitting_end",
+      "close_again",
+      "flush_again",
+      "reset_new_sink"
+    ],
+    "invariant_vocabulary": [
+      "terminal_outcome_is_enforced_until_reset",
+      "flush_does_not_terminate_stream",
+      "reset_starts_an_independent_stream",
+      "successful_close_finishes_the_deflate_stream"
+    ]
+  }
+}

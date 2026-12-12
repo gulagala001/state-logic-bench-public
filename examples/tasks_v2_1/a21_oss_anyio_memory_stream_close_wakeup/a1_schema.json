@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sole_receive_local_close",
+        "sole_send_local_close",
+        "receive_clone_close_then_send",
+        "send_clone_close_then_receive",
+        "last_send_close",
+        "last_receive_close",
+        "nonfinal_send_close",
+        "nonfinal_receive_close",
+        "send_committed_before_local_close",
+        "receive_committed_before_local_close"
+      ],
+      "properties": {
+        "sole_receive_local_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sole_send_local_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "receive_clone_close_then_send": {
+          "$ref": "#/$defs/prediction"
+        },
+        "send_clone_close_then_receive": {
+          "$ref": "#/$defs/prediction"
+        },
+        "last_send_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "last_receive_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "nonfinal_send_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "nonfinal_receive_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "send_committed_before_local_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "receive_committed_before_local_close": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "memory_object_stream"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "CALL_STARTED",
+              "SEND_WAITING",
+              "RECEIVE_WAITING",
+              "SEND_WAITING_ON_CLOSED_HANDLE",
+              "RECEIVE_WAITING_ON_CLOSED_HANDLE",
+              "TRANSFER_COMMITTED",
+              "COMPLETED",
+              "CLOSED_RESOURCE",
+              "BROKEN_RESOURCE",
+              "END_OF_STREAM"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "OWN_HANDLE_CLOSE_RESOLVES_UNCOMMITTED_WAITERS",
+            "NONFINAL_PEER_CLOSE_PRESERVES_WAITERS",
+            "LAST_PEER_CLOSE_ENDS_WAIT",
+            "COMMITTED_TRANSFER_SURVIVES_CLOSE"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "BROKEN_RESOURCE",
+            "CLOSED_RECEIVE_GOT_ITEM",
+            "CLOSED_RESOURCE",
+            "CLOSED_SEND_DELIVERED_ITEM",
+            "CLOSED_SEND_WITHDREW_ITEM",
+            "COMMITTED_TRANSFER_SUCCEEDED",
+            "END_OF_STREAM",
+            "LIVE_RECEIVE_GOT_ITEM",
+            "PEER_STAYED_USABLE",
+            "STILL_BLOCKED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "CALL_STARTED",
+            "SEND_WAITING",
+            "RECEIVE_WAITING",
+            "SEND_WAITING_ON_CLOSED_HANDLE",
+            "RECEIVE_WAITING_ON_CLOSED_HANDLE",
+            "TRANSFER_COMMITTED",
+            "COMPLETED",
+            "CLOSED_RESOURCE",
+            "BROKEN_RESOURCE",
+            "END_OF_STREAM"
+          ]
+        },
+        "event": {
+          "enum": [
+            "send_would_block",
+            "receive_would_block",
+            "close_own_handle",
+            "close_nonfinal_peer_handle",
+            "close_last_send_handle",
+            "close_last_receive_handle",
+            "peer_takes_item",
+            "peer_offers_item",
+            "resume_after_transfer",
+            "call_on_closed_handle"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "CALL_STARTED",
+            "SEND_WAITING",
+            "RECEIVE_WAITING",
+            "SEND_WAITING_ON_CLOSED_HANDLE",
+            "RECEIVE_WAITING_ON_CLOSED_HANDLE",
+            "TRANSFER_COMMITTED",
+            "COMPLETED",
+            "CLOSED_RESOURCE",
+            "BROKEN_RESOURCE",
+            "END_OF_STREAM"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

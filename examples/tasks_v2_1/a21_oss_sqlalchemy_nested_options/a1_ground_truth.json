@@ -1,0 +1,434 @@
+{
+  "scenarios": {
+    "root_first": {
+      "base_outcome": "FRESH_TOKEN_ONE_EVENT",
+      "fixed_outcome": "FRESH_TOKEN_ONE_EVENT",
+      "violates_contract": false
+    },
+    "nested_first": {
+      "base_outcome": "FRESH_TOKEN_TWO_EVENTS",
+      "fixed_outcome": "FRESH_TOKEN_ONE_EVENT",
+      "violates_contract": true
+    },
+    "double_nested_first": {
+      "base_outcome": "FRESH_TOKEN_THREE_EVENTS",
+      "fixed_outcome": "FRESH_TOKEN_ONE_EVENT",
+      "violates_contract": true
+    },
+    "nested_first_isolation": {
+      "base_outcome": "ISOLATION_REJECTED_TWO_EVENTS",
+      "fixed_outcome": "NONDEFAULT_ISOLATION_ONE_EVENT",
+      "violates_contract": true
+    },
+    "root_first_isolation": {
+      "base_outcome": "NONDEFAULT_ISOLATION_ONE_EVENT",
+      "fixed_outcome": "NONDEFAULT_ISOLATION_ONE_EVENT",
+      "violates_contract": false
+    },
+    "existing_enclosing": {
+      "base_outcome": "WARN_CHANGED_TOKEN_TWO_EVENTS",
+      "fixed_outcome": "WARN_ORIGINAL_TOKEN_ONE_EVENT",
+      "violates_contract": true
+    },
+    "same_savepoint_repeat": {
+      "base_outcome": "WARN_ORIGINAL_TOKEN_TWO_EVENTS",
+      "fixed_outcome": "WARN_ORIGINAL_TOKEN_ONE_EVENT",
+      "violates_contract": true
+    },
+    "root_repeat": {
+      "base_outcome": "WARN_ORIGINAL_TOKEN_ONE_EVENT",
+      "fixed_outcome": "WARN_ORIGINAL_TOKEN_ONE_EVENT",
+      "violates_contract": false
+    },
+    "direct_connection": {
+      "base_outcome": "CHANGED_TOKEN_TWO_EVENTS",
+      "fixed_outcome": "CHANGED_TOKEN_TWO_EVENTS",
+      "violates_contract": false
+    },
+    "savepoint_rollback": {
+      "base_outcome": "OUTER_WORK_ONLY",
+      "fixed_outcome": "OUTER_WORK_ONLY",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "session_top": [
+      "sqlalchemy.orm.session.Session._transaction",
+      "Session._transaction",
+      "orm.session.Session._transaction",
+      "session.Session._transaction",
+      "lib.sqlalchemy.orm.session.Session._transaction",
+      "lib/sqlalchemy/orm/session.py::Session._transaction",
+      "sqlalchemy/orm/session.py::Session._transaction",
+      "orm/session.py::Session._transaction",
+      "session.py::Session._transaction",
+      "self._transaction",
+      "session._transaction",
+      "_transaction",
+      "sqlalchemy.orm.Session._transaction"
+    ],
+    "session_nested_top": [
+      "sqlalchemy.orm.session.Session._nested_transaction",
+      "Session._nested_transaction",
+      "orm.session.Session._nested_transaction",
+      "session.Session._nested_transaction",
+      "lib.sqlalchemy.orm.session.Session._nested_transaction",
+      "lib/sqlalchemy/orm/session.py::Session._nested_transaction",
+      "sqlalchemy/orm/session.py::Session._nested_transaction",
+      "orm/session.py::Session._nested_transaction",
+      "session.py::Session._nested_transaction",
+      "self._nested_transaction",
+      "session._nested_transaction",
+      "_nested_transaction",
+      "sqlalchemy.orm.Session._nested_transaction"
+    ],
+    "enclosing_link": [
+      "sqlalchemy.orm.session.SessionTransaction._parent",
+      "SessionTransaction._parent",
+      "orm.session.SessionTransaction._parent",
+      "session.SessionTransaction._parent",
+      "lib.sqlalchemy.orm.session.SessionTransaction._parent",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction._parent",
+      "sqlalchemy/orm/session.py::SessionTransaction._parent",
+      "orm/session.py::SessionTransaction._parent",
+      "session.py::SessionTransaction._parent",
+      "self._parent",
+      "_parent",
+      "sqlalchemy.orm.session.SessionTransaction.parent",
+      "SessionTransaction.parent",
+      "orm.session.SessionTransaction.parent",
+      "session.SessionTransaction.parent",
+      "lib.sqlalchemy.orm.session.SessionTransaction.parent",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction.parent",
+      "sqlalchemy/orm/session.py::SessionTransaction.parent",
+      "orm/session.py::SessionTransaction.parent",
+      "session.py::SessionTransaction.parent",
+      "parent"
+    ],
+    "nested_marker": [
+      "sqlalchemy.orm.session.SessionTransaction.nested",
+      "SessionTransaction.nested",
+      "orm.session.SessionTransaction.nested",
+      "session.SessionTransaction.nested",
+      "lib.sqlalchemy.orm.session.SessionTransaction.nested",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction.nested",
+      "sqlalchemy/orm/session.py::SessionTransaction.nested",
+      "orm/session.py::SessionTransaction.nested",
+      "session.py::SessionTransaction.nested",
+      "self.nested",
+      "nested"
+    ],
+    "per_transaction_bind_cache": [
+      "sqlalchemy.orm.session.SessionTransaction._connections",
+      "SessionTransaction._connections",
+      "orm.session.SessionTransaction._connections",
+      "session.SessionTransaction._connections",
+      "lib.sqlalchemy.orm.session.SessionTransaction._connections",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction._connections",
+      "sqlalchemy/orm/session.py::SessionTransaction._connections",
+      "orm/session.py::SessionTransaction._connections",
+      "session.py::SessionTransaction._connections",
+      "self._connections",
+      "_connections"
+    ],
+    "core_options": [
+      "sqlalchemy.engine.base.Connection._execution_options",
+      "Connection._execution_options",
+      "engine.base.Connection._execution_options",
+      "base.Connection._execution_options",
+      "lib.sqlalchemy.engine.base.Connection._execution_options",
+      "lib/sqlalchemy/engine/base.py::Connection._execution_options",
+      "sqlalchemy/engine/base.py::Connection._execution_options",
+      "engine/base.py::Connection._execution_options",
+      "base.py::Connection._execution_options",
+      "conn._execution_options",
+      "self._execution_options",
+      "_execution_options",
+      "sqlalchemy.engine.Connection._execution_options"
+    ]
+  },
+  "affected_entrypoints": {
+    "public_session_request": [
+      "sqlalchemy.orm.session.Session.connection",
+      "Session.connection",
+      "orm.session.Session.connection",
+      "session.Session.connection",
+      "lib.sqlalchemy.orm.session.Session.connection",
+      "lib/sqlalchemy/orm/session.py::Session.connection",
+      "sqlalchemy/orm/session.py::Session.connection",
+      "orm/session.py::Session.connection",
+      "session.py::Session.connection",
+      "sqlalchemy.orm.Session.connection",
+      "orm.Session.connection"
+    ],
+    "session_dispatch": [
+      "sqlalchemy.orm.session.Session._connection_for_bind",
+      "Session._connection_for_bind",
+      "orm.session.Session._connection_for_bind",
+      "session.Session._connection_for_bind",
+      "lib.sqlalchemy.orm.session.Session._connection_for_bind",
+      "lib/sqlalchemy/orm/session.py::Session._connection_for_bind",
+      "sqlalchemy/orm/session.py::Session._connection_for_bind",
+      "orm/session.py::Session._connection_for_bind",
+      "session.py::Session._connection_for_bind",
+      "sqlalchemy.orm.Session._connection_for_bind",
+      "orm.Session._connection_for_bind"
+    ],
+    "transaction_bind_acquisition": [
+      "sqlalchemy.orm.session.SessionTransaction._connection_for_bind",
+      "SessionTransaction._connection_for_bind",
+      "orm.session.SessionTransaction._connection_for_bind",
+      "session.SessionTransaction._connection_for_bind",
+      "lib.sqlalchemy.orm.session.SessionTransaction._connection_for_bind",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction._connection_for_bind",
+      "sqlalchemy/orm/session.py::SessionTransaction._connection_for_bind",
+      "orm/session.py::SessionTransaction._connection_for_bind",
+      "session.py::SessionTransaction._connection_for_bind",
+      "sqlalchemy.orm.SessionTransaction._connection_for_bind",
+      "orm.SessionTransaction._connection_for_bind"
+    ],
+    "logical_savepoint": [
+      "sqlalchemy.orm.session.Session.begin_nested",
+      "Session.begin_nested",
+      "orm.session.Session.begin_nested",
+      "session.Session.begin_nested",
+      "lib.sqlalchemy.orm.session.Session.begin_nested",
+      "lib/sqlalchemy/orm/session.py::Session.begin_nested",
+      "sqlalchemy/orm/session.py::Session.begin_nested",
+      "orm/session.py::Session.begin_nested",
+      "session.py::Session.begin_nested",
+      "sqlalchemy.orm.Session.begin_nested",
+      "orm.Session.begin_nested",
+      "sqlalchemy.orm.session.Session.begin",
+      "Session.begin",
+      "orm.session.Session.begin",
+      "session.Session.begin",
+      "lib.sqlalchemy.orm.session.Session.begin",
+      "lib/sqlalchemy/orm/session.py::Session.begin",
+      "sqlalchemy/orm/session.py::Session.begin",
+      "orm/session.py::Session.begin",
+      "session.py::Session.begin",
+      "sqlalchemy.orm.session.SessionTransaction._begin",
+      "SessionTransaction._begin",
+      "orm.session.SessionTransaction._begin",
+      "session.SessionTransaction._begin",
+      "lib.sqlalchemy.orm.session.SessionTransaction._begin",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction._begin",
+      "sqlalchemy/orm/session.py::SessionTransaction._begin",
+      "orm/session.py::SessionTransaction._begin",
+      "session.py::SessionTransaction._begin"
+    ],
+    "physical_savepoint": [
+      "sqlalchemy.engine.base.Connection.begin_nested",
+      "Connection.begin_nested",
+      "engine.base.Connection.begin_nested",
+      "base.Connection.begin_nested",
+      "lib.sqlalchemy.engine.base.Connection.begin_nested",
+      "lib/sqlalchemy/engine/base.py::Connection.begin_nested",
+      "sqlalchemy/engine/base.py::Connection.begin_nested",
+      "engine/base.py::Connection.begin_nested",
+      "base.py::Connection.begin_nested",
+      "sqlalchemy.engine.Connection.begin_nested",
+      "engine.Connection.begin_nested"
+    ],
+    "core_option_application": [
+      "sqlalchemy.engine.base.Connection.execution_options",
+      "Connection.execution_options",
+      "engine.base.Connection.execution_options",
+      "base.Connection.execution_options",
+      "lib.sqlalchemy.engine.base.Connection.execution_options",
+      "lib/sqlalchemy/engine/base.py::Connection.execution_options",
+      "sqlalchemy/engine/base.py::Connection.execution_options",
+      "engine/base.py::Connection.execution_options",
+      "base.py::Connection.execution_options",
+      "sqlalchemy.engine.Connection.execution_options",
+      "engine.Connection.execution_options"
+    ],
+    "transactional_characteristic_check": [
+      "sqlalchemy.engine.default.DefaultDialect._set_connection_characteristics",
+      "DefaultDialect._set_connection_characteristics",
+      "engine.default.DefaultDialect._set_connection_characteristics",
+      "default.DefaultDialect._set_connection_characteristics",
+      "lib.sqlalchemy.engine.default.DefaultDialect._set_connection_characteristics",
+      "lib/sqlalchemy/engine/default.py::DefaultDialect._set_connection_characteristics",
+      "sqlalchemy/engine/default.py::DefaultDialect._set_connection_characteristics",
+      "engine/default.py::DefaultDialect._set_connection_characteristics",
+      "default.py::DefaultDialect._set_connection_characteristics",
+      "_set_connection_characteristics",
+      "self._set_connection_characteristics"
+    ],
+    "rollback_scope": [
+      "sqlalchemy.orm.session.SessionTransaction.rollback",
+      "SessionTransaction.rollback",
+      "orm.session.SessionTransaction.rollback",
+      "session.SessionTransaction.rollback",
+      "lib.sqlalchemy.orm.session.SessionTransaction.rollback",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction.rollback",
+      "sqlalchemy/orm/session.py::SessionTransaction.rollback",
+      "orm/session.py::SessionTransaction.rollback",
+      "session.py::SessionTransaction.rollback",
+      "sqlalchemy.orm.SessionTransaction.rollback",
+      "orm.SessionTransaction.rollback"
+    ],
+    "restore_enclosing_scope": [
+      "sqlalchemy.orm.session.SessionTransaction.close",
+      "SessionTransaction.close",
+      "orm.session.SessionTransaction.close",
+      "session.SessionTransaction.close",
+      "lib.sqlalchemy.orm.session.SessionTransaction.close",
+      "lib/sqlalchemy/orm/session.py::SessionTransaction.close",
+      "sqlalchemy/orm/session.py::SessionTransaction.close",
+      "orm/session.py::SessionTransaction.close",
+      "session.py::SessionTransaction.close",
+      "sqlalchemy.orm.SessionTransaction.close",
+      "orm.SessionTransaction.close"
+    ]
+  },
+  "state_machine": {
+    "entity": "session_bind",
+    "required_states": [
+      "ROOT_UNBOUND",
+      "ROOT_BOUND",
+      "NESTED_UNBOUND",
+      "NESTED_UNBOUND_ENCLOSING_BOUND",
+      "NESTED_BOUND"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "ROOT_UNBOUND",
+        "event": "begin_nested",
+        "to_state": "NESTED_UNBOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ROOT_BOUND",
+        "event": "begin_nested",
+        "to_state": "NESTED_UNBOUND_ENCLOSING_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ROOT_UNBOUND",
+        "event": "request_token",
+        "to_state": "ROOT_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ROOT_UNBOUND",
+        "event": "request_isolation",
+        "to_state": "ROOT_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND",
+        "event": "request_token",
+        "to_state": "NESTED_BOUND",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND",
+        "event": "request_isolation",
+        "to_state": "NESTED_UNBOUND_ENCLOSING_BOUND",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND",
+        "event": "request_isolation",
+        "to_state": "NESTED_BOUND",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "NESTED_UNBOUND_ENCLOSING_BOUND",
+        "event": "request_token",
+        "to_state": "NESTED_BOUND",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND_ENCLOSING_BOUND",
+        "event": "request_connection_no_options",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ROOT_BOUND",
+        "event": "repeat_token_request",
+        "to_state": "ROOT_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_BOUND",
+        "event": "repeat_token_request",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_BOUND",
+        "event": "direct_change_token",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_BOUND",
+        "event": "rollback_savepoint",
+        "to_state": "ROOT_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ROOT_BOUND",
+        "event": "commit_root",
+        "to_state": "ROOT_UNBOUND",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "NESTED_UNBOUND",
+        "event": "request_token",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND",
+        "event": "request_isolation",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND_ENCLOSING_BOUND",
+        "event": "request_token",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND_ENCLOSING_BOUND",
+        "event": "request_token",
+        "to_state": "NESTED_UNBOUND_ENCLOSING_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ROOT_UNBOUND",
+        "event": "begin_nested",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ROOT_BOUND",
+        "event": "begin_nested",
+        "to_state": "NESTED_BOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_BOUND",
+        "event": "rollback_savepoint",
+        "to_state": "ROOT_UNBOUND",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "NESTED_UNBOUND",
+        "event": "request_isolation",
+        "to_state": "NESTED_UNBOUND",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "SESSION_OPTIONS_APPLY_ONLY_ON_FIRST_BIND_BEFORE_ROOT_BEGIN"
+  }
+}

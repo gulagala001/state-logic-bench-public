@@ -1,0 +1,83 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "rust",
+  "task_id": "a30_oss_hyper_h1_continue_write_order",
+  "origin_date": "2026-12-07",
+  "family": "oss_hyper_h1_continue_write_order",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "cb16b6c13864177a89c1ca42da4f0f0e03f95ca9",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "hyperium/hyper",
+    "upstream_pr": 4300,
+    "upstream_title": "fix(http1): preserve write order for 100 Continue when previous body buffered",
+    "upstream_url": "https://github.com/hyperium/hyper/pull/4300",
+    "merged_at": "2026-12-07T15:40:55Z",
+    "base_commit": "71325101031883ddb4f338041458fc6877161ea7",
+    "merge_commit": "84e063d63ff9e5c3a3dcaf37dec9b2901a487416",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "src/proto/h1/conn.rs",
+      "src/proto/h1/encode.rs"
+    ],
+    "freeze_recipe": "Parentless commit from unmodified upstream hyperium/hyper PR-base src/ + LICENSE with minimal http1+server offline Cargo.toml, Cargo.lock, .cargo/config.toml, and unmodified cargo vendor output for the 17 required pure-Rust crates."
+  },
+  "a1": {
+    "mode": "exec_repro",
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "repro_target_path": "tests/slb_a1_repro_continue.rs",
+    "repro_test_command": [
+      "cargo",
+      "test",
+      "--release",
+      "--offline",
+      "--locked",
+      "--no-default-features",
+      "--features",
+      "http1,server"
+    ],
+    "repro_test_selector": "tests/slb_a1_repro_continue.rs::repro_continue_write_order_after_buffered_body",
+    "reference_repro_path": "a1_reference_repro_test.rs"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/slb_h1_continue_write_order.rs::f2p_queued_fixed_body_precedes_continue",
+      "tests/slb_h1_continue_write_order.rs::f2p_queued_chunked_body_and_terminator_precede_continue",
+      "tests/slb_h1_continue_write_order.rs::f2p_queued_large_body_precedes_continue"
+    ],
+    "p2p_tests": [
+      "tests/slb_h1_continue_write_order.rs::p2p_single_continue_with_empty_write_queue",
+      "tests/slb_h1_continue_write_order.rs::p2p_flushed_first_response_before_continue",
+      "tests/slb_h1_continue_write_order.rs::p2p_queued_pipelined_without_expect_continue"
+    ],
+    "test_command": [
+      "cargo",
+      "test",
+      "--release",
+      "--offline",
+      "--locked",
+      "--no-default-features",
+      "--features",
+      "http1,server"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 120.0,
+      "max_wall_seconds": 360.0
+    }
+  }
+}

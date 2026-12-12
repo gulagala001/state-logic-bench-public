@@ -1,0 +1,18 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c30_ts_sqlite_offline_booking_ledger",
+  "language": "typescript",
+  "origin_date": "2026-12-09",
+  "family": "offline_booking_ledger",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "program_service_spec": "v3_ts_sqlite_booking_ledger",
+  "required_profiles": [
+    "functional",
+    "concurrent",
+    "crash_recovery"
+  ],
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

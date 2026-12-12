@@ -1,0 +1,326 @@
+{
+  "scenarios": {
+    "raw_deflate_read": {
+      "base_outcome": "short_body",
+      "fixed_outcome": "complete_body",
+      "violates_contract": true
+    },
+    "raw_deflate_stream": {
+      "base_outcome": "short_body",
+      "fixed_outcome": "complete_body",
+      "violates_contract": true
+    },
+    "stacked_read": {
+      "base_outcome": "short_body",
+      "fixed_outcome": "complete_body",
+      "violates_contract": true
+    },
+    "stacked_stream": {
+      "base_outcome": "short_body",
+      "fixed_outcome": "complete_body",
+      "violates_contract": true
+    },
+    "cached_full_read": {
+      "base_outcome": "cache_retained",
+      "fixed_outcome": "cache_retained",
+      "violates_contract": false
+    },
+    "raw_deflate_full_read": {
+      "base_outcome": "complete_body",
+      "fixed_outcome": "complete_body",
+      "violates_contract": false
+    },
+    "empty_deflate_read": {
+      "base_outcome": "empty_body",
+      "fixed_outcome": "empty_body",
+      "violates_contract": false
+    },
+    "zero_then_read": {
+      "base_outcome": "complete_body",
+      "fixed_outcome": "complete_body",
+      "violates_contract": false
+    },
+    "read_encoded_bytes": {
+      "base_outcome": "wire_bytes",
+      "fixed_outcome": "wire_bytes",
+      "violates_contract": false
+    },
+    "plain_stream": {
+      "base_outcome": "complete_body",
+      "fixed_outcome": "complete_body",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "transport_exhaustion": [
+      "src/urllib3/response.py::HTTPResponse._fp",
+      "HTTPResponse._fp",
+      "urllib3.response.HTTPResponse._fp",
+      "src/urllib3/response.py::HTTPResponse.length_remaining",
+      "HTTPResponse.length_remaining",
+      "urllib3.response.HTTPResponse.length_remaining",
+      "src/urllib3/response.py::HTTPResponse._fp_bytes_read",
+      "HTTPResponse._fp_bytes_read",
+      "urllib3.response.HTTPResponse._fp_bytes_read",
+      "src/urllib3/response.py::HTTPResponse.closed",
+      "HTTPResponse.closed",
+      "urllib3.response.HTTPResponse.closed",
+      "is_fp_closed",
+      "http.client.HTTPResponse.fp",
+      "http.client.HTTPResponse.length",
+      "src/urllib3/util/response.py::is_fp_closed",
+      "urllib3.util.response.is_fp_closed",
+      "src/urllib3/response.py::is_fp_closed",
+      "urllib3.response.is_fp_closed"
+    ],
+    "decoder_activity": [
+      "src/urllib3/response.py::BaseHTTPResponse._decoder",
+      "BaseHTTPResponse._decoder",
+      "urllib3.response.BaseHTTPResponse._decoder",
+      "src/urllib3/response.py::HTTPResponse._decoder",
+      "HTTPResponse._decoder",
+      "urllib3.response.HTTPResponse._decoder",
+      "src/urllib3/response.py::BaseHTTPResponse._has_decoded_content",
+      "BaseHTTPResponse._has_decoded_content",
+      "urllib3.response.BaseHTTPResponse._has_decoded_content",
+      "src/urllib3/response.py::HTTPResponse._has_decoded_content",
+      "HTTPResponse._has_decoded_content",
+      "urllib3.response.HTTPResponse._has_decoded_content"
+    ],
+    "pending_compressed_input": [
+      "src/urllib3/response.py::DeflateDecoder._obj",
+      "DeflateDecoder._obj",
+      "urllib3.response.DeflateDecoder._obj",
+      "src/urllib3/response.py::DeflateDecoder._unfed_data",
+      "DeflateDecoder._unfed_data",
+      "urllib3.response.DeflateDecoder._unfed_data",
+      "src/urllib3/response.py::DeflateDecoder.has_unconsumed_tail",
+      "DeflateDecoder.has_unconsumed_tail",
+      "urllib3.response.DeflateDecoder.has_unconsumed_tail",
+      "src/urllib3/response.py::MultiDecoder._decoders",
+      "MultiDecoder._decoders",
+      "urllib3.response.MultiDecoder._decoders",
+      "src/urllib3/response.py::MultiDecoder.has_unconsumed_tail",
+      "MultiDecoder.has_unconsumed_tail",
+      "urllib3.response.MultiDecoder.has_unconsumed_tail",
+      "src/urllib3/response.py::DeflateDecoder._obj.unconsumed_tail",
+      "DeflateDecoder._obj.unconsumed_tail",
+      "urllib3.response.DeflateDecoder._obj.unconsumed_tail"
+    ],
+    "queued_decoded_bytes": [
+      "src/urllib3/response.py::HTTPResponse._decoded_buffer",
+      "HTTPResponse._decoded_buffer",
+      "urllib3.response.HTTPResponse._decoded_buffer",
+      "src/urllib3/response.py::BytesQueueBuffer",
+      "BytesQueueBuffer",
+      "urllib3.response.BytesQueueBuffer",
+      "src/urllib3/response.py::BytesQueueBuffer.buffer",
+      "BytesQueueBuffer.buffer",
+      "urllib3.response.BytesQueueBuffer.buffer",
+      "src/urllib3/response.py::BytesQueueBuffer._size",
+      "BytesQueueBuffer._size",
+      "urllib3.response.BytesQueueBuffer._size"
+    ],
+    "cached_body": [
+      "src/urllib3/response.py::HTTPResponse._body",
+      "HTTPResponse._body",
+      "urllib3.response.HTTPResponse._body",
+      "src/urllib3/response.py::HTTPResponse._uncached_read_occurred",
+      "HTTPResponse._uncached_read_occurred",
+      "urllib3.response.HTTPResponse._uncached_read_occurred"
+    ]
+  },
+  "affected_entrypoints": {
+    "incremental_read": [
+      "src/urllib3/response.py::HTTPResponse.read",
+      "HTTPResponse.read",
+      "urllib3.response.HTTPResponse.read"
+    ],
+    "stream_iteration": [
+      "src/urllib3/response.py::HTTPResponse.stream",
+      "HTTPResponse.stream",
+      "urllib3.response.HTTPResponse.stream"
+    ]
+  },
+  "state_machine": {
+    "entity": "http_response_stream_decoder",
+    "required_states": [
+      "BODY_UNREAD",
+      "READING_WIRE_BODY",
+      "DECODING_BODY",
+      "DECODER_TAIL_BUFFERED",
+      "TRANSPORT_EOF_DECODER_ACTIVE",
+      "DECODER_FLUSHING",
+      "DECODED_OUTPUT_QUEUED",
+      "BODY_COMPLETE",
+      "BODY_TRUNCATED"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "BODY_UNREAD",
+        "event": "start_wire_read",
+        "to_state": "READING_WIRE_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "READING_WIRE_BODY",
+        "event": "wire_body_exhausted",
+        "to_state": "BODY_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "BODY_UNREAD",
+        "event": "read_empty_wire_body",
+        "to_state": "BODY_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "BODY_UNREAD",
+        "event": "start_bounded_decode",
+        "to_state": "DECODING_BODY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DECODING_BODY",
+        "event": "bounded_decode_leaves_tail",
+        "to_state": "DECODER_TAIL_BUFFERED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DECODING_BODY",
+        "event": "transport_exhausted",
+        "to_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DECODER_TAIL_BUFFERED",
+        "event": "drain_last_reported_tail_after_transport_eof",
+        "to_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "read_after_transport_eof",
+        "to_state": "BODY_TRUNCATED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "read_after_transport_eof",
+        "to_state": "DECODER_FLUSHING",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "stream_checks_closed_transport",
+        "to_state": "BODY_TRUNCATED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "stream_checks_closed_transport",
+        "to_state": "DECODER_FLUSHING",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "eof_during_read_refill",
+        "to_state": "BODY_TRUNCATED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "eof_during_read_refill",
+        "to_state": "DECODER_FLUSHING",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "BODY_UNREAD",
+        "event": "read_full_encoded_body",
+        "to_state": "DECODER_FLUSHING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "read1_observes_empty_transport",
+        "to_state": "DECODER_FLUSHING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DECODER_FLUSHING",
+        "event": "flush_output_fits",
+        "to_state": "BODY_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DECODER_FLUSHING",
+        "event": "flush_leaves_queued_output",
+        "to_state": "DECODED_OUTPUT_QUEUED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DECODED_OUTPUT_QUEUED",
+        "event": "deliver_last_queued_bytes",
+        "to_state": "BODY_COMPLETE",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "read_after_transport_eof",
+        "to_state": "BODY_TRUNCATED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "read_after_transport_eof",
+        "to_state": "DECODER_FLUSHING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "read_after_transport_eof",
+        "to_state": "BODY_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "stream_checks_closed_transport",
+        "to_state": "BODY_TRUNCATED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "stream_checks_closed_transport",
+        "to_state": "DECODER_FLUSHING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "stream_checks_closed_transport",
+        "to_state": "BODY_COMPLETE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "eof_during_read_refill",
+        "to_state": "BODY_TRUNCATED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "eof_during_read_refill",
+        "to_state": "DECODER_FLUSHING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TRANSPORT_EOF_DECODER_ACTIVE",
+        "event": "eof_during_read_refill",
+        "to_state": "BODY_COMPLETE",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "DECODER_OUTPUT_DELIVERED_BEFORE_BODY_EOF"
+  }
+}

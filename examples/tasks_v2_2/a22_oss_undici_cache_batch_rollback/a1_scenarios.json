@@ -1,0 +1,76 @@
+{
+  "outcome_tokens": [
+    "CALLER_RESTORED_PEER_EMPTY",
+    "LATER_WRITES_STAY_LOCAL",
+    "REOPEN_AND_STORAGE_MISS",
+    "SINGLE_HANDLE_WRITE_DELETE_OK",
+    "SUCCESSFUL_BATCH_SHARED",
+    "NAMES_ISOLATED",
+    "CALLER_HAS_NO_PARTIAL_RESULT",
+    "HTTP_REJECTION_LEAVES_VIEWS_UNCHANGED",
+    "BOTH_HANDLES_RESTORED",
+    "LATER_WRITES_SHARED",
+    "REOPEN_AND_STORAGE_AGREE"
+  ],
+  "scenarios": [
+    {
+      "id": "restore_existing_views",
+      "description": "Open two handles for one name. Seed /saved and /second in that order through the first handle. Through the first handle, call addAll([saved, transient, saved]); the loopback server returns HTTP 200 and different bodies from the seeds. After InvalidStateError, compare both handles’ key order, saved bodies, and whether /transient is present."
+    },
+    {
+      "id": "write_after_empty_failure",
+      "description": "Open two handles for a fresh empty name. The first calls addAll([duplicate, duplicate]) with a successful loopback response and gets InvalidStateError. Verify both are empty, then put a different new URL and body through each handle. Check visibility in both directions."
+    },
+    {
+      "id": "reopen_and_match_after_failure",
+      "description": "Open one handle, put a saved response and then call addAll with two successful HTTP URLs differing only in fragment (same path as the saved response). After InvalidStateError, open the name again; check the old and new handles, caches.match with cacheName and caches.match without cacheName. Then write a new URL through the reopened handle and check the old handle again."
+    },
+    {
+      "id": "single_handle_put_delete",
+      "description": "Open one name, put an old response, replace it with a new response at the same URL, then match and delete that URL. Check the deletion result, the subsequent miss, and the result of a second deletion."
+    },
+    {
+      "id": "successful_refresh",
+      "description": "Open two handles under one name, seed /replace, and refresh /replace and /fresh in one addAll. Both fetches return HTTP 204 with an x-cache-fixture header set to the URL pathname. Check the key order and the status and header of both responses in both handles, and look up the replacement by name in caches.match."
+    },
+    {
+      "id": "different_names",
+      "description": "Open two different names and put different bodies at the same URL in each. Delete the entry through the first Cache handle. Check that it is absent from that name and that both the second handle and a named storage lookup still return its own response."
+    },
+    {
+      "id": "failed_batch_caller_atomicity",
+      "description": "Use one handle, put an original response at /saved, then addAll([saved, transient, transient]). All fetches return HTTP 200. After InvalidStateError, read the original body, check the key list, and look for /transient through that same handle. Do not reopen the name."
+    },
+    {
+      "id": "bad_http_status_before_apply",
+      "description": "Open two handles with the same name and seed /saved. Call addAll([new, unavailable]) on the first; the server returns 200 for /new and 503 for /unavailable. After rejection, check the saved body and both new URLs in both handles. Put /after through the second handle and check the first handle."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "named_cache_views",
+    "state_vocabulary": [
+      "unopened",
+      "shared_ready",
+      "preparing_batch",
+      "applying_batch",
+      "batch_failed",
+      "split_views"
+    ],
+    "event_vocabulary": [
+      "open_name",
+      "put_or_delete",
+      "start_add_all",
+      "fetches_and_validation_succeed",
+      "fetch_or_validation_fails",
+      "all_operations_applied",
+      "late_duplicate_rejected",
+      "rollback_after_apply_error"
+    ],
+    "invariant_vocabulary": [
+      "same_name_views_survive_rejected_refresh",
+      "reject_conflicting_requests_in_one_batch",
+      "names_are_isolated",
+      "successful_batch_updates_the_named_cache"
+    ]
+  }
+}

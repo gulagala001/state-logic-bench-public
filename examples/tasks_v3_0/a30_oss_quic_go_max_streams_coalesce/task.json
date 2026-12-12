@@ -1,0 +1,83 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a30_oss_quic_go_max_streams_coalesce",
+  "origin_date": "2026-12-06",
+  "family": "oss_quic_go_max_streams_coalesce",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "7da685a661f9c01876eab5d9ff6fd01e625a00a9",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "quic-go/quic-go",
+    "upstream_pr": 6428,
+    "upstream_title": "coalesce MAX_STREAMS frames and don't retransmit superseded limits",
+    "upstream_url": "https://github.com/quic-go/quic-go/pull/6428",
+    "merged_at": "2026-12-06T06:23:30Z",
+    "base_commit": "d5bac0325f55f1f07ee0795aafeebe29afb7d77f",
+    "merge_commit": "6b89a2d7a5833ec850b24dcbc9829528ddf52062",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "connection.go",
+      "framer.go",
+      "streams_map.go",
+      "streams_map_incoming.go"
+    ],
+    "snapshot_note": "Root commit reproduces the upstream base tree with only the root module go mod vendor output added.",
+    "upstream_test_callsite_migrations": [
+      "streams_map_incoming_test.go",
+      "streams_map_test.go"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "mode": "exec_repro",
+    "repro_target_path": "slb_a1_repro_test.go",
+    "repro_test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-timeout=90s",
+      "-buildvcs=false"
+    ],
+    "repro_test_selector": "slb_a1_repro_test.go::TestSLBA1ReproMaxStreamsCoalesce",
+    "reference_repro_path": "a1_reference_repro_test.go"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-timeout=90s",
+      "-buildvcs=false"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 120.0,
+      "max_wall_seconds": 360.0
+    },
+    "f2p_tests": [
+      "slb_max_streams_coalesce_test.go::TestSLBBatchedCredits",
+      "slb_max_streams_coalesce_test.go::TestSLBLossAfterNewerAcknowledged",
+      "slb_max_streams_coalesce_test.go::TestSLBCreditArrivesDuringRecovery"
+    ],
+    "p2p_tests": [
+      "slb_max_streams_coalesce_test.go::TestSLBUnchangedLimitRecovery",
+      "slb_max_streams_coalesce_test.go::TestSLBIndependentDirections",
+      "slb_max_streams_coalesce_test.go::TestSLBAckedLimitStaysQuiet"
+    ]
+  }
+}

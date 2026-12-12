@@ -1,0 +1,69 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_anyio_memory_stream_close_wakeup",
+  "origin_date": "2026-10-31",
+  "family": "oss_anyio_memory_stream_close_wakeup",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "02ff4f85650413b1c4d12aeafa0a4f9290766393",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "agronholm/anyio",
+    "upstream_pr": 1443,
+    "upstream_url": "https://github.com/agronholm/anyio/pull/1443",
+    "upstream_issue": 1391,
+    "upstream_issue_url": "https://github.com/agronholm/anyio/issues/1391",
+    "related_issue_urls": [
+      "https://github.com/agronholm/anyio/issues/1389",
+      "https://github.com/agronholm/anyio/issues/1415"
+    ],
+    "merge_commit": "576892e9f1ffd5417dec3bebfe9d8c3cbf5d47dc",
+    "license": "MIT"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_memory_stream_close_wakeup.py::test_aclose_wakes_own_blocked_receive",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_close_wakes_own_blocked_send_and_withdraws_payload",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_receive_clone_close_wakes_only_its_blocked_calls",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_send_clone_close_withdraws_only_its_blocked_writes"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_memory_stream_close_wakeup.py::test_last_sender_close_wakes_receive_with_eof",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_last_receiver_close_wakes_send_with_broken_resource",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_nonlast_sender_close_leaves_peer_receive_pending",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_nonlast_receiver_close_leaves_peer_send_pending",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_receive_handoff_survives_local_close",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_send_handoff_survives_local_close",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_buffer_drains_fifo_after_last_sender_close",
+      "tests/test_slb_memory_stream_close_wakeup.py::test_cancelled_send_does_not_consume_capacity_or_leak_payload"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload",
+      "-W",
+      "ignore:Unknown config option:pytest.PytestConfigWarning"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

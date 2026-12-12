@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "initial_clone",
+        "waiter_refresh",
+        "join_context",
+        "external_wake",
+        "join_abort",
+        "join_many"
+      ],
+      "properties": {
+        "initial_clone": {
+          "$ref": "#/$defs/prediction"
+        },
+        "waiter_refresh": {
+          "$ref": "#/$defs/prediction"
+        },
+        "join_context": {
+          "$ref": "#/$defs/prediction"
+        },
+        "external_wake": {
+          "$ref": "#/$defs/prediction"
+        },
+        "join_abort": {
+          "$ref": "#/$defs/prediction"
+        },
+        "join_many": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "tokio_runtime_and_join_waiters"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "block_context_borrowed",
+              "block_context_and_clone",
+              "block_same_target_reported_changed",
+              "block_poll_requested",
+              "block_polling",
+              "block_waiting",
+              "block_returned",
+              "join_entry_idle",
+              "join_entry_notified",
+              "join_entry_removed",
+              "join_context_borrowed",
+              "join_context_and_clone",
+              "join_same_target_reported_changed"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "owned_clone_recognized_as_same_live_wake_target",
+            "wake_requests_never_coalesce",
+            "join_entry_is_enqueued_only_while_idle",
+            "borrowed_waker_drop_releases_an_owned_reference"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "DIFFERENT_WAITER",
+            "SAME_WAITER",
+            "FOUR_REPLACEMENTS_BEFORE_CAP",
+            "RETAINED_ON_SECOND_POLL",
+            "DIFFERENT_WAITER_WITH_SINGLE_NOTIFICATION",
+            "SAME_WAITER_WITH_SINGLE_NOTIFICATION",
+            "TWO_POLLS_THEN_READY",
+            "CANCELLED_AFTER_DROP",
+            "EACH_RESULT_ONCE"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "block_context_borrowed",
+            "block_context_and_clone",
+            "block_same_target_reported_changed",
+            "block_poll_requested",
+            "block_polling",
+            "block_waiting",
+            "block_returned",
+            "join_entry_idle",
+            "join_entry_notified",
+            "join_entry_removed",
+            "join_context_borrowed",
+            "join_context_and_clone",
+            "join_same_target_reported_changed"
+          ]
+        },
+        "event": {
+          "enum": [
+            "clone_block_context",
+            "compare_block_context_to_clone",
+            "refresh_waiter_and_wake_displaced",
+            "take_poll_request",
+            "pending_without_wake",
+            "wake_block_target",
+            "root_returns_ready",
+            "entry_target_wake",
+            "pop_to_poll",
+            "collect_ready_result",
+            "make_entry_context",
+            "clone_entry_context",
+            "compare_entry_context_to_clone"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "block_context_borrowed",
+            "block_context_and_clone",
+            "block_same_target_reported_changed",
+            "block_poll_requested",
+            "block_polling",
+            "block_waiting",
+            "block_returned",
+            "join_entry_idle",
+            "join_entry_notified",
+            "join_entry_removed",
+            "join_context_borrowed",
+            "join_context_and_clone",
+            "join_same_target_reported_changed"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

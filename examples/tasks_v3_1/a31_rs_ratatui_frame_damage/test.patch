@@ -1,0 +1,170 @@
+diff --git a/tests/slb_display.rs b/tests/slb_display.rs
+new file mode 100644
+index 0000000..b776016
+--- /dev/null
++++ b/tests/slb_display.rs
+@@ -0,0 +1,164 @@
++use ratatui_core::{
++    buffer::{Buffer, CellDiffOption as Opt},
++    layout::Rect,
++    style::{Color, Modifier, Style},
++};
++use std::num::NonZeroU16;
++
++fn viewport() -> Buffer {
++    Buffer::empty(Rect::new(13, 4, 12, 3))
++}
++
++// A recording backend: check actual cells, not just their coordinates.
++// A restorative write must follow the write which erases the old glyph.
++fn updates(before: &Buffer, after: &Buffer) -> Vec<(u16, u16)> {
++    let writes: Vec<_> = before.diff_iter(after).collect();
++    assert_eq!(writes, before.diff(after));
++    for &(x, y, cell) in &writes {
++        assert_eq!(cell, &after[(x, y)]);
++    }
++    writes.iter().map(|&(x, y, _)| (x, y)).collect()
++}
++
++fn restored(trace: &[(u16, u16)], stroke: u16, tail: u16) {
++    let hit = trace
++        .iter()
++        .rposition(|&p| p == (stroke, 5))
++        .expect("label not drawn");
++    assert!(
++        trace[hit + 1..].contains(&(tail, 5)),
++        "missing final repair at ({tail},5): {trace:?}"
++    );
++}
++
++#[test]
++fn f2p_styled_label_across_selection() {
++    for from in 15..23 {
++        for mode in 0..4 {
++            let mut a = viewport();
++            let mut b = viewport();
++            a.set_string(from, 5, "書", Style::default());
++            b.set_string(from - 1, 5, "秋", Style::default());
++            match mode {
++                0 => {
++                    a[(from, 5)].set_bg(Color::Green);
++                }
++                1 => {
++                    b[(from - 1, 5)].set_bg(Color::Magenta);
++                }
++                2 => {
++                    a[(from, 5)].modifier = Modifier::REVERSED;
++                }
++                _ => {
++                    b[(from - 1, 5)].modifier = Modifier::UNDERLINED;
++                }
++            }
++            a[(from + 1, 5)].set_bg(Color::Cyan);
++            b[(from + 1, 5)].set_bg(Color::Cyan);
++            let trace = updates(&a, &b);
++            restored(&trace, from - 1, from + 1);
++            assert_eq!(trace.len(), 2);
++        }
++    }
++}
++
++#[test]
++fn f2p_marker_under_previous_label() {
++    let mut a = viewport();
++    let mut b = viewport();
++    for x in [15, 19, 22] {
++        a[(x, 5)].set_symbol("字");
++        a[(x + 1, 5)].set_symbol("!");
++        b[(x - 1, 5)].set_symbol("語");
++        b[(x + 1, 5)].set_symbol("!");
++    }
++    let trace = updates(&a, &b);
++    for x in [15, 19, 22] {
++        restored(&trace, x - 1, x + 1);
++    }
++}
++
++#[test]
++fn f2p_ticker_after_shrinking_prefix() {
++    let mut a = viewport();
++    let mut b = viewport();
++    a.set_string(16, 5, "大小", Style::default());
++    a[(16, 5)].modifier = Modifier::UNDERLINED;
++    b.set_string(16, 5, "|月", Style::default());
++    b[(17, 5)].set_bg(Color::LightYellow);
++    let trace = updates(&a, &b);
++    assert!(trace.contains(&(16, 5)));
++    restored(&trace, 17, 19);
++}
++
++#[test]
++fn f2p_custom_width_badge() {
++    let mut a = viewport();
++    let mut b = viewport();
++    a[(19, 5)].set_symbol("猫").set_bg(Color::LightRed);
++    b[(17, 5)]
++        .set_symbol("#")
++        .set_diff_option(Opt::ForcedWidth(NonZeroU16::new(3).unwrap()));
++    let trace = updates(&a, &b);
++    restored(&trace, 17, 20);
++    assert_eq!(trace.len(), 2);
++}
++
++#[test]
++fn f2p_clipped_label_not_next_line() {
++    let mut a = viewport();
++    a[(24, 4)].set_symbol("晴");
++    a[(13, 5)].set_symbol("Q");
++    let mut b = a.clone();
++    b[(24, 4)].set_symbol("x");
++    assert_eq!(updates(&a, &b), [(24, 4)]);
++}
++
++#[test]
++fn p2p_hidden_wide_cell_does_not_hide_an_independent_marker() {
++    for replacement in ["!", " "] {
++        let mut a = viewport();
++        let mut b = viewport();
++        a[(15, 5)].set_symbol("橋");
++        a[(16, 5)].set_symbol("橋").set_bg(Color::LightGreen);
++        a[(17, 5)].set_symbol("!");
++        b[(15, 5)].set_symbol("路");
++        b[(17, 5)].set_symbol(replacement);
++        let trace = updates(&a, &b);
++        assert_eq!(trace.contains(&(17, 5)), replacement == " ");
++        assert_eq!(trace.len(), if replacement == " " { 2 } else { 1 });
++    }
++}
++
++#[test]
++fn p2p_no_extra_writes_for_plain_shift() {
++    let mut a = viewport();
++    a[(19, 5)].set_symbol("朝");
++    let mut b = viewport();
++    b[(18, 5)].set_symbol("夜");
++    assert_eq!(updates(&a, &b), [(18, 5)]);
++    assert!(updates(&b, &b).is_empty());
++}
++
++#[test]
++fn p2p_backend_policies_survive_damage() {
++    let mut a = viewport();
++    a[(17, 5)].set_symbol("音").set_bg(Color::Cyan);
++    a[(18, 5)].set_diff_option(Opt::Skip);
++    a[(19, 5)].set_diff_option(Opt::AlwaysUpdate);
++    let mut b = a.clone();
++    b[(17, 5)].reset();
++    b[(16, 5)].set_symbol("風");
++    let mut trace = updates(&a, &b);
++    trace.sort_unstable();
++    assert_eq!(trace, [(16, 5), (19, 5)]);
++}
++
++#[test]
++fn p2p_style_cleanup_precedes_same_glyph() {
++    let mut a = viewport();
++    a[(18, 4)].set_symbol("山").set_bg(Color::Blue);
++    let mut b = a.clone();
++    b[(18, 4)].set_bg(Color::Black);
++    assert_eq!(updates(&a, &b), [(19, 4), (18, 4)]);
++}

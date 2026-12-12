@@ -1,0 +1,6 @@
+# Maintainer sources (not in `slb export`)
+
+- [pretix incident #332, November 2016](https://github.com/pretix/pretix/issues/332): a captured Stripe payment under manual review appeared to have failed in pretix, so retrying with another card could charge the customer again. That distinction between what the desk knows and what the acquirer committed motivates keeping the seat reserved and reconciling the original payment.
+- [pretix order expiry and late payments](https://docs.pretix.eu/en/latest/user/events/orders.html) describes the ticketing problem of releasing capacity after a payment deadline and handling late payments. The exercise models a capacity-one appointment slot with no overbooking or refund path.
+- [Stripe: Advanced error handling](https://docs.stripe.com/error-low-level) discusses retrying ambiguous network errors using the same idempotency key, and treating server failures as indeterminate. The exercise uses a local HTTP acquirer with a status lookup, not Stripe's SDK or gateway behavior in full.
+- [SQLite WAL](https://sqlite.org/wal.html) and [Node's `node:sqlite`](https://nodejs.org/docs/latest-v24.x/api/sqlite.html) provide the real embedded storage boundary. SQLite commits and acquirer commits happen in separate systems; the exercise is about reconciling the two, not just locking a row.

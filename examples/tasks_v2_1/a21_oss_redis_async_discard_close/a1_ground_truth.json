@@ -1,0 +1,432 @@
+{
+  "scenarios": {
+    "auth_rejection": {
+      "base_outcome": "close_timeout",
+      "fixed_outcome": "authentication_error",
+      "violates_contract": true
+    },
+    "marked_idle_socket": {
+      "base_outcome": "close_timeout",
+      "fixed_outcome": "pong_on_replacement",
+      "violates_contract": true
+    },
+    "marked_inflight_socket": {
+      "base_outcome": "increment_replayed",
+      "fixed_outcome": "increment_once",
+      "violates_contract": true
+    },
+    "transaction_recovery": {
+      "base_outcome": "close_timeout",
+      "fixed_outcome": "transaction_retried",
+      "violates_contract": true
+    },
+    "close_after_topology_error": {
+      "base_outcome": "timeout_seed_open",
+      "fixed_outcome": "timeout_seed_closed",
+      "violates_contract": true
+    },
+    "close_with_slow_peer": {
+      "base_outcome": "close_error_before_peer",
+      "fixed_outcome": "close_error_after_peer",
+      "violates_contract": true
+    },
+    "first_initialize_failure": {
+      "base_outcome": "close_timeout",
+      "fixed_outcome": "initialization_error",
+      "violates_contract": true
+    },
+    "healthy_close": {
+      "base_outcome": "close_succeeds",
+      "fixed_outcome": "close_succeeds",
+      "violates_contract": false
+    },
+    "healthy_auth": {
+      "base_outcome": "auth_then_pong",
+      "fixed_outcome": "auth_then_pong",
+      "violates_contract": false
+    },
+    "acknowledged_watch_loss": {
+      "base_outcome": "watch_error_no_retry",
+      "fixed_outcome": "watch_error_no_retry",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "socket_and_parser_lifetime": [
+      "redis/asyncio/connection.py::AbstractConnection._reader",
+      "AbstractConnection._reader",
+      "redis/asyncio/connection.py::AbstractConnection._writer",
+      "AbstractConnection._writer",
+      "redis/asyncio/connection.py::Connection._reader",
+      "Connection._reader",
+      "redis/asyncio/connection.py::Connection._writer",
+      "Connection._writer",
+      "redis/asyncio/connection.py::AbstractConnection._parser",
+      "AbstractConnection._parser",
+      "redis/asyncio/connection.py::AbstractConnection.is_connected",
+      "AbstractConnection.is_connected",
+      "redis/asyncio/connection.py::Connection.is_connected",
+      "Connection.is_connected",
+      "redis/asyncio/connection.py::AbstractConnection.socket_connect_timeout",
+      "AbstractConnection.socket_connect_timeout",
+      "redis/asyncio/connection.py::Connection.socket_connect_timeout",
+      "Connection.socket_connect_timeout",
+      "redis/_parsers/base.py::_AsyncRESPBase._connected",
+      "_AsyncRESPBase._connected",
+      "redis/_parsers/base.py::_AsyncRESPBase._stream",
+      "_AsyncRESPBase._stream",
+      "redis/_parsers/base.py::AsyncBaseParser._connected",
+      "AsyncBaseParser._connected",
+      "redis/_parsers/base.py::AsyncBaseParser._stream",
+      "AsyncBaseParser._stream"
+    ],
+    "lazy_reconnect_marker": [
+      "redis/asyncio/connection.py::AbstractConnection._should_reconnect",
+      "AbstractConnection._should_reconnect",
+      "redis/asyncio/connection.py::Connection._should_reconnect",
+      "Connection._should_reconnect",
+      "redis/asyncio/connection.py::AbstractConnection.should_reconnect",
+      "AbstractConnection.should_reconnect",
+      "redis/asyncio/connection.py::Connection.should_reconnect",
+      "Connection.should_reconnect",
+      "redis/asyncio/connection.py::AbstractConnection.mark_for_reconnect",
+      "AbstractConnection.mark_for_reconnect",
+      "redis/asyncio/connection.py::Connection.mark_for_reconnect",
+      "Connection.mark_for_reconnect"
+    ],
+    "cluster_node_checkout_pool": [
+      "redis/asyncio/cluster.py::ClusterNode._connections",
+      "ClusterNode._connections",
+      "redis/asyncio/cluster.py::ClusterNode._free",
+      "ClusterNode._free",
+      "redis/asyncio/cluster.py::ClusterNode",
+      "ClusterNode"
+    ],
+    "transaction_socket_and_watch": [
+      "redis/asyncio/cluster.py::TransactionStrategy._transaction_connection",
+      "TransactionStrategy._transaction_connection",
+      "redis/asyncio/cluster.py::TransactionStrategy._transaction_node",
+      "TransactionStrategy._transaction_node",
+      "redis/asyncio/cluster.py::TransactionStrategy._watch_acknowledged",
+      "TransactionStrategy._watch_acknowledged",
+      "redis/asyncio/cluster.py::TransactionStrategy._watching",
+      "TransactionStrategy._watching",
+      "redis/asyncio/cluster.py::TransactionStrategy",
+      "TransactionStrategy"
+    ],
+    "cluster_topology_and_startup_lifecycle": [
+      "redis/asyncio/cluster.py::RedisCluster.nodes_manager",
+      "RedisCluster.nodes_manager",
+      "redis/asyncio/cluster.py::RedisCluster._topology_ready",
+      "RedisCluster._topology_ready",
+      "redis/asyncio/cluster.py::RedisCluster._initialize",
+      "RedisCluster._initialize",
+      "redis/asyncio/cluster.py::NodesManager.nodes_cache",
+      "NodesManager.nodes_cache",
+      "redis/asyncio/cluster.py::NodesManager.startup_nodes",
+      "NodesManager.startup_nodes",
+      "redis/asyncio/cluster.py::NodesManager.default_node",
+      "NodesManager.default_node",
+      "redis/asyncio/cluster.py::NodesManager",
+      "NodesManager"
+    ]
+  },
+  "affected_entrypoints": {
+    "handshake_cleanup": [
+      "redis/asyncio/connection.py::AbstractConnection.connect",
+      "AbstractConnection.connect",
+      "redis/asyncio/connection.py::Connection.connect",
+      "Connection.connect",
+      "redis/asyncio/connection.py::AbstractConnection.connect_check_health",
+      "AbstractConnection.connect_check_health",
+      "redis/asyncio/connection.py::Connection.connect_check_health",
+      "Connection.connect_check_health",
+      "redis/asyncio/connection.py::AbstractConnection.on_connect_check_health",
+      "AbstractConnection.on_connect_check_health",
+      "redis/asyncio/connection.py::Connection.on_connect_check_health",
+      "Connection.on_connect_check_health",
+      "redis/asyncio/client.py::Redis.execute_command",
+      "Redis.execute_command"
+    ],
+    "node_reconnect_disposal": [
+      "redis/asyncio/cluster.py::ClusterNode.disconnect_if_needed",
+      "ClusterNode.disconnect_if_needed",
+      "redis/asyncio/cluster.py::ClusterNode.execute_command",
+      "ClusterNode.execute_command",
+      "redis/asyncio/cluster.py::ClusterNode._prepare_acquired_connection",
+      "ClusterNode._prepare_acquired_connection"
+    ],
+    "cluster_command_retry": [
+      "redis/asyncio/cluster.py::RedisCluster.execute_command",
+      "RedisCluster.execute_command",
+      "redis/asyncio/cluster.py::RedisCluster._execute_command",
+      "RedisCluster._execute_command"
+    ],
+    "transaction_error_recovery": [
+      "redis/asyncio/cluster.py::TransactionStrategy._reinitialize_on_error",
+      "TransactionStrategy._reinitialize_on_error",
+      "redis/asyncio/cluster.py::TransactionStrategy._execute_transaction_with_retries",
+      "TransactionStrategy._execute_transaction_with_retries",
+      "redis/asyncio/cluster.py::ClusterPipeline.execute",
+      "ClusterPipeline.execute",
+      "redis/asyncio/retry.py::Retry.call_with_retry",
+      "Retry.call_with_retry"
+    ],
+    "node_and_topology_close_fanout": [
+      "redis/asyncio/cluster.py::ClusterNode.disconnect",
+      "ClusterNode.disconnect",
+      "redis/asyncio/cluster.py::NodesManager.aclose",
+      "NodesManager.aclose"
+    ],
+    "explicit_cluster_close": [
+      "redis/asyncio/cluster.py::RedisCluster.aclose",
+      "RedisCluster.aclose",
+      "redis/asyncio/cluster.py::RedisCluster.close",
+      "RedisCluster.close"
+    ],
+    "first_initialize_cleanup": [
+      "redis/asyncio/cluster.py::RedisCluster.initialize",
+      "RedisCluster.initialize",
+      "redis/asyncio/cluster.py::RedisCluster._refresh_topology",
+      "RedisCluster._refresh_topology"
+    ]
+  },
+  "state_machine": {
+    "entity": "async_redis_connection_lifecycle",
+    "required_states": [
+      "DISCONNECTED",
+      "HANDSHAKING",
+      "SOCKET_READY",
+      "IDLE_MARKED_FOR_RECONNECT",
+      "REPLY_READ_ON_MARKED_SOCKET",
+      "WATCH_LOST",
+      "DISCARD_PENDING",
+      "DETACHED_AWAITING_CLOSE",
+      "DISCARD_CLOSE_TIMEOUT",
+      "CLUSTER_FIRST_INITIALIZING",
+      "CLUSTER_READY",
+      "TOPOLOGY_CLOSING",
+      "TOPOLOGY_CLOSE_SUCCEEDED",
+      "TOPOLOGY_DRAINING_AFTER_ERROR",
+      "TOPOLOGY_CLOSE_FAILED",
+      "SEEDS_CLOSING",
+      "CLUSTER_CLEANUP_SETTLED",
+      "CLEANUP_ABORTED_SEED_OPEN"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "DISCONNECTED",
+        "event": "open_socket",
+        "to_state": "HANDSHAKING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "HANDSHAKING",
+        "event": "handshake_succeeds",
+        "to_state": "SOCKET_READY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "HANDSHAKING",
+        "event": "handshake_rejected",
+        "to_state": "DISCARD_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "SOCKET_READY",
+        "event": "mark_idle_socket",
+        "to_state": "IDLE_MARKED_FOR_RECONNECT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "SOCKET_READY",
+        "event": "receive_reply_with_reconnect_mark",
+        "to_state": "REPLY_READ_ON_MARKED_SOCKET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "IDLE_MARKED_FOR_RECONNECT",
+        "event": "checkout_marked_socket",
+        "to_state": "DISCARD_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "REPLY_READ_ON_MARKED_SOCKET",
+        "event": "begin_post_reply_cleanup",
+        "to_state": "DISCARD_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "SOCKET_READY",
+        "event": "retryable_transaction_rejection",
+        "to_state": "DISCARD_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "SOCKET_READY",
+        "event": "lose_acknowledged_watch_with_normal_close",
+        "to_state": "WATCH_LOST",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DISCARD_PENDING",
+        "event": "discard_socket",
+        "to_state": "DETACHED_AWAITING_CLOSE",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "DISCARD_PENDING",
+        "event": "discard_socket",
+        "to_state": "DISCONNECTED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "DETACHED_AWAITING_CLOSE",
+        "event": "discard_close_finishes",
+        "to_state": "DISCONNECTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DETACHED_AWAITING_CLOSE",
+        "event": "discard_close_deadline_expires",
+        "to_state": "DISCARD_CLOSE_TIMEOUT",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "CLUSTER_FIRST_INITIALIZING",
+        "event": "first_initialize_succeeds",
+        "to_state": "CLUSTER_READY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CLUSTER_READY",
+        "event": "aclose",
+        "to_state": "TOPOLOGY_CLOSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CLUSTER_FIRST_INITIALIZING",
+        "event": "first_initialize_fails",
+        "to_state": "TOPOLOGY_CLOSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSING",
+        "event": "topology_closes_succeed",
+        "to_state": "TOPOLOGY_CLOSE_SUCCEEDED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSING",
+        "event": "topology_close_fails_with_peers_pending",
+        "to_state": "TOPOLOGY_CLOSE_FAILED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSING",
+        "event": "topology_close_fails_with_peers_pending",
+        "to_state": "TOPOLOGY_DRAINING_AFTER_ERROR",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "TOPOLOGY_DRAINING_AFTER_ERROR",
+        "event": "remaining_topology_closes_settle",
+        "to_state": "TOPOLOGY_CLOSE_FAILED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSING",
+        "event": "topology_close_fails_with_no_peers_pending",
+        "to_state": "TOPOLOGY_CLOSE_FAILED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSE_SUCCEEDED",
+        "event": "continue_cluster_cleanup",
+        "to_state": "SEEDS_CLOSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSE_FAILED",
+        "event": "continue_cluster_cleanup",
+        "to_state": "CLEANUP_ABORTED_SEED_OPEN",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSE_FAILED",
+        "event": "continue_cluster_cleanup",
+        "to_state": "SEEDS_CLOSING",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "SEEDS_CLOSING",
+        "event": "seed_closes_succeed",
+        "to_state": "CLUSTER_CLEANUP_SETTLED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "SEEDS_CLOSING",
+        "event": "single_seed_close_fails",
+        "to_state": "CLUSTER_CLEANUP_SETTLED",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "DISCARD_PENDING",
+        "event": "discard_socket",
+        "to_state": "DETACHED_AWAITING_CLOSE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DISCARD_PENDING",
+        "event": "discard_socket",
+        "to_state": "DISCONNECTED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "DETACHED_AWAITING_CLOSE",
+        "event": "discard_close_deadline_expires",
+        "to_state": "DISCARD_CLOSE_TIMEOUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSING",
+        "event": "topology_close_fails_with_peers_pending",
+        "to_state": "TOPOLOGY_CLOSE_FAILED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSING",
+        "event": "topology_close_fails_with_peers_pending",
+        "to_state": "TOPOLOGY_DRAINING_AFTER_ERROR",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_DRAINING_AFTER_ERROR",
+        "event": "remaining_topology_closes_settle",
+        "to_state": "TOPOLOGY_CLOSE_FAILED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSE_FAILED",
+        "event": "continue_cluster_cleanup",
+        "to_state": "CLEANUP_ABORTED_SEED_OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSE_FAILED",
+        "event": "continue_cluster_cleanup",
+        "to_state": "SEEDS_CLOSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "TOPOLOGY_CLOSE_FAILED",
+        "event": "continue_cluster_cleanup",
+        "to_state": "CLUSTER_CLEANUP_SETTLED",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "DISCARD_INDEPENDENT_OF_PEER_CLOSE_AND_CLUSTER_CLEANUP_SETTLES_ALL_NODES"
+  }
+}

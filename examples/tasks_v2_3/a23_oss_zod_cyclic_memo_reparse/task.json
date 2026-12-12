@@ -1,0 +1,69 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "typescript",
+  "task_id": "a23_oss_zod_cyclic_memo_reparse",
+  "origin_date": "2026-11-22",
+  "family": "oss_zod_cyclic_memo_reparse",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "2a343ed2a4ffbea73fb83862ee1e317662292481",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "colinhacks/zod",
+    "upstream_pr": 6768,
+    "upstream_title": "fix(v4): parse a cyclic node again once a node it skipped fails",
+    "upstream_url": "https://github.com/colinhacks/zod/pull/6768",
+    "merged_at": "2026-11-22T20:39:45Z",
+    "base_commit": "2a343ed2a4ffbea73fb83862ee1e317662292481",
+    "merge_commit": "5c2b41f2d6f0f5b1fed1bfd66165b74580d60b82",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "packages/zod/src/v4/core/memoizer.ts"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "slb-tests/zod-cyclic-parse.test.ts::catch_does_not_hide_a_later_reference_error",
+      "slb-tests/zod-cyclic-parse.test.ts::narrower_union_option_still_validates_the_cycle",
+      "slb-tests/zod-cyclic-parse.test.ts::refinement_failure_remains_visible_through_the_other_reference",
+      "slb-tests/zod-cyclic-parse.test.ts::async_fallback_does_not_mask_error_after_awaited_refinement",
+      "slb-tests/zod-cyclic-parse.test.ts::preprocessed_cycle_from_a_third_node_is_not_accepted",
+      "slb-tests/zod-cyclic-parse.test.ts::nested_union_does_not_accept_a_back_reference_to_invalid_data"
+    ],
+    "p2p_tests": [
+      "slb-tests/zod-cyclic-parse.test.ts::valid_union_preserves_shared_cycle_and_falls_back_to_matching_shape",
+      "slb-tests/zod-cyclic-parse.test.ts::catch_still_returns_the_requested_fallback_for_an_invalid_cycle",
+      "slb-tests/zod-cyclic-parse.test.ts::shared_invalid_node_replays_errors_at_both_paths",
+      "slb-tests/zod-cyclic-parse.test.ts::concurrent_async_references_each_report_the_field_failure",
+      "slb-tests/zod-cyclic-parse.test.ts::unrelated_caught_errors_do_not_repeat_work_on_a_shared_graph",
+      "slb-tests/zod-cyclic-parse.test.ts::a_new_parse_validates_mutated_input_again"
+    ],
+    "test_command": [
+      "node",
+      "--experimental-transform-types",
+      "--import=./slb-tests/resolve-zod-source.mjs",
+      "--test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

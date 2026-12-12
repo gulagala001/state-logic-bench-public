@@ -1,0 +1,11 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_resumable_download_manager",
+  "origin_date": "2026-11-25",
+  "family": "resumable_download_manager",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "design_kernel_spec": "resumable_download_manager",
+  "max_wall_seconds": 60.0
+}

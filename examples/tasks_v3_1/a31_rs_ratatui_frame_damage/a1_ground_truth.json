@@ -1,0 +1,64 @@
+{
+  "scenarios": {
+    "plain": {
+      "base_outcome": "W_1",
+      "fixed_outcome": "W_1",
+      "violates_contract": false
+    },
+    "moving_fill": {
+      "base_outcome": "W_1",
+      "fixed_outcome": "W_1_3",
+      "violates_contract": true
+    },
+    "underline": {
+      "base_outcome": "W_1",
+      "fixed_outcome": "W_1_3",
+      "violates_contract": true
+    },
+    "new_marker": {
+      "base_outcome": "W_1_3",
+      "fixed_outcome": "W_1_3",
+      "violates_contract": false
+    },
+    "stored_marker": {
+      "base_outcome": "W_1",
+      "fixed_outcome": "W_1_3",
+      "violates_contract": true
+    },
+    "overlay": {
+      "base_outcome": "W_1",
+      "fixed_outcome": "W_1",
+      "violates_contract": false
+    },
+    "badge": {
+      "base_outcome": "W_1",
+      "fixed_outcome": "W_1_3",
+      "violates_contract": true
+    },
+    "ticker": {
+      "base_outcome": "W_0_1",
+      "fixed_outcome": "W_0_1_3",
+      "violates_contract": true
+    },
+    "covered_head": {
+      "base_outcome": "W_1",
+      "fixed_outcome": "W_1",
+      "violates_contract": false
+    },
+    "unchanged": {
+      "base_outcome": "NONE",
+      "fixed_outcome": "NONE",
+      "violates_contract": false
+    },
+    "next_row": {
+      "base_outcome": "W_5_6",
+      "fixed_outcome": "W_5",
+      "violates_contract": true
+    },
+    "changed_row": {
+      "base_outcome": "W_5_6",
+      "fixed_outcome": "W_5_6",
+      "violates_contract": false
+    }
+  }
+}

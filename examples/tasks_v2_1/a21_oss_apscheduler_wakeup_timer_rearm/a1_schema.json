@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "future_job",
+        "last_job",
+        "pause_at_deadline",
+        "due_lookup_error",
+        "update_ack_error",
+        "next_run_query_error",
+        "removal_ack_error",
+        "two_next_run_errors",
+        "add_after_error",
+        "shutdown_while_armed"
+      ],
+      "properties": {
+        "future_job": {
+          "$ref": "#/$defs/prediction"
+        },
+        "last_job": {
+          "$ref": "#/$defs/prediction"
+        },
+        "pause_at_deadline": {
+          "$ref": "#/$defs/prediction"
+        },
+        "due_lookup_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "update_ack_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "next_run_query_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "removal_ack_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "two_next_run_errors": {
+          "$ref": "#/$defs/prediction"
+        },
+        "add_after_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "shutdown_while_armed": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "scheduler_wakeup_lifecycle"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "STOPPED",
+              "PAUSED_ARMED",
+              "PAUSED_QUIET",
+              "RUNNING_IDLE",
+              "RUNNING_ARMED",
+              "PROCESSING",
+              "RUNNING_STRANDED"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "NO_AUTONOMOUS_STALL_AFTER_TRANSIENT_ERROR",
+            "EVERY_RUNNING_SCHEDULER_ALWAYS_HAS_TIMER",
+            "PAUSE_PREVENTS_NEW_JOB_SUBMISSIONS"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "RUNNING_ARMED",
+            "LAST_JOB_RAN_IDLE_ADD_RAN",
+            "PAUSE_RETAINS_CALLBACK_THEN_DRAINS",
+            "LOOKUP_RETRIED_AND_JOB_RAN",
+            "CALLBACK_ERROR_AND_STRANDED",
+            "RETRIED_AND_JOB_RAN",
+            "TWO_FAILURES_RETRIED_AND_JOB_RAN",
+            "ADDED_JOB_RAN_AND_ARMED",
+            "STOPPED_AND_TIMER_CANCELLED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "STOPPED",
+            "PAUSED_ARMED",
+            "PAUSED_QUIET",
+            "RUNNING_IDLE",
+            "RUNNING_ARMED",
+            "PROCESSING",
+            "RUNNING_STRANDED"
+          ]
+        },
+        "event": {
+          "enum": [
+            "START_UNPAUSED",
+            "START_PAUSED",
+            "ARMED_WAKEUP",
+            "NEXT_RUN_FOUND",
+            "NO_NEXT_RUN",
+            "DUE_LOOKUP_FAILURE_RETURNS_DELAY",
+            "UNHANDLED_PROCESSING_ERROR",
+            "ADD_JOB_WHILE_RUNNING",
+            "PAUSE_WHILE_ARMED",
+            "RESUME",
+            "SHUTDOWN_WHILE_ARMED"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "STOPPED",
+            "PAUSED_ARMED",
+            "PAUSED_QUIET",
+            "RUNNING_IDLE",
+            "RUNNING_ARMED",
+            "PROCESSING",
+            "RUNNING_STRANDED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

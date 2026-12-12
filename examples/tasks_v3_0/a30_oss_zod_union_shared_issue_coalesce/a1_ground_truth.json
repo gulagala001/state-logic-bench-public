@@ -1,0 +1,69 @@
+{
+  "scenarios": {
+    "manifest_rows": {
+      "base_outcome": "U_ROWS_1_3x3x3",
+      "fixed_outcome": "U_ROWS_1_1x1x1__TYPE_ROWS_1_META_COUNT__TYPE_ROWS_1_META_NOTE",
+      "violates_contract": true
+    },
+    "rate_labels": {
+      "base_outcome": "U_ROOT_3x3x3",
+      "fixed_outcome": "U_ROOT_2x2x2__TYPE_STAMP",
+      "violates_contract": true
+    },
+    "priced_delivery": {
+      "base_outcome": "U_ROOT_2x1",
+      "fixed_outcome": "TYPE_COST",
+      "violates_contract": true
+    },
+    "part_numbers": {
+      "base_outcome": "U_ROOT__TYPE_NUMBER_PART_DOT_NO__OR__TYPE_NUMBER_PART_NO",
+      "fixed_outcome": "U_ROOT__TYPE_NUMBER_PART_DOT_NO__OR__TYPE_NUMBER_PART_NO",
+      "violates_contract": false
+    },
+    "quantity_checks": {
+      "base_outcome": "U_ROOT__MIN_UNITS__OR__CUSTOM_UNITS",
+      "fixed_outcome": "U_ROOT__MIN_UNITS__OR__CUSTOM_UNITS",
+      "violates_contract": false
+    },
+    "typed_values": {
+      "base_outcome": "U_ROOT__TYPE_STRING_VALUE__OR__TYPE_STRING_VALUE__OR__TYPE_NUMBER_VALUE",
+      "fixed_outcome": "U_ROOT__TYPE_STRING_VALUE__OR__TYPE_STRING_VALUE__OR__TYPE_NUMBER_VALUE",
+      "violates_contract": false
+    },
+    "directory_chain": {
+      "base_outcome": "U_ROOT_2x2__INNER_6",
+      "fixed_outcome": "U_ROOT_1x1__U_NEXT_1x1__U_NEXT_NEXT_1x1",
+      "violates_contract": true
+    },
+    "exclusive_delivery": {
+      "base_outcome": "U_ROOT_2x2",
+      "fixed_outcome": "U_ROOT_1x1__TYPE_COST",
+      "violates_contract": true
+    },
+    "capability_flags": {
+      "base_outcome": "X_ROOT_0x1",
+      "fixed_outcome": "X_ROOT_0x1",
+      "violates_contract": false
+    },
+    "identifier_length": {
+      "base_outcome": "MIN_ID",
+      "fixed_outcome": "MIN_ID",
+      "violates_contract": false
+    },
+    "async_lookup": {
+      "base_outcome": "OK_NORMALIZED",
+      "fixed_outcome": "OK_NORMALIZED",
+      "violates_contract": false
+    },
+    "linked_route": {
+      "base_outcome": "OK_CYCLE",
+      "fixed_outcome": "OK_CYCLE",
+      "violates_contract": false
+    },
+    "link_default": {
+      "base_outcome": "OK_FALLBACK",
+      "fixed_outcome": "OK_FALLBACK",
+      "violates_contract": false
+    }
+  }
+}

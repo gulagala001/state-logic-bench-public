@@ -1,0 +1,83 @@
+# Official isolated multi-language grading image for StateLogic-Bench.
+# Standard CI build:
+#   docker build -f docker/Dockerfile.multilang -t slb-multilang:2027 .
+# Offline wheelhouse build (optional):
+#   docker build --build-context wheelhouse=/path/to/wheels -f docker/Dockerfile.multilang -t slb-multilang:2027 .
+FROM scratch AS wheelhouse
+FROM python:3.12-slim-trixie AS py_toolchain
+RUN mkdir -p /opt/py-deps \
+    && ldd /usr/local/lib/python3.12/lib-dynload/*.so 2>/dev/null \
+       | awk '/=> \//{print $3}' | sort -u \
+       | grep -Ev '/(libc|libm|libdl|libpthread|librt|libresolv|libgcc_s|libstdc\+\+|ld-linux)' \
+       | xargs -r -I{} cp -L {} /opt/py-deps/
+FROM node:24-trixie-slim AS node_toolchain
+FROM golang:1.26-alpine AS go_toolchain
+
+# Use rust:slim-trixie as final base: already ships gcc, libc6-dev, libstdc++6, libssl3, libsqlite3, rustc & cargo (zero apt-get needed).
+FROM rust:slim-trixie
+
+COPY --from=py_toolchain /usr/local/bin/python* /usr/local/bin/pip* /usr/local/bin/
+COPY --from=py_toolchain /usr/local/lib/libpython* /usr/local/lib/
+COPY --from=py_toolchain /opt/py-deps/ /usr/local/lib/
+COPY --from=py_toolchain /usr/local/lib/python3.12 /usr/local/lib/python3.12
+COPY --from=py_toolchain /usr/local/include/python3.12 /usr/local/include/python3.12
+COPY --from=node_toolchain /usr/local/bin/node /usr/local/bin/node
+COPY --from=node_toolchain /usr/local/lib/node_modules /usr/local/lib/node_modules
+COPY --from=go_toolchain /usr/local/go /usr/local/go
+
+RUN ldconfig \
+    && ln -sf ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
+    && ln -sf ../lib/node_modules/npm/bin/npx-cli.js /usr/local/bin/npx \
+    && RUST_TC=$(ls -d /usr/local/rustup/toolchains/* | head -n 1) \
+    && ln -sfn "$RUST_TC" /opt/rust-stable \
+    && chmod -R a+rX /opt/rust-stable /usr/local/rustup /usr/local/go /usr/local/lib/python3.12
+
+RUN --mount=type=bind,from=wheelhouse,source=/,target=/tmp/wheelhouse \
+    PKGS="pytest>=8.3.0 hypothesis>=6.120.0 anyio>=4.0.0 attrs>=22.1.0 tenacity>=8.0.0,<10.0.0 tzlocal>=3.0.0 sqlalchemy[asyncio]>=2.0.0 fastapi>=0.115.0 uvicorn>=0.32.0 httpx>=0.28.0"; \
+    if [ -d /tmp/wheelhouse/pytest ]; then \
+      cp -a /tmp/wheelhouse/. /usr/local/lib/python3.12/site-packages/; \
+      if [ -d /tmp/wheelhouse/bin ]; then cp -a /tmp/wheelhouse/bin/. /usr/local/bin/; fi; \
+      chmod -R a+rX /usr/local/lib/python3.12/site-packages /usr/local/bin; \
+    elif ls /tmp/wheelhouse/*.whl >/dev/null 2>&1; then \
+      python3 -m pip install --no-cache-dir --no-index --find-links=/tmp/wheelhouse $PKGS; \
+    else \
+      python3 -m pip install --no-cache-dir $PKGS; \
+    fi
+
+# The runtime is read-only. Without a prebuilt stdlib cache every new worker
+# recompiles asyncio and its dependencies inside the task's wall budget.
+RUN python3 -m compileall -q -j 2 -x '/(test|tests)/' /usr/local/lib/python3.12
+
+COPY docker/slb-gocacheprog.py /usr/local/bin/slb-gocacheprog
+
+RUN chmod 0755 /usr/local/bin/slb-gocacheprog \
+    && mkdir -p /opt/go-cache \
+    && env PATH="/opt/rust-stable/bin:/usr/local/go/bin:${PATH}" \
+           CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=off GOSUMDB=off \
+           GOCACHE=/tmp/go-warmup-cache \
+           GOCACHEPROG=/usr/local/bin/slb-gocacheprog \
+           SLB_GOCACHE_RW=/opt/go-cache \
+           SLB_GOCACHE_RO=/opt/go-cache \
+       go build std \
+    && rm -rf /tmp/go-warmup-cache \
+    && chmod -R a+rX /opt/go-cache
+
+ENV PATH="/opt/rust-stable/bin:/usr/local/go/bin:${PATH}" \
+    HOME=/tmp \
+    TMPDIR=/tmp \
+    CGO_ENABLED=0 \
+    GOCACHE=/tmp/go-cache \
+    GOCACHEPROG=/usr/local/bin/slb-gocacheprog \
+    SLB_GOCACHE_RO=/opt/go-cache \
+    SLB_GOCACHE_RW=/tmp/go-cache-rw \
+    GOPATH=/tmp/go \
+    GOTOOLCHAIN=local \
+    GOPROXY=off \
+    GOSUMDB=off \
+    CARGO_HOME=/tmp/cargo-home \
+    CARGO_TARGET_DIR=/tmp/cargo-target \
+    CARGO_NET_OFFLINE=true \
+    PYTHONDONTWRITEBYTECODE=1
+
+WORKDIR /workspace
+USER 65534:65534

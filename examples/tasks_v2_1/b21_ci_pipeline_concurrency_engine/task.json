@@ -1,0 +1,12 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_ci_pipeline_concurrency_engine",
+  "origin_date": "2026-11-25",
+  "family": "ci_pipeline_concurrency_engine",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "design_kernel_spec": "ci_pipeline_concurrency_engine",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

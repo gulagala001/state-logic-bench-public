@@ -1,0 +1,143 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_rows",
+        "rate_labels",
+        "priced_delivery",
+        "part_numbers",
+        "quantity_checks",
+        "typed_values",
+        "directory_chain",
+        "exclusive_delivery",
+        "capability_flags",
+        "identifier_length",
+        "async_lookup",
+        "linked_route",
+        "link_default"
+      ],
+      "properties": {
+        "manifest_rows": {
+          "$ref": "#/$defs/prediction"
+        },
+        "rate_labels": {
+          "$ref": "#/$defs/prediction"
+        },
+        "priced_delivery": {
+          "$ref": "#/$defs/prediction"
+        },
+        "part_numbers": {
+          "$ref": "#/$defs/prediction"
+        },
+        "quantity_checks": {
+          "$ref": "#/$defs/prediction"
+        },
+        "typed_values": {
+          "$ref": "#/$defs/prediction"
+        },
+        "directory_chain": {
+          "$ref": "#/$defs/prediction"
+        },
+        "exclusive_delivery": {
+          "$ref": "#/$defs/prediction"
+        },
+        "capability_flags": {
+          "$ref": "#/$defs/prediction"
+        },
+        "identifier_length": {
+          "$ref": "#/$defs/prediction"
+        },
+        "async_lookup": {
+          "$ref": "#/$defs/prediction"
+        },
+        "linked_route": {
+          "$ref": "#/$defs/prediction"
+        },
+        "link_default": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "slb-tests/slb-a1-repro.test.ts"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "CUSTOM_UNITS",
+            "MIN_ID",
+            "MIN_UNITS",
+            "OK",
+            "OK_CYCLE",
+            "OK_FALLBACK",
+            "OK_NORMALIZED",
+            "OK_OTHER",
+            "TYPE_COST",
+            "TYPE_PART_DOT_NO",
+            "TYPE_ROWS_1_META_COUNT__TYPE_ROWS_1_META_NOTE",
+            "TYPE_STAMP",
+            "TYPE_START_ID",
+            "TYPE_VALUE",
+            "U_ROOT_1x1",
+            "U_ROOT_1x1__INNER_2",
+            "U_ROOT_1x1__TYPE_COST",
+            "U_ROOT_1x1__U_NEXT_1x1__U_NEXT_NEXT_1x1",
+            "U_ROOT_1x1x1",
+            "U_ROOT_1x2",
+            "U_ROOT_2x1",
+            "U_ROOT_2x2",
+            "U_ROOT_2x2__INNER_2",
+            "U_ROOT_2x2__INNER_6",
+            "U_ROOT_2x2x2__TYPE_STAMP",
+            "U_ROOT_3x3x3",
+            "U_ROOT__MIN_UNITS__OR__CUSTOM_UNITS",
+            "U_ROOT__TYPE_NUMBER_PART_DOT_NO__OR__TYPE_NUMBER_PART_NO",
+            "U_ROOT__TYPE_STRING_VALUE__OR__TYPE_STRING_VALUE__OR__TYPE_NUMBER_VALUE",
+            "U_ROWS_1_1x1x1__TYPE_ROWS_1_META_COUNT__TYPE_ROWS_1_META_NOTE",
+            "U_ROWS_1_2x2x2",
+            "U_ROWS_1_3x3x3",
+            "X_ROOT_0x1"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

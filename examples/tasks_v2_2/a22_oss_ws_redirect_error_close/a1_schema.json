@@ -1,0 +1,200 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ws_to_wss",
+        "https_location",
+        "later_incompatible_hop",
+        "initial_incompatible_agent",
+        "same_protocol_redirect",
+        "redirects_disabled",
+        "redirect_limit_exceeded",
+        "unsupported_redirect_scheme"
+      ],
+      "properties": {
+        "ws_to_wss": {
+          "$ref": "#/$defs/prediction"
+        },
+        "https_location": {
+          "$ref": "#/$defs/prediction"
+        },
+        "later_incompatible_hop": {
+          "$ref": "#/$defs/prediction"
+        },
+        "initial_incompatible_agent": {
+          "$ref": "#/$defs/prediction"
+        },
+        "same_protocol_redirect": {
+          "$ref": "#/$defs/prediction"
+        },
+        "redirects_disabled": {
+          "$ref": "#/$defs/prediction"
+        },
+        "redirect_limit_exceeded": {
+          "$ref": "#/$defs/prediction"
+        },
+        "unsupported_redirect_scheme": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "client_handshake_lifecycle"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "not_started",
+              "first_request_setup",
+              "handshake_pending",
+              "redirect_request_setup",
+              "constructor_threw",
+              "escaped_exception",
+              "open",
+              "closing",
+              "closed"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "redirect_setup_failure_closes_the_client",
+            "first_request_setup_failure_is_synchronous",
+            "redirect_limit_is_enforced",
+            "only_a_successful_upgrade_opens_the_client"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "OPENS_ECHOES_AND_CLOSES",
+            "PROTOCOL_ERROR_THEN_CLOSED",
+            "REDIRECT_SYNTAX_ERROR_THEN_CLOSED",
+            "INITIAL_PROTOCOL_ERROR_THROWN",
+            "REDIRECT_LIMIT_ERROR_THEN_CLOSED",
+            "UNCAUGHT_PROTOCOL_ERROR_STILL_CONNECTING",
+            "UNEXPECTED_302_THEN_CLOSED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "not_started",
+            "first_request_setup",
+            "handshake_pending",
+            "redirect_request_setup",
+            "constructor_threw",
+            "escaped_exception",
+            "open",
+            "closing",
+            "closed"
+          ]
+        },
+        "event": {
+          "enum": [
+            "begin_construction",
+            "request_created",
+            "request_creation_throws",
+            "follow_redirect",
+            "target_url_rejected",
+            "refuse_redirect",
+            "redirect_limit_exceeded",
+            "upgrade_accepted",
+            "close_requested",
+            "finalize_close"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "not_started",
+            "first_request_setup",
+            "handshake_pending",
+            "redirect_request_setup",
+            "constructor_threw",
+            "escaped_exception",
+            "open",
+            "closing",
+            "closed"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

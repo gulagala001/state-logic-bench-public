@@ -1,0 +1,18 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c23_ts_collab_workspace_sync_gateway",
+  "language": "typescript",
+  "origin_date": "2026-11-27",
+  "family": "collab_workspace_sync",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "program_service_spec": "ts_collab_sync_gateway",
+  "required_profiles": [
+    "functional",
+    "concurrent",
+    "crash_recovery"
+  ],
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

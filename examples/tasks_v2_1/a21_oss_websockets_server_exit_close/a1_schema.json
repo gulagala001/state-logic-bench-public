@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sync_stop_open",
+        "sync_context_exit_open",
+        "sync_pending_upgrade",
+        "sync_wait_for_handler",
+        "sync_empty_stop",
+        "sync_peer_close",
+        "async_stop_open",
+        "async_pending_upgrade",
+        "async_wait_for_handler",
+        "async_listener_only"
+      ],
+      "properties": {
+        "sync_stop_open": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sync_context_exit_open": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sync_pending_upgrade": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sync_wait_for_handler": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sync_empty_stop": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sync_peer_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "async_stop_open": {
+          "$ref": "#/$defs/prediction"
+        },
+        "async_pending_upgrade": {
+          "$ref": "#/$defs/prediction"
+        },
+        "async_wait_for_handler": {
+          "$ref": "#/$defs/prediction"
+        },
+        "async_listener_only": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "websocket_server_connection"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "LISTENING_UPGRADE_PENDING",
+              "STOPPED_UPGRADE_PENDING",
+              "UPGRADE_REJECTED",
+              "LISTENING_OPEN",
+              "STOPPED_OPEN",
+              "STOPPED_CLOSING",
+              "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+              "STOPPED_WIRE_CLOSED_WAITING",
+              "RETURNED_EARLY_HANDLER_RUNNING",
+              "SHUTDOWN_COMPLETE"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "DEFAULT_SHUTDOWN_DRAINS_CONNECTIONS_AND_HANDLERS",
+            "LISTENER_ONLY_STOP_PRESERVES_ESTABLISHED_SESSIONS",
+            "PEER_CLOSE_CAN_COMPLETE_WHILE_LISTENING"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "DRAINED_AFTER_PEER_CLOSE",
+            "GOING_AWAY_HANDSHAKE",
+            "LISTENER_STOPPED",
+            "OPEN_AFTER_STOP",
+            "PEER_CLOSE_HANDSHAKE",
+            "RETURNED_WITH_HANDLER_RUNNING",
+            "UPGRADE_ACCEPTED",
+            "UPGRADE_REJECTED_503",
+            "WAITED_FOR_HANDLER"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "LISTENING_UPGRADE_PENDING",
+            "STOPPED_UPGRADE_PENDING",
+            "UPGRADE_REJECTED",
+            "LISTENING_OPEN",
+            "STOPPED_OPEN",
+            "STOPPED_CLOSING",
+            "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+            "STOPPED_WIRE_CLOSED_WAITING",
+            "RETURNED_EARLY_HANDLER_RUNNING",
+            "SHUTDOWN_COMPLETE"
+          ]
+        },
+        "event": {
+          "enum": [
+            "finish_default_upgrade_while_listening",
+            "sync_default_stop",
+            "async_default_stop",
+            "sync_finish_default_upgrade",
+            "async_finish_default_upgrade",
+            "async_listener_only_stop",
+            "acknowledge_server_close",
+            "peer_closes_normally",
+            "peer_closes_during_async_drain",
+            "handler_returns"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "LISTENING_UPGRADE_PENDING",
+            "STOPPED_UPGRADE_PENDING",
+            "UPGRADE_REJECTED",
+            "LISTENING_OPEN",
+            "STOPPED_OPEN",
+            "STOPPED_CLOSING",
+            "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+            "STOPPED_WIRE_CLOSED_WAITING",
+            "RETURNED_EARLY_HANDLER_RUNNING",
+            "SHUTDOWN_COMPLETE"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

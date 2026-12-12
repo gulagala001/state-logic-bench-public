@@ -1,0 +1,373 @@
+{
+  "scenarios": {
+    "memory_expired_lease": {
+      "base_outcome": "EXPIRED_LEASE_RETAINED",
+      "fixed_outcome": "LEASE_CLEARED",
+      "violates_contract": true
+    },
+    "sqlite_expired_lease": {
+      "base_outcome": "EXPIRED_LEASE_RETAINED",
+      "fixed_outcome": "LEASE_CLEARED",
+      "violates_contract": true
+    },
+    "sqlite_next_run_after_crash": {
+      "base_outcome": "LATER_SCHEDULE_IS_NEXT",
+      "fixed_outcome": "ORPHAN_IS_NEXT",
+      "violates_contract": true
+    },
+    "memory_recovery_notification": {
+      "base_outcome": "NO_SCHEDULE_UPDATE",
+      "fixed_outcome": "SCHEDULE_UPDATE_PUBLISHED",
+      "violates_contract": true
+    },
+    "sqlite_live_lease": {
+      "base_outcome": "ACTIVE_LEASE_RETAINED",
+      "fixed_outcome": "ACTIVE_LEASE_RETAINED",
+      "violates_contract": false
+    },
+    "memory_expired_job": {
+      "base_outcome": "ABANDONED_JOB_RELEASED",
+      "fixed_outcome": "ABANDONED_JOB_RELEASED",
+      "violates_contract": false
+    },
+    "sqlite_finished_without_jobs": {
+      "base_outcome": "FINISHED_SCHEDULE_REMOVED",
+      "fixed_outcome": "FINISHED_SCHEDULE_REMOVED",
+      "violates_contract": false
+    },
+    "memory_finished_with_job": {
+      "base_outcome": "FINISHED_SCHEDULE_RETAINED",
+      "fixed_outcome": "FINISHED_SCHEDULE_RETAINED",
+      "violates_contract": false
+    },
+    "sqlite_paused_next_run": {
+      "base_outcome": "PAUSED_SCHEDULE_SKIPPED",
+      "fixed_outcome": "PAUSED_SCHEDULE_SKIPPED",
+      "violates_contract": false
+    },
+    "sqlite_restart": {
+      "base_outcome": "ORPHAN_DID_NOT_FIRE",
+      "fixed_outcome": "ORPHAN_FIRED_ON_RESTART",
+      "violates_contract": true
+    }
+  },
+  "state_carriers": {
+    "schedule_owner": [
+      "Schedule.acquired_by",
+      "acquired_by",
+      "schedule.acquired_by",
+      "self.acquired_by",
+      "schedules.acquired_by",
+      "self._schedules.acquired_by",
+      "apscheduler._structures.Schedule.acquired_by",
+      "_structures.Schedule.acquired_by",
+      "src.apscheduler._structures.Schedule.acquired_by",
+      "apscheduler._structures.acquired_by",
+      "_structures.acquired_by",
+      "apscheduler/_structures.py::Schedule.acquired_by",
+      "_structures.py::Schedule.acquired_by",
+      "src/apscheduler/_structures.py::Schedule.acquired_by",
+      "apscheduler.Schedule.acquired_by",
+      "apscheduler.datastores.memory.Schedule.acquired_by",
+      "_t_schedules.c.acquired_by",
+      "self._t_schedules.c.acquired_by",
+      "SQLAlchemyDataStore._t_schedules.c.acquired_by",
+      "apscheduler.datastores.sqlalchemy.SQLAlchemyDataStore._t_schedules.c.acquired_by",
+      "src/apscheduler/datastores/sqlalchemy.py::SQLAlchemyDataStore._t_schedules.c.acquired_by",
+      "apscheduler/_structures.py.Schedule.acquired_by",
+      "_structures.py.Schedule.acquired_by",
+      "src/apscheduler/_structures.py.Schedule.acquired_by",
+      "src/apscheduler/datastores/sqlalchemy.py.SQLAlchemyDataStore._t_schedules.c.acquired_by"
+    ],
+    "schedule_lease_deadline": [
+      "Schedule.acquired_until",
+      "acquired_until",
+      "schedule.acquired_until",
+      "self.acquired_until",
+      "schedules.acquired_until",
+      "self._schedules.acquired_until",
+      "apscheduler._structures.Schedule.acquired_until",
+      "_structures.Schedule.acquired_until",
+      "src.apscheduler._structures.Schedule.acquired_until",
+      "apscheduler._structures.acquired_until",
+      "_structures.acquired_until",
+      "apscheduler/_structures.py::Schedule.acquired_until",
+      "_structures.py::Schedule.acquired_until",
+      "src/apscheduler/_structures.py::Schedule.acquired_until",
+      "apscheduler.Schedule.acquired_until",
+      "apscheduler.datastores.memory.Schedule.acquired_until",
+      "_t_schedules.c.acquired_until",
+      "self._t_schedules.c.acquired_until",
+      "SQLAlchemyDataStore._t_schedules.c.acquired_until",
+      "apscheduler.datastores.sqlalchemy.SQLAlchemyDataStore._t_schedules.c.acquired_until",
+      "src/apscheduler/datastores/sqlalchemy.py::SQLAlchemyDataStore._t_schedules.c.acquired_until",
+      "apscheduler/_structures.py.Schedule.acquired_until",
+      "_structures.py.Schedule.acquired_until",
+      "src/apscheduler/_structures.py.Schedule.acquired_until",
+      "src/apscheduler/datastores/sqlalchemy.py.SQLAlchemyDataStore._t_schedules.c.acquired_until"
+    ]
+  },
+  "affected_entrypoints": {
+    "memory_housekeeping": [
+      "apscheduler.datastores.memory.MemoryDataStore.cleanup",
+      "MemoryDataStore.cleanup",
+      "memory.MemoryDataStore.cleanup",
+      "datastores.memory.MemoryDataStore.cleanup",
+      "src.apscheduler.datastores.memory.MemoryDataStore.cleanup",
+      "apscheduler.datastores.memory.cleanup",
+      "datastores.memory.cleanup",
+      "memory.cleanup",
+      "apscheduler/datastores/memory.py::MemoryDataStore.cleanup",
+      "datastores/memory.py::MemoryDataStore.cleanup",
+      "memory.py::MemoryDataStore.cleanup",
+      "src/apscheduler/datastores/memory.py::MemoryDataStore.cleanup",
+      "apscheduler/datastores/memory.py.MemoryDataStore.cleanup",
+      "datastores/memory.py.MemoryDataStore.cleanup",
+      "memory.py.MemoryDataStore.cleanup",
+      "src/apscheduler/datastores/memory.py.MemoryDataStore.cleanup",
+      "apscheduler/datastores/memory.py::cleanup",
+      "datastores/memory.py::cleanup",
+      "memory.py::cleanup",
+      "src/apscheduler/datastores/memory.py::cleanup"
+    ],
+    "sql_housekeeping": [
+      "apscheduler.datastores.sqlalchemy.SQLAlchemyDataStore.cleanup",
+      "SQLAlchemyDataStore.cleanup",
+      "sqlalchemy.SQLAlchemyDataStore.cleanup",
+      "datastores.sqlalchemy.SQLAlchemyDataStore.cleanup",
+      "src.apscheduler.datastores.sqlalchemy.SQLAlchemyDataStore.cleanup",
+      "apscheduler.datastores.sqlalchemy.cleanup",
+      "datastores.sqlalchemy.cleanup",
+      "sqlalchemy.cleanup",
+      "apscheduler/datastores/sqlalchemy.py::SQLAlchemyDataStore.cleanup",
+      "datastores/sqlalchemy.py::SQLAlchemyDataStore.cleanup",
+      "sqlalchemy.py::SQLAlchemyDataStore.cleanup",
+      "src/apscheduler/datastores/sqlalchemy.py::SQLAlchemyDataStore.cleanup",
+      "apscheduler/datastores/sqlalchemy.py.SQLAlchemyDataStore.cleanup",
+      "datastores/sqlalchemy.py.SQLAlchemyDataStore.cleanup",
+      "sqlalchemy.py.SQLAlchemyDataStore.cleanup",
+      "src/apscheduler/datastores/sqlalchemy.py.SQLAlchemyDataStore.cleanup",
+      "apscheduler/datastores/sqlalchemy.py::cleanup",
+      "datastores/sqlalchemy.py::cleanup",
+      "sqlalchemy.py::cleanup",
+      "src/apscheduler/datastores/sqlalchemy.py::cleanup"
+    ],
+    "datastore_housekeeping": [
+      "apscheduler.abc.DataStore.cleanup",
+      "DataStore.cleanup",
+      "abc.DataStore.cleanup",
+      "src.apscheduler.abc.DataStore.cleanup",
+      "apscheduler.abc.cleanup",
+      "abc.cleanup",
+      "apscheduler/abc.py::DataStore.cleanup",
+      "abc.py::DataStore.cleanup",
+      "src/apscheduler/abc.py::DataStore.cleanup",
+      "apscheduler.datastores.mongodb.MongoDBDataStore.cleanup",
+      "MongoDBDataStore.cleanup",
+      "mongodb.MongoDBDataStore.cleanup",
+      "datastores.mongodb.MongoDBDataStore.cleanup",
+      "src.apscheduler.datastores.mongodb.MongoDBDataStore.cleanup",
+      "apscheduler.datastores.mongodb.cleanup",
+      "datastores.mongodb.cleanup",
+      "mongodb.cleanup",
+      "apscheduler/datastores/mongodb.py::MongoDBDataStore.cleanup",
+      "datastores/mongodb.py::MongoDBDataStore.cleanup",
+      "mongodb.py::MongoDBDataStore.cleanup",
+      "src/apscheduler/datastores/mongodb.py::MongoDBDataStore.cleanup",
+      "apscheduler/abc.py.DataStore.cleanup",
+      "abc.py.DataStore.cleanup",
+      "src/apscheduler/abc.py.DataStore.cleanup",
+      "apscheduler/datastores/mongodb.py.MongoDBDataStore.cleanup",
+      "datastores/mongodb.py.MongoDBDataStore.cleanup",
+      "mongodb.py.MongoDBDataStore.cleanup",
+      "src/apscheduler/datastores/mongodb.py.MongoDBDataStore.cleanup",
+      "apscheduler/abc.py::cleanup",
+      "abc.py::cleanup",
+      "src/apscheduler/abc.py::cleanup",
+      "apscheduler/datastores/mongodb.py::cleanup",
+      "datastores/mongodb.py::cleanup",
+      "mongodb.py::cleanup",
+      "src/apscheduler/datastores/mongodb.py::cleanup"
+    ],
+    "schedule_wakeup": [
+      "get_next_schedule_run_time",
+      "_process_schedules",
+      "apscheduler.datastores.sqlalchemy.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "SQLAlchemyDataStore.get_next_schedule_run_time",
+      "sqlalchemy.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "datastores.sqlalchemy.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "src.apscheduler.datastores.sqlalchemy.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "apscheduler.datastores.sqlalchemy.get_next_schedule_run_time",
+      "datastores.sqlalchemy.get_next_schedule_run_time",
+      "sqlalchemy.get_next_schedule_run_time",
+      "apscheduler/datastores/sqlalchemy.py::SQLAlchemyDataStore.get_next_schedule_run_time",
+      "datastores/sqlalchemy.py::SQLAlchemyDataStore.get_next_schedule_run_time",
+      "sqlalchemy.py::SQLAlchemyDataStore.get_next_schedule_run_time",
+      "src/apscheduler/datastores/sqlalchemy.py::SQLAlchemyDataStore.get_next_schedule_run_time",
+      "apscheduler.datastores.mongodb.MongoDBDataStore.get_next_schedule_run_time",
+      "MongoDBDataStore.get_next_schedule_run_time",
+      "mongodb.MongoDBDataStore.get_next_schedule_run_time",
+      "datastores.mongodb.MongoDBDataStore.get_next_schedule_run_time",
+      "src.apscheduler.datastores.mongodb.MongoDBDataStore.get_next_schedule_run_time",
+      "apscheduler.datastores.mongodb.get_next_schedule_run_time",
+      "datastores.mongodb.get_next_schedule_run_time",
+      "mongodb.get_next_schedule_run_time",
+      "apscheduler/datastores/mongodb.py::MongoDBDataStore.get_next_schedule_run_time",
+      "datastores/mongodb.py::MongoDBDataStore.get_next_schedule_run_time",
+      "mongodb.py::MongoDBDataStore.get_next_schedule_run_time",
+      "src/apscheduler/datastores/mongodb.py::MongoDBDataStore.get_next_schedule_run_time",
+      "apscheduler.abc.DataStore.get_next_schedule_run_time",
+      "DataStore.get_next_schedule_run_time",
+      "abc.DataStore.get_next_schedule_run_time",
+      "src.apscheduler.abc.DataStore.get_next_schedule_run_time",
+      "apscheduler.abc.get_next_schedule_run_time",
+      "abc.get_next_schedule_run_time",
+      "apscheduler/abc.py::DataStore.get_next_schedule_run_time",
+      "abc.py::DataStore.get_next_schedule_run_time",
+      "src/apscheduler/abc.py::DataStore.get_next_schedule_run_time",
+      "apscheduler._schedulers.async_.AsyncScheduler._process_schedules",
+      "AsyncScheduler._process_schedules",
+      "async_.AsyncScheduler._process_schedules",
+      "_schedulers.async_.AsyncScheduler._process_schedules",
+      "src.apscheduler._schedulers.async_.AsyncScheduler._process_schedules",
+      "apscheduler._schedulers.async_._process_schedules",
+      "_schedulers.async_._process_schedules",
+      "async_._process_schedules",
+      "apscheduler/_schedulers/async_.py::AsyncScheduler._process_schedules",
+      "_schedulers/async_.py::AsyncScheduler._process_schedules",
+      "async_.py::AsyncScheduler._process_schedules",
+      "src/apscheduler/_schedulers/async_.py::AsyncScheduler._process_schedules",
+      "apscheduler.AsyncScheduler._process_schedules",
+      "apscheduler/datastores/sqlalchemy.py.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "datastores/sqlalchemy.py.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "sqlalchemy.py.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "src/apscheduler/datastores/sqlalchemy.py.SQLAlchemyDataStore.get_next_schedule_run_time",
+      "apscheduler/datastores/mongodb.py.MongoDBDataStore.get_next_schedule_run_time",
+      "datastores/mongodb.py.MongoDBDataStore.get_next_schedule_run_time",
+      "mongodb.py.MongoDBDataStore.get_next_schedule_run_time",
+      "src/apscheduler/datastores/mongodb.py.MongoDBDataStore.get_next_schedule_run_time",
+      "apscheduler/abc.py.DataStore.get_next_schedule_run_time",
+      "abc.py.DataStore.get_next_schedule_run_time",
+      "src/apscheduler/abc.py.DataStore.get_next_schedule_run_time",
+      "apscheduler/_schedulers/async_.py.AsyncScheduler._process_schedules",
+      "_schedulers/async_.py.AsyncScheduler._process_schedules",
+      "async_.py.AsyncScheduler._process_schedules",
+      "src/apscheduler/_schedulers/async_.py.AsyncScheduler._process_schedules",
+      "apscheduler/datastores/sqlalchemy.py::get_next_schedule_run_time",
+      "datastores/sqlalchemy.py::get_next_schedule_run_time",
+      "sqlalchemy.py::get_next_schedule_run_time",
+      "src/apscheduler/datastores/sqlalchemy.py::get_next_schedule_run_time",
+      "apscheduler/datastores/mongodb.py::get_next_schedule_run_time",
+      "datastores/mongodb.py::get_next_schedule_run_time",
+      "mongodb.py::get_next_schedule_run_time",
+      "src/apscheduler/datastores/mongodb.py::get_next_schedule_run_time",
+      "apscheduler/abc.py::get_next_schedule_run_time",
+      "abc.py::get_next_schedule_run_time",
+      "src/apscheduler/abc.py::get_next_schedule_run_time",
+      "apscheduler/_schedulers/async_.py::_process_schedules",
+      "_schedulers/async_.py::_process_schedules",
+      "async_.py::_process_schedules",
+      "src/apscheduler/_schedulers/async_.py::_process_schedules"
+    ]
+  },
+  "state_machine": {
+    "entity": "schedule",
+    "required_states": [
+      "ACTIVE_UNACQUIRED",
+      "ACQUIRED_ACTIVE_LEASE",
+      "ACQUIRED_EXPIRED_LEASE",
+      "PAUSED",
+      "FINISHED",
+      "REMOVED"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "ACTIVE_UNACQUIRED",
+        "event": "acquire_schedules",
+        "to_state": "ACQUIRED_ACTIVE_LEASE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACQUIRED_ACTIVE_LEASE",
+        "event": "release_schedules",
+        "to_state": "ACTIVE_UNACQUIRED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACQUIRED_ACTIVE_LEASE",
+        "event": "scheduler_crash",
+        "to_state": "ACQUIRED_ACTIVE_LEASE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACQUIRED_ACTIVE_LEASE",
+        "event": "lease_expires",
+        "to_state": "ACQUIRED_EXPIRED_LEASE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACQUIRED_EXPIRED_LEASE",
+        "event": "acquire_schedules",
+        "to_state": "ACQUIRED_ACTIVE_LEASE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACTIVE_UNACQUIRED",
+        "event": "pause_schedule",
+        "to_state": "PAUSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PAUSED",
+        "event": "unpause_schedule",
+        "to_state": "ACTIVE_UNACQUIRED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACQUIRED_ACTIVE_LEASE",
+        "event": "release_schedules",
+        "to_state": "FINISHED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "FINISHED",
+        "event": "cleanup",
+        "to_state": "REMOVED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "FINISHED",
+        "event": "cleanup",
+        "to_state": "FINISHED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACQUIRED_EXPIRED_LEASE",
+        "event": "cleanup",
+        "to_state": "ACTIVE_UNACQUIRED",
+        "status": "missing_recovery"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "ACQUIRED_EXPIRED_LEASE",
+        "event": "cleanup",
+        "to_state": "ACTIVE_UNACQUIRED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ACQUIRED_ACTIVE_LEASE",
+        "event": "cleanup",
+        "to_state": "ACTIVE_UNACQUIRED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PAUSED",
+        "event": "acquire_schedules",
+        "to_state": "ACQUIRED_ACTIVE_LEASE",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "EXPIRED_SCHEDULE_LEASE_RECOVERED_ON_CLEANUP"
+  }
+}

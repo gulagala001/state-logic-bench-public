@@ -1,0 +1,52 @@
+diff --git a/zstd/encoder.go b/zstd/encoder.go
+index b810b08ae2ce3536f13d4499e5461fdcae57df66..4a5ecd2f294f67d23bd7533d119a6b319ed4cb5e 100644
+--- a/zstd/encoder.go
++++ b/zstd/encoder.go
+@@ -526,22 +526,20 @@ func (e *Encoder) Flush() error {
+ 	if e.o.concurrentBlocks {
+ 		return e.flushJobs()
+ 	}
++	var err error
+ 	if len(s.filling) > 0 {
+-		err := e.nextBlock(false)
+-		if err != nil {
+-			if errors.Is(s.err, ErrEncoderClosed) {
+-				return nil
+-			}
+-			return err
+-		}
++		err = e.nextBlock(false)
+ 	}
+ 	s.wg.Wait()
+ 	s.wWg.Wait()
+-	if s.err != nil {
++	if err == nil {
++		err = s.err
++	}
++	if err != nil {
+ 		if errors.Is(s.err, ErrEncoderClosed) {
+ 			return nil
+ 		}
+-		return s.err
++		return err
+ 	}
+ 	return s.writeErr
+ }
+@@ -579,6 +577,8 @@ func (e *Encoder) Close() error {
+ 	}
+ 
+ 	err := e.nextBlock(true)
++	s.wg.Wait()
++	s.wWg.Wait()
+ 	if err != nil {
+ 		if errors.Is(s.err, ErrEncoderClosed) {
+ 			return nil
+@@ -597,8 +597,6 @@ func (e *Encoder) Close() error {
+ 		}
+ 		return s.err
+ 	}
+-	s.wg.Wait()
+-	s.wWg.Wait()
+ 
+ 	if s.err != nil {
+ 		return s.err

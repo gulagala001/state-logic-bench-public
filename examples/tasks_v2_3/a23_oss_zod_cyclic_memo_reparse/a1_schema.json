@@ -1,0 +1,196 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "caught_field_failure",
+        "narrow_union_option",
+        "caught_async_check_failure",
+        "wrapped_three_node_cycle",
+        "valid_cycle_reused",
+        "fallback_only",
+        "shared_field_failure",
+        "concurrent_field_failure"
+      ],
+      "properties": {
+        "caught_field_failure": {
+          "$ref": "#/$defs/prediction"
+        },
+        "narrow_union_option": {
+          "$ref": "#/$defs/prediction"
+        },
+        "caught_async_check_failure": {
+          "$ref": "#/$defs/prediction"
+        },
+        "wrapped_three_node_cycle": {
+          "$ref": "#/$defs/prediction"
+        },
+        "valid_cycle_reused": {
+          "$ref": "#/$defs/prediction"
+        },
+        "fallback_only": {
+          "$ref": "#/$defs/prediction"
+        },
+        "shared_field_failure": {
+          "$ref": "#/$defs/prediction"
+        },
+        "concurrent_field_failure": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "Per-parse recursive schema and input object pair"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "UNSEEN",
+              "IN_PROGRESS",
+              "ASYNC_PENDING",
+              "CYCLE_SKIPPED",
+              "CLEAN_PROVISIONAL",
+              "CLEAN_REUSABLE",
+              "ISSUES_RECORDED",
+              "STALE"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "CLEAN_REUSE_REQUIRES_SKIPPED_VISITS_TO_SUCCEED",
+            "EVERY_ERROR_MUST_ESCAPE_CATCH",
+            "SHARED_OUTPUTS_MUST_BE_COPIED",
+            "EVERY_PENDING_LOOKUP_MUST_WAIT"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "ACCEPT",
+            "REJECT_AT_EXPECTED_PATHS",
+            "REJECT",
+            "ACCEPT_WITH_SHARED_CYCLE",
+            "ACCEPT_FALLBACK"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "UNSEEN",
+            "IN_PROGRESS",
+            "ASYNC_PENDING",
+            "CYCLE_SKIPPED",
+            "CLEAN_PROVISIONAL",
+            "CLEAN_REUSABLE",
+            "ISSUES_RECORDED",
+            "STALE"
+          ]
+        },
+        "event": {
+          "enum": [
+            "ALLOCATE_OUTPUT",
+            "CLOSE_THROUGH_OPEN_ANCESTOR",
+            "SUSPEND_CONTAINER_PARSE",
+            "NONCYCLIC_SHARED_LOOKUP_WAITS",
+            "SETTLE_WITH_ISSUES",
+            "FINISH_WITH_FIELD_ISSUES",
+            "FINISH_CLEAN_WITHOUT_SKIP",
+            "FINISH_LOCALLY_CLEAN",
+            "ALL_SKIPPED_VISITS_SUCCEED",
+            "SKIPPED_VISIT_FAILED",
+            "REVISIT_INPUT"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "UNSEEN",
+            "IN_PROGRESS",
+            "ASYNC_PENDING",
+            "CYCLE_SKIPPED",
+            "CLEAN_PROVISIONAL",
+            "CLEAN_REUSABLE",
+            "ISSUES_RECORDED",
+            "STALE"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

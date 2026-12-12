@@ -1,0 +1,66 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_websockets_server_exit_close",
+  "origin_date": "2026-07-18",
+  "family": "oss_websockets_server_exit_close",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "7d6d76fb10ffc6240dfc3ba5b7a40ca7b7e2fbd2",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "python-websockets/websockets",
+    "upstream_pr": 1736,
+    "upstream_url": "https://github.com/python-websockets/websockets/pull/1736",
+    "upstream_issue": 1488,
+    "upstream_issue_url": "https://github.com/python-websockets/websockets/issues/1488",
+    "merge_commit": "3df83f32a02f0e8b7d181e41e7c8fb7ba485be59",
+    "license": "BSD-3-Clause"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_shutdown_sends_going_away_and_unblocks_receive",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_context_exit_closes_every_open_client",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_shutdown_rejects_a_pending_upgrade",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_shutdown_waits_for_handler_after_wire_close",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_shutdown_supports_restart_code_and_reason",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_listener_only_stop_drains_without_closing_clients",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_close_timeout_handles_client_that_never_acknowledges"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_empty_shutdown_is_idempotent_and_stops_listening",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_echo_and_client_initiated_close",
+      "tests/test_slb_websockets_server_exit_close.py::test_threaded_application_rejection_is_unchanged",
+      "tests/test_slb_websockets_server_exit_close.py::test_asyncio_close_drains_open_connection_and_waits_for_cleanup",
+      "tests/test_slb_websockets_server_exit_close.py::test_asyncio_shutdown_rejects_an_upgrade_pending_at_stop",
+      "tests/test_slb_websockets_server_exit_close.py::test_asyncio_listener_only_stop_preserves_live_session"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload",
+      "-W",
+      "ignore:Unknown config option:pytest.PytestConfigWarning"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

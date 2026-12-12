@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "go",
+  "task_id": "b31_go_incremental_build_graph",
+  "origin_date": "2026-12-12",
+  "family": "incremental_build_graph",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "design_kernel_spec": "v31_go_incremental_build_graph",
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

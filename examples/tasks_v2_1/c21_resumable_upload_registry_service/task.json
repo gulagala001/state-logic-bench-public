@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_http_sqlite",
+  "track": "C",
+  "task_id": "c21_resumable_upload_registry_service",
+  "origin_date": "2026-11-26",
+  "family": "resumable_upload_registry_service",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "http_service_spec": "resumable_upload_registry_service",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

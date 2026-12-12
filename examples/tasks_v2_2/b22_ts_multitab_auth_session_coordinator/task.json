@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "typescript",
+  "task_id": "b22_ts_multitab_auth_session_coordinator",
+  "origin_date": "2026-11-26",
+  "family": "ts_multitab_auth_session_coordinator",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "ts_multitab_auth_session_coordinator",
+  "max_wall_seconds": 45.0,
+  "private_anchor": false
+}

@@ -1,0 +1,63 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_tornado_tcpclient_cancel_leak",
+  "origin_date": "2026-11-06",
+  "family": "oss_tornado_tcpclient_cancel_leak",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "159ea61d48de482a27f35282d5ea1d8ef4e8fb6f",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "tornadoweb/tornado",
+    "upstream_pr": 3800,
+    "upstream_url": "https://github.com/tornadoweb/tornado/pull/3800",
+    "merge_commit": "3ab3a34ec4fe2164fe7269f3ace051b67621482e",
+    "license": "Apache-2.0"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tcp_cancel_at_completion_peer_reads_eof",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tcp_cancel_at_completion_with_deadline",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_multi_address_fallback_cancel_at_winner_completion",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_happy_eyeballs_cancel_closes_winner_and_loser",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tls_cancel_at_handshake_completion[no_deadline]",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tls_cancel_at_handshake_completion[deadline]"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tcp_cancel_while_connection_is_pending",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tcp_connection_refused",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tls_timeout_with_unresponsive_peer",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tcp_round_trip",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_close_client_preserves_returned_stream",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tcp_falls_back_to_second_address",
+      "tests/test_slb_tcpclient_cancel_leak.py::test_tls_round_trip"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload",
+      "--tb=short"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

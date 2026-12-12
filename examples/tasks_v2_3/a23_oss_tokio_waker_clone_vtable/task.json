@@ -1,0 +1,77 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "rust",
+  "task_id": "a23_oss_tokio_waker_clone_vtable",
+  "origin_date": "2026-11-26",
+  "family": "oss_tokio_waker_clone_vtable",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "c675a0c62a125c3d7b17ac59e71ab97a139d0441",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "tokio-rs/tokio",
+    "upstream_pr": 8819,
+    "upstream_title": "Ensure that `Waker::clone()` returns the same vtable as the original waker for `block_on` and `JoinSet`",
+    "upstream_url": "https://github.com/tokio-rs/tokio/pull/8819",
+    "merged_at": "2026-11-26T12:55:46Z",
+    "base_commit": "854013a8cb7d1397e9d037315592dc1d2d55187d",
+    "merge_commit": "97c2e8512a6334636b292f13a0759f40eee5b1c6",
+    "license": "MIT",
+    "license_paths": [
+      "LICENSE",
+      "tokio/LICENSE"
+    ],
+    "production_files": [
+      "tokio/src/runtime/scheduler/current_thread/mod.rs",
+      "tokio/src/util/idle_notified_set.rs",
+      "tokio/src/util/mod.rs",
+      "tokio/src/util/wake.rs"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "f2p_tests": [
+      "tokio/tests/slb_waker_clone_vtable.rs::block_on_context_matches_its_initial_clone",
+      "tokio/tests/slb_waker_clone_vtable.rs::block_on_reuses_saved_waiter_across_polls",
+      "tokio/tests/slb_waker_clone_vtable.rs::join_entry_context_recognizes_owned_waker_on_both_polls"
+    ],
+    "p2p_tests": [
+      "tokio/tests/slb_waker_clone_vtable.rs::owned_waker_resumes_block_on_from_another_thread",
+      "tokio/tests/slb_waker_clone_vtable.rs::aborting_pending_join_set_task_delivers_cancellation",
+      "tokio/tests/slb_waker_clone_vtable.rs::concurrent_join_set_completions_are_delivered_exactly_once"
+    ],
+    "test_command": [
+      "cargo",
+      "test",
+      "--release",
+      "--locked",
+      "--offline",
+      "--no-default-features",
+      "--features",
+      "rt",
+      "--manifest-path",
+      "slb-offline/Cargo.toml",
+      "--test",
+      "slb_waker_clone_vtable"
+    ],
+    "budget": {
+      "test_deadline_seconds": 50.0,
+      "max_wall_seconds": 110.0
+    }
+  }
+}

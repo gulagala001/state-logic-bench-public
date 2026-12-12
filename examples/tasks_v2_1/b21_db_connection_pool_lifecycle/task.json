@@ -1,0 +1,11 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_db_connection_pool_lifecycle",
+  "origin_date": "2026-11-26",
+  "family": "db_connection_pool_lifecycle",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "design_kernel_spec": "db_connection_pool_lifecycle",
+  "max_wall_seconds": 60.0
+}

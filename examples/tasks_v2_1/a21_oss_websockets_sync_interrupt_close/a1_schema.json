@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opening_timeout",
+        "silent_peer_close",
+        "peer_close_without_eof",
+        "write_failure",
+        "text_round_trip",
+        "unexpected_peer_eof",
+        "ping_pong",
+        "clean_close",
+        "receive_timeout_then_message",
+        "rejected_upgrade"
+      ],
+      "properties": {
+        "opening_timeout": {
+          "$ref": "#/$defs/prediction"
+        },
+        "silent_peer_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "peer_close_without_eof": {
+          "$ref": "#/$defs/prediction"
+        },
+        "write_failure": {
+          "$ref": "#/$defs/prediction"
+        },
+        "text_round_trip": {
+          "$ref": "#/$defs/prediction"
+        },
+        "unexpected_peer_eof": {
+          "$ref": "#/$defs/prediction"
+        },
+        "ping_pong": {
+          "$ref": "#/$defs/prediction"
+        },
+        "clean_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "receive_timeout_then_message": {
+          "$ref": "#/$defs/prediction"
+        },
+        "rejected_upgrade": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "sync_websocket_connection"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "CONNECTING",
+              "OPEN",
+              "CLOSING",
+              "CLOSED_READER_PENDING",
+              "TERMINATED"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "receive_timeout_preserves_open_connection",
+            "shutdown_completes_without_peer_io",
+            "matched_pong_acknowledges_ping",
+            "clean_close_preserves_peer_code_and_reason"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "ABNORMAL_CLOSE_REPORTED",
+            "CLEAN_CLOSE_REPORTED",
+            "CLOSE_RETURNED_AND_RECEIVE_ENDED",
+            "HTTP_REJECTION_REPORTED",
+            "OPEN_TIMEOUT_REPORTED",
+            "PONG_ACKNOWLEDGED",
+            "RECEIVE_TIMED_OUT_THEN_RECOVERED",
+            "STALLED_UNTIL_PEER_EOF",
+            "TEXT_DELIVERED",
+            "WRITE_FAILURE_REPORTED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "CONNECTING",
+            "OPEN",
+            "CLOSING",
+            "CLOSED_READER_PENDING",
+            "TERMINATED"
+          ]
+        },
+        "event": {
+          "enum": [
+            "opening_accepted",
+            "opening_rejected",
+            "local_close",
+            "peer_close_frame",
+            "peer_eof",
+            "opening_timeout",
+            "write_failure",
+            "closing_timeout",
+            "shutdown_without_peer_activity"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "CONNECTING",
+            "OPEN",
+            "CLOSING",
+            "CLOSED_READER_PENDING",
+            "TERMINATED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

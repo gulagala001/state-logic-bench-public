@@ -1,0 +1,210 @@
+diff --git a/test/slb_cache_batch_rollback.test.js b/test/slb_cache_batch_rollback.test.js
+new file mode 100644
+index 0000000..309270c
+--- /dev/null
++++ b/test/slb_cache_batch_rollback.test.js
+@@ -0,0 +1,204 @@
++'use strict'
++
++const test = require('node:test')
++const assert = require('node:assert/strict')
++const { createServer } = require('node:http')
++const { caches, Request, Response } = require('..')
++
++const body = async responsePromise => (await responsePromise)?.text()
++const marker = async responsePromise => {
++  const response = await responsePromise
++  return response && [response.status, response.headers.get('x-cache-fixture')]
++}
++const keys = async handle => (await handle.keys()).map(request => request.url)
++const put = (handle, url, value) => handle.put(url, new Response(value))
++const rejectDuplicate = (handle, batch) =>
++  assert.rejects(handle.addAll(batch), { name: 'InvalidStateError' })
++
++async function fixture (t) {
++  const names = new Set()
++  const server = createServer((request, response) => {
++    // Bodyless successes exercise cache commit, not fetched-body cloning.
++    if (request.url === '/old' || request.url === '/fresh') {
++      response.writeHead(204, { 'x-cache-fixture': request.url })
++      response.end()
++      return
++    }
++    const headers = { 'content-type': 'text/plain' }
++    if (request.url === '/localized') headers.vary = 'accept-language'
++    response.writeHead(request.url === '/unavailable' ? 503 : 200, headers)
++    response.end(`from server: ${request.url}${headers.vary ? ` ${request.headers['accept-language']}` : ''}`)
++  })
++  await new Promise((resolve, reject) => {
++    server.once('error', reject)
++    server.listen(0, '127.0.0.1', resolve)
++  })
++  t.after(async () => {
++    const closed = new Promise((resolve, reject) => {
++      server.close(error => error ? reject(error) : resolve())
++    })
++    server.closeAllConnections()
++    await closed
++    for (const cacheName of names) await caches.delete(cacheName)
++  })
++  const { port } = server.address()
++  const name = suffix => `slb-cache-${port}-${suffix}`
++  return {
++    url: path => `http://127.0.0.1:${port}${path}`,
++    name,
++    open: suffix => {
++      const cacheName = name(suffix)
++      names.add(cacheName)
++      return caches.open(cacheName)
++    }
++  }
++}
++
++function cacheTest (name, run) {
++  test(name, { timeout: 5000 }, async t => run(await fixture(t)))
++}
++
++cacheTest('rejected_refresh_preserves_existing_responses_for_both_handles', async ({ open, url }) => {
++  const writer = await open('pages')
++  const reader = await open('pages')
++  const first = url('/first')
++  const second = url('/second')
++  const extra = url('/extra')
++  await put(writer, first, 'saved first')
++  await put(writer, second, 'saved second')
++  assert.equal(await body(reader.match(first)), 'saved first')
++
++  await rejectDuplicate(writer, [first, extra, first])
++
++  for (const handle of [writer, reader]) {
++    assert.deepEqual(await keys(handle), [first, second])
++    assert.equal(await body(handle.match(first)), 'saved first')
++    assert.equal(await body(handle.match(second)), 'saved second')
++    assert.equal(await handle.match(extra), undefined)
++  }
++})
++
++cacheTest('rejected_refresh_on_empty_cache_does_not_break_later_shared_writes', async ({ open, url }) => {
++  const writer = await open('empty')
++  const reader = await open('empty')
++  const duplicate = url('/duplicate')
++  const left = url('/left')
++  const right = url('/right')
++  await rejectDuplicate(writer, [duplicate, duplicate])
++  for (const handle of [writer, reader]) assert.deepEqual(await keys(handle), [])
++
++  await put(writer, left, 'original write')
++  await put(reader, right, 'peer write')
++  assert.equal(await body(reader.match(left)), 'original write')
++  assert.equal(await body(writer.match(right)), 'peer write')
++  assert.equal(await reader.delete(left), true)
++  assert.equal(await writer.match(left), undefined)
++})
++
++cacheTest('reopened_cache_and_storage_lookups_agree_after_rejection', async ({ open, name, url }) => {
++  const original = await open('pages')
++  const saved = url('/saved')
++  const subsequent = url('/subsequent')
++  await put(original, saved, 'saved response')
++  await rejectDuplicate(original, [`${saved}#one`, `${saved}#two`])
++
++  const reopened = await open('pages')
++  assert.equal(await body(original.match(saved)), 'saved response')
++  assert.equal(await body(reopened.match(saved)), 'saved response')
++  assert.equal(await body(caches.match(saved, { cacheName: name('pages') })), 'saved response')
++  assert.equal(await body(caches.match(saved)), 'saved response')
++  await put(reopened, subsequent, 'new response')
++  assert.equal(await body(original.match(subsequent)), 'new response')
++  assert.equal(await body(caches.match(subsequent, { cacheName: name('pages') })), 'new response')
++})
++
++cacheTest('late_vary_duplicate_preserves_saved_variants_and_isolates_other_name', async ({ open, url }) => {
++  const writer = await open('localized')
++  const peer = await open('localized')
++  const other = await open('other')
++  const localized = url('/localized')
++  const vary = { headers: { vary: 'accept-language' } }
++  const lang = language => new Request(localized, { headers: { 'accept-language': language } })
++  await writer.put(lang('en'), new Response('saved English', vary))
++  await writer.put(lang('fr'), new Response('saved French', vary))
++  await other.put(lang('en'), new Response('other English', vary))
++
++  await rejectDuplicate(writer, [lang('de'), lang('en'), lang('en')])
++
++  assert.equal(await body(other.match(lang('en'))), 'other English')
++  for (const handle of [writer, peer]) {
++    assert.deepEqual((await handle.keys()).map(req => req.headers.get('accept-language')), ['en', 'fr'])
++    assert.equal(await body(handle.match(lang('en'))), 'saved English')
++    assert.equal(await body(handle.match(lang('fr'))), 'saved French')
++    assert.equal(await handle.match(lang('de')), undefined)
++  }
++})
++
++cacheTest('successful_refresh_commits_replacement_and_new_entry', async ({ open, name, url }) => {
++  const writer = await open('pages')
++  const reader = await open('pages')
++  const old = url('/old')
++  const fresh = url('/fresh')
++  await put(writer, old, 'prior response')
++  assert.equal(await writer.addAll([old, fresh]), undefined)
++  for (const handle of [writer, reader, await open('pages')]) {
++    assert.deepEqual(await keys(handle), [old, fresh])
++    assert.deepEqual(await marker(handle.match(old)), [204, '/old'])
++    assert.deepEqual(await marker(handle.match(fresh)), [204, '/fresh'])
++  }
++  assert.deepEqual(await marker(caches.match(fresh, { cacheName: name('pages') })), [204, '/fresh'])
++})
++
++cacheTest('single_put_replaces_and_delete_removes', async ({ open, url }) => {
++  const handle = await open('single')
++  const item = url('/item')
++  await put(handle, item, 'before')
++  await put(handle, item, 'after')
++  assert.equal(await body(handle.match(item)), 'after')
++  assert.deepEqual(await keys(handle), [item])
++  assert.equal(await handle.delete(item), true)
++  assert.equal(await handle.match(item), undefined)
++  assert.equal(await handle.delete(item), false)
++})
++
++cacheTest('named_caches_do_not_share_entries', async ({ open, name, url }) => {
++  const north = await open('north')
++  const south = await open('south')
++  const item = url('/item')
++  await put(north, item, 'north only')
++  await put(south, item, 'south only')
++  assert.equal(await body(north.match(item)), 'north only')
++  assert.equal(await north.delete(item), true)
++  assert.equal(await caches.match(item, { cacheName: name('north') }), undefined)
++  assert.equal(await body(south.match(item)), 'south only')
++  assert.equal(await body(caches.match(item, { cacheName: name('south') })), 'south only')
++})
++
++cacheTest('failed_batch_leaves_no_partial_results_in_its_caller', async ({ open, url }) => {
++  const handle = await open('single')
++  const saved = url('/saved')
++  const extra = url('/extra')
++  await put(handle, saved, 'prior response')
++  await rejectDuplicate(handle, [saved, extra, extra])
++  assert.deepEqual(await keys(handle), [saved])
++  assert.equal(await body(handle.match(saved)), 'prior response')
++  assert.equal(await handle.match(extra), undefined)
++})
++
++cacheTest('http_rejection_preserves_old_responses_and_leaves_no_partial_batch', async ({ open, url }) => {
++  const handle = await open('pages')
++  const peer = await open('pages')
++  const saved = url('/saved')
++  const valid = url('/valid')
++  const invalid = url('/unavailable')
++  await put(handle, saved, 'prior response')
++  await assert.rejects(handle.addAll([valid, invalid]), TypeError)
++  for (const cache of [handle, peer]) {
++    assert.deepEqual(await keys(cache), [saved])
++    assert.equal(await body(cache.match(saved)), 'prior response')
++    assert.equal(await cache.match(valid), undefined)
++    assert.equal(await cache.match(invalid), undefined)
++  }
++  await put(peer, valid, 'later write')
++  assert.equal(await body(handle.match(valid)), 'later write')
++})

@@ -1,0 +1,136 @@
+diff --git a/src/apscheduler/abc.py b/src/apscheduler/abc.py
+index 34e70a078..d302f049d 100644
+--- a/src/apscheduler/abc.py
++++ b/src/apscheduler/abc.py
+@@ -402,6 +402,8 @@ async def cleanup(self) -> None:
+         * Purge expired job results (where ``expires_at`` is less or equal to the
+           current time)
+         * Release jobs with expired leases with the ``cancelled`` outcome
++        * Release schedules with expired leases, publishing a
++          :class:`~apscheduler.ScheduleUpdated` event for each of them
+         * Purge finished schedules (where ``next_run_time`` is ``None``) that have no
+           running jobs associated with them
+         """
+diff --git a/src/apscheduler/datastores/memory.py b/src/apscheduler/datastores/memory.py
+index 1c3ecccee..bc53ea9a5 100644
+--- a/src/apscheduler/datastores/memory.py
++++ b/src/apscheduler/datastores/memory.py
+@@ -376,6 +376,18 @@ async def cleanup(self) -> None:
+             assert job.acquired_by is not None
+             await self.release_job(job.acquired_by, job, result)
+ 
++        # Release any schedules whose leases have expired
++        for schedule in self._schedules:
++            if schedule.acquired_until is not None and schedule.acquired_until < now:
++                schedule.acquired_by = None
++                schedule.acquired_until = None
++                event = ScheduleUpdated(
++                    schedule_id=schedule.id,
++                    task_id=schedule.task_id,
++                    next_fire_time=schedule.next_fire_time,
++                )
++                await self._event_broker.publish(event)
++
+         # Clean up finished schedules that have no running jobs
+         finished_schedule_ids = [
+             schedule_id
+diff --git a/src/apscheduler/datastores/mongodb.py b/src/apscheduler/datastores/mongodb.py
+index ea5ee18b9..b9fc9034f 100644
+--- a/src/apscheduler/datastores/mongodb.py
++++ b/src/apscheduler/datastores/mongodb.py
+@@ -836,7 +836,7 @@ async def reap_abandoned_jobs(self, scheduler_id: str) -> None:
+                 await self._event_broker.publish(event)
+ 
+     async def cleanup(self) -> None:
+-        events: list[JobReleased | ScheduleRemoved] = []
++        events: list[JobReleased | ScheduleRemoved | ScheduleUpdated] = []
+         async for attempt in self._retry():
+             with attempt:
+                 async with self._client.start_session() as session:
+@@ -898,6 +898,42 @@ async def cleanup(self) -> None:
+                                 )
+                             )
+ 
++                    # Release any schedules whose leases have expired
++                    expired_schedule_ids: list[str] = []
++                    async with self._schedules.find(
++                        {"acquired_until": {"$lt": now.timestamp()}},
++                        projection=[
++                            "_id",
++                            "task_id",
++                            "next_fire_time",
++                            "next_fire_time_utcoffset",
++                        ],
++                        session=session,
++                    ) as cursor:
++                        async for doc in cursor:
++                            unmarshal_timestamps(doc)
++                            expired_schedule_ids.append(doc["_id"])
++                            events.append(
++                                ScheduleUpdated(
++                                    schedule_id=doc["_id"],
++                                    task_id=doc["task_id"],
++                                    next_fire_time=doc["next_fire_time"],
++                                )
++                            )
++
++                    if expired_schedule_ids:
++                        await self._schedules.update_many(
++                            {"_id": {"$in": expired_schedule_ids}},
++                            {
++                                "$unset": {
++                                    "acquired_by": True,
++                                    "acquired_until": True,
++                                    "acquired_until_utcoffset": True,
++                                }
++                            },
++                            session=session,
++                        )
++
+                     # Delete finished schedules that not having any associated jobs
+                     if finished_schedules:
+                         await self._schedules.delete_many(
+diff --git a/src/apscheduler/datastores/sqlalchemy.py b/src/apscheduler/datastores/sqlalchemy.py
+index 83f14856c..599f2858f 100644
+--- a/src/apscheduler/datastores/sqlalchemy.py
++++ b/src/apscheduler/datastores/sqlalchemy.py
+@@ -1207,6 +1207,39 @@ async def cleanup(self) -> None:
+                             )
+                         )
+ 
++                    # Release any schedules whose leases have expired
++                    columns = [
++                        self._t_schedules.c.id,
++                        self._t_schedules.c.task_id,
++                        self._t_schedules.c.next_fire_time,
++                    ]
++                    if not self._supports_tzaware_timestamps:
++                        columns.append(self._t_schedules.c.next_fire_time_utcoffset)
++
++                    query = select(*columns).where(
++                        self._t_schedules.c.acquired_by.isnot(None),
++                        self._t_schedules.c.acquired_until < now,
++                    )
++                    expired_schedule_ids: list[str] = []
++                    for row in await self._execute(conn, query):
++                        schedule_dict = self._convert_incoming_fire_times(row._asdict())
++                        expired_schedule_ids.append(schedule_dict["id"])
++                        events.append(
++                            ScheduleUpdated(
++                                schedule_id=schedule_dict["id"],
++                                task_id=schedule_dict["task_id"],
++                                next_fire_time=schedule_dict["next_fire_time"],
++                            )
++                        )
++
++                    if expired_schedule_ids:
++                        update = (
++                            self._t_schedules.update()
++                            .where(self._t_schedules.c.id.in_(expired_schedule_ids))
++                            .values(acquired_by=None, acquired_until=None)
++                        )
++                        await self._execute(conn, update)
++
+                     # Clean up finished schedules that have no running jobs
+                     query = (
+                         select(self._t_schedules.c.id, self._t_schedules.c.task_id)

@@ -1,0 +1,44 @@
+{
+  "scenarios": {
+    "modern_inline": {
+      "base_outcome": "TIMEOUT_RETRY_BLOCKED",
+      "fixed_outcome": "TIMEOUT_RETRY_ACKED",
+      "violates_contract": true
+    },
+    "legacy_inline": {
+      "base_outcome": "TIMEOUT_RETRY_BLOCKED",
+      "fixed_outcome": "TIMEOUT_RETRY_ACKED",
+      "violates_contract": true
+    },
+    "one_slot_inline": {
+      "base_outcome": "TIMEOUT_RETRY_BLOCKED",
+      "fixed_outcome": "TIMEOUT_RETRY_ACKED",
+      "violates_contract": true
+    },
+    "pending_boundary": {
+      "base_outcome": "LIMIT_THEN_SEND_AFTER_RELEASE",
+      "fixed_outcome": "LIMIT_THEN_SEND_DURING_HANDLER",
+      "violates_contract": true
+    },
+    "deferred_retry": {
+      "base_outcome": "TIMEOUT_RETRY_ACKED",
+      "fixed_outcome": "TIMEOUT_RETRY_ACKED",
+      "violates_contract": false
+    },
+    "normal_ack": {
+      "base_outcome": "ACK_COMPLETE_NO_ERROR",
+      "fixed_outcome": "ACK_COMPLETE_NO_ERROR",
+      "violates_contract": false
+    },
+    "concurrent_cleanup": {
+      "base_outcome": "ACK_AND_CLOSED_THEN_ACK",
+      "fixed_outcome": "ACK_AND_CLOSED_THEN_ACK",
+      "violates_contract": false
+    },
+    "timeout_only": {
+      "base_outcome": "TIMEOUT_COMPLETE_THEN_ACK",
+      "fixed_outcome": "TIMEOUT_COMPLETE_THEN_ACK",
+      "violates_contract": false
+    }
+  }
+}

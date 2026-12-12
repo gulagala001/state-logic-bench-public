@@ -1,0 +1,467 @@
+{
+  "scenarios": {
+    "terminal_error_then_write": {
+      "base_outcome": "CLOSES_RETURN_SINK_ERROR_WRITE_ACCEPTS",
+      "fixed_outcome": "CLOSES_AND_WRITE_RETURN_SINK_ERROR",
+      "violates_contract": true
+    },
+    "repeat_clean_close": {
+      "base_outcome": "REPEAT_CLOSE_PANICS",
+      "fixed_outcome": "REPEAT_CLOSE_SUCCEEDS",
+      "violates_contract": true
+    },
+    "write_after_clean_close": {
+      "base_outcome": "CLOSED_WRITE_ACCEPTS",
+      "fixed_outcome": "CLOSED_WRITE_REJECTS",
+      "violates_contract": true
+    },
+    "flush_after_clean_close": {
+      "base_outcome": "CLOSED_FLUSH_PANICS",
+      "fixed_outcome": "CLOSED_FLUSH_REJECTS",
+      "violates_contract": true
+    },
+    "flush_then_finish": {
+      "base_outcome": "FLUSH_PREFIX_AND_COMPLETE_STREAM",
+      "fixed_outcome": "FLUSH_PREFIX_AND_COMPLETE_STREAM",
+      "violates_contract": false
+    },
+    "drain_error_stays_sticky": {
+      "base_outcome": "DRAIN_ERROR_STAYS_STICKY",
+      "fixed_outcome": "DRAIN_ERROR_STAYS_STICKY",
+      "violates_contract": false
+    },
+    "reset_after_clean_close": {
+      "base_outcome": "RESET_AFTER_CLOSE_STARTS_FRESH_STREAM",
+      "fixed_outcome": "RESET_AFTER_CLOSE_STARTS_FRESH_STREAM",
+      "violates_contract": false
+    },
+    "reset_after_terminal_error": {
+      "base_outcome": "RESET_AFTER_ERROR_STARTS_FRESH_STREAM",
+      "fixed_outcome": "RESET_AFTER_ERROR_STARTS_FRESH_STREAM",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "compressor_error": [
+      "compressor.err",
+      "deflate.compressor.err",
+      "deflate.go.compressor.err",
+      "flate.compressor.err",
+      "flate/deflate.compressor.err",
+      "flate/deflate.go.compressor.err",
+      "d.err",
+      "deflate.d.err",
+      "deflate.go.d.err",
+      "flate.d.err",
+      "flate/deflate.d.err",
+      "flate/deflate.go.d.err",
+      "Writer.d.err",
+      "deflate.Writer.d.err",
+      "deflate.go.Writer.d.err",
+      "flate.Writer.d.err",
+      "flate/deflate.Writer.d.err",
+      "flate/deflate.go.Writer.d.err",
+      "w.d.err",
+      "deflate.w.d.err",
+      "deflate.go.w.d.err",
+      "flate.w.d.err",
+      "flate/deflate.w.d.err",
+      "flate/deflate.go.w.d.err"
+    ],
+    "compressor_sync": [
+      "compressor.sync",
+      "deflate.compressor.sync",
+      "deflate.go.compressor.sync",
+      "flate.compressor.sync",
+      "flate/deflate.compressor.sync",
+      "flate/deflate.go.compressor.sync",
+      "d.sync",
+      "deflate.d.sync",
+      "deflate.go.d.sync",
+      "flate.d.sync",
+      "flate/deflate.d.sync",
+      "flate/deflate.go.d.sync",
+      "Writer.d.sync",
+      "deflate.Writer.d.sync",
+      "deflate.go.Writer.d.sync",
+      "flate.Writer.d.sync",
+      "flate/deflate.Writer.d.sync",
+      "flate/deflate.go.Writer.d.sync",
+      "w.d.sync",
+      "deflate.w.d.sync",
+      "deflate.go.w.d.sync",
+      "flate.w.d.sync",
+      "flate/deflate.w.d.sync",
+      "flate/deflate.go.w.d.sync",
+      "sync",
+      "deflate.sync",
+      "deflate.go.sync",
+      "flate.sync",
+      "flate/deflate.sync",
+      "flate/deflate.go.sync"
+    ],
+    "compressor_end_of_input": [
+      "compressor.closing",
+      "deflate.compressor.closing",
+      "deflate.go.compressor.closing",
+      "flate.compressor.closing",
+      "flate/deflate.compressor.closing",
+      "flate/deflate.go.compressor.closing",
+      "d.closing",
+      "deflate.d.closing",
+      "deflate.go.d.closing",
+      "flate.d.closing",
+      "flate/deflate.d.closing",
+      "flate/deflate.go.d.closing",
+      "Writer.d.closing",
+      "deflate.Writer.d.closing",
+      "deflate.go.Writer.d.closing",
+      "flate.Writer.d.closing",
+      "flate/deflate.Writer.d.closing",
+      "flate/deflate.go.Writer.d.closing",
+      "w.d.closing",
+      "deflate.w.d.closing",
+      "deflate.go.w.d.closing",
+      "flate.w.d.closing",
+      "flate/deflate.w.d.closing",
+      "flate/deflate.go.w.d.closing",
+      "closing",
+      "deflate.closing",
+      "deflate.go.closing",
+      "flate.closing",
+      "flate/deflate.closing",
+      "flate/deflate.go.closing"
+    ],
+    "bit_writer_error": [
+      "huffmanBitWriter.err",
+      "huffman_bit_writer.huffmanBitWriter.err",
+      "huffman_bit_writer.go.huffmanBitWriter.err",
+      "flate.huffmanBitWriter.err",
+      "flate/huffman_bit_writer.huffmanBitWriter.err",
+      "flate/huffman_bit_writer.go.huffmanBitWriter.err",
+      "w.err",
+      "huffman_bit_writer.w.err",
+      "huffman_bit_writer.go.w.err",
+      "flate.w.err",
+      "flate/huffman_bit_writer.w.err",
+      "flate/huffman_bit_writer.go.w.err",
+      "d.w.err",
+      "huffman_bit_writer.d.w.err",
+      "huffman_bit_writer.go.d.w.err",
+      "flate.d.w.err",
+      "flate/huffman_bit_writer.d.w.err",
+      "flate/huffman_bit_writer.go.d.w.err",
+      "compressor.w.err",
+      "huffman_bit_writer.compressor.w.err",
+      "huffman_bit_writer.go.compressor.w.err",
+      "flate.compressor.w.err",
+      "flate/huffman_bit_writer.compressor.w.err",
+      "flate/huffman_bit_writer.go.compressor.w.err"
+    ],
+    "bit_writer_destination": [
+      "huffmanBitWriter.writer",
+      "huffman_bit_writer.huffmanBitWriter.writer",
+      "huffman_bit_writer.go.huffmanBitWriter.writer",
+      "flate.huffmanBitWriter.writer",
+      "flate/huffman_bit_writer.huffmanBitWriter.writer",
+      "flate/huffman_bit_writer.go.huffmanBitWriter.writer",
+      "w.writer",
+      "huffman_bit_writer.w.writer",
+      "huffman_bit_writer.go.w.writer",
+      "flate.w.writer",
+      "flate/huffman_bit_writer.w.writer",
+      "flate/huffman_bit_writer.go.w.writer",
+      "d.w.writer",
+      "huffman_bit_writer.d.w.writer",
+      "huffman_bit_writer.go.d.w.writer",
+      "flate.d.w.writer",
+      "flate/huffman_bit_writer.d.w.writer",
+      "flate/huffman_bit_writer.go.d.w.writer",
+      "compressor.w.writer",
+      "huffman_bit_writer.compressor.w.writer",
+      "huffman_bit_writer.go.compressor.w.writer",
+      "flate.compressor.w.writer",
+      "flate/huffman_bit_writer.compressor.w.writer",
+      "flate/huffman_bit_writer.go.compressor.w.writer",
+      "writer",
+      "huffman_bit_writer.writer",
+      "huffman_bit_writer.go.writer",
+      "flate.writer",
+      "flate/huffman_bit_writer.writer",
+      "flate/huffman_bit_writer.go.writer"
+    ]
+  },
+  "affected_entrypoints": {
+    "write": [
+      "compressor.write",
+      "deflate.compressor.write",
+      "deflate.go.compressor.write",
+      "flate.compressor.write",
+      "flate/deflate.compressor.write",
+      "flate/deflate.go.compressor.write",
+      "d.write",
+      "deflate.d.write",
+      "deflate.go.d.write",
+      "flate.d.write",
+      "flate/deflate.d.write",
+      "flate/deflate.go.d.write",
+      "write",
+      "deflate.write",
+      "deflate.go.write",
+      "flate.write",
+      "flate/deflate.write",
+      "flate/deflate.go.write"
+    ],
+    "flush": [
+      "compressor.syncFlush",
+      "deflate.compressor.syncFlush",
+      "deflate.go.compressor.syncFlush",
+      "flate.compressor.syncFlush",
+      "flate/deflate.compressor.syncFlush",
+      "flate/deflate.go.compressor.syncFlush",
+      "d.syncFlush",
+      "deflate.d.syncFlush",
+      "deflate.go.d.syncFlush",
+      "flate.d.syncFlush",
+      "flate/deflate.d.syncFlush",
+      "flate/deflate.go.d.syncFlush",
+      "syncFlush",
+      "deflate.syncFlush",
+      "deflate.go.syncFlush",
+      "flate.syncFlush",
+      "flate/deflate.syncFlush",
+      "flate/deflate.go.syncFlush"
+    ],
+    "close": [
+      "compressor.close",
+      "deflate.compressor.close",
+      "deflate.go.compressor.close",
+      "flate.compressor.close",
+      "flate/deflate.compressor.close",
+      "flate/deflate.go.compressor.close",
+      "d.close",
+      "deflate.d.close",
+      "deflate.go.d.close",
+      "flate.d.close",
+      "flate/deflate.d.close",
+      "flate/deflate.go.d.close",
+      "close",
+      "deflate.close",
+      "deflate.go.close",
+      "flate.close",
+      "flate/deflate.close",
+      "flate/deflate.go.close"
+    ],
+    "reset": [
+      "compressor.reset",
+      "deflate.compressor.reset",
+      "deflate.go.compressor.reset",
+      "flate.compressor.reset",
+      "flate/deflate.compressor.reset",
+      "flate/deflate.go.compressor.reset",
+      "d.reset",
+      "deflate.d.reset",
+      "deflate.go.d.reset",
+      "flate.d.reset",
+      "flate/deflate.d.reset",
+      "flate/deflate.go.d.reset",
+      "reset",
+      "deflate.reset",
+      "deflate.go.reset",
+      "flate.reset",
+      "flate/deflate.reset",
+      "flate/deflate.go.reset"
+    ],
+    "final_block": [
+      "huffmanBitWriter.writeStoredHeader",
+      "huffman_bit_writer.huffmanBitWriter.writeStoredHeader",
+      "huffman_bit_writer.go.huffmanBitWriter.writeStoredHeader",
+      "flate.huffmanBitWriter.writeStoredHeader",
+      "flate/huffman_bit_writer.huffmanBitWriter.writeStoredHeader",
+      "flate/huffman_bit_writer.go.huffmanBitWriter.writeStoredHeader",
+      "d.w.writeStoredHeader",
+      "huffman_bit_writer.d.w.writeStoredHeader",
+      "huffman_bit_writer.go.d.w.writeStoredHeader",
+      "flate.d.w.writeStoredHeader",
+      "flate/huffman_bit_writer.d.w.writeStoredHeader",
+      "flate/huffman_bit_writer.go.d.w.writeStoredHeader",
+      "w.writeStoredHeader",
+      "huffman_bit_writer.w.writeStoredHeader",
+      "huffman_bit_writer.go.w.writeStoredHeader",
+      "flate.w.writeStoredHeader",
+      "flate/huffman_bit_writer.w.writeStoredHeader",
+      "flate/huffman_bit_writer.go.w.writeStoredHeader",
+      "writeStoredHeader",
+      "huffman_bit_writer.writeStoredHeader",
+      "huffman_bit_writer.go.writeStoredHeader",
+      "flate.writeStoredHeader",
+      "flate/huffman_bit_writer.writeStoredHeader",
+      "flate/huffman_bit_writer.go.writeStoredHeader"
+    ]
+  },
+  "state_machine": {
+    "entity": "flate_writer",
+    "required_states": [
+      "OPEN",
+      "CLOSED",
+      "ERRORED",
+      "ERRORED_UNLATCHED",
+      "RESET"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "OPEN",
+        "event": "write_small",
+        "to_state": "OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OPEN",
+        "event": "flush_healthy_sink",
+        "to_state": "OPEN",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OPEN",
+        "event": "close_healthy_sink",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OPEN",
+        "event": "close_error_draining_input",
+        "to_state": "ERRORED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OPEN",
+        "event": "close_error_emitting_end",
+        "to_state": "ERRORED_UNLATCHED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "close_again",
+        "to_state": "CLOSED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "write_small",
+        "to_state": "CLOSED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "flush_again",
+        "to_state": "CLOSED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "ERRORED",
+        "event": "close_again",
+        "to_state": "ERRORED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ERRORED",
+        "event": "write_small",
+        "to_state": "ERRORED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ERRORED",
+        "event": "flush_again",
+        "to_state": "ERRORED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ERRORED_UNLATCHED",
+        "event": "close_again",
+        "to_state": "ERRORED_UNLATCHED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "ERRORED_UNLATCHED",
+        "event": "write_small",
+        "to_state": "ERRORED_UNLATCHED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "ERRORED_UNLATCHED",
+        "event": "flush_again",
+        "to_state": "ERRORED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "OPEN",
+        "event": "reset_new_sink",
+        "to_state": "RESET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "reset_new_sink",
+        "to_state": "RESET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ERRORED",
+        "event": "reset_new_sink",
+        "to_state": "RESET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ERRORED_UNLATCHED",
+        "event": "reset_new_sink",
+        "to_state": "RESET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RESET",
+        "event": "write_small",
+        "to_state": "OPEN",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "OPEN",
+        "event": "close_error_emitting_end",
+        "to_state": "ERRORED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "close_again",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "write_small",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "write_small",
+        "to_state": "OPEN",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "CLOSED",
+        "event": "flush_again",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ERRORED",
+        "event": "write_small",
+        "to_state": "OPEN",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "terminal_outcome_is_enforced_until_reset"
+  }
+}

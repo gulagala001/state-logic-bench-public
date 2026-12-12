@@ -1,0 +1,11 @@
+# Keep the room calendar trustworthy
+
+Implement `MeetingRoomBookingArbiter` in `solution.py`. People should be able to walk into the room they reserved, and empty rooms shouldn't stay blocked by no-shows.
+
+**Reservations.** Schedule by room and time, with adjacent meetings allowed. Organizers can cancel, reschedule or move future bookings, and extend meetings underway into free time. Reject a conflicting edit without losing the original slot. Don't let another organizer change, cancel or check in for a booking, or let ordinary requests displace a checked-in meeting underway.
+
+**Check-in.** Let organizers check in when their meeting starts and give late arrivals a chance. Choose a short, positive grace window on the scale of minutes: after it passes, reclaim an unchecked room rather than waiting out a long booking, and tell the organizer once. Late check-ins can't reclaim a released slot. Checked-in meetings keep their room until they finish unless explicitly canceled or displaced by urgent maintenance.
+
+**Facilities.** A planned outage reserves its time on the calendar and clears conflicting bookings, but must not cut short a checked-in meeting already underway. An urgent outage starting now can clear an occupied room, but never silently. Notify each displaced organizer once. Windows can overlap; a window ends at its scheduled end or when facilities ends it early, without clearing other windows or resurrecting canceled reservations. Other rooms and unaffected times remain bookable.
+
+**Boundary.** Use only the standard library and `contract.py`. Deliveries are serialized in arrival order, including ties and retries; ticks advance virtual seconds from zero. Intervals include the start and exclude the end. New bookings and future edits can't be backdated. Reply to each new command. Delivery IDs are unique across commands; a retry carries its original ID and payload and must not repeat any effects, even if the first attempt was rejected. The display shows current reservations after each delivery; use the original request ID as the booking ID, and include `room`, `organizer`, `start_s`, and `end_s` in each row. Extra fields, the arbitration mechanism, and message wording are yours to design.

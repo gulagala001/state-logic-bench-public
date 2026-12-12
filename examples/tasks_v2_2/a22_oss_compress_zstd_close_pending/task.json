@@ -1,0 +1,64 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a22_oss_compress_zstd_close_pending",
+  "origin_date": "2026-11-26",
+  "family": "oss_compress_zstd_close_pending",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "f5e3ebe4c238a2337c4c64a5f03649740d47b07f",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "klauspost/compress",
+    "upstream_pr": 1351,
+    "upstream_title": "zstd: wait for pending blocks before Close and Flush return errors",
+    "upstream_url": "https://github.com/klauspost/compress/pull/1351",
+    "merged_at": "2026-11-26T15:06:42Z",
+    "base_commit": "f5e3ebe4c238a2337c4c64a5f03649740d47b07f",
+    "merge_commit": "8559c0d77224a6f659770d7978a1cf9fb6509b56",
+    "license": "BSD-3-Clause",
+    "license_path": "LICENSE",
+    "production_files": [
+      "zstd/encoder.go"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "zstd/slb_close_pending_test.go::TestSLBCloseDrainsBeforeShortPledgeError",
+      "zstd/slb_close_pending_test.go::TestSLBCloseDrainsBeforeLongPledgeError",
+      "zstd/slb_close_pending_test.go::TestSLBCloseDrainsAfterReadError",
+      "zstd/slb_close_pending_test.go::TestSLBFlushDrainsAfterReadError"
+    ],
+    "p2p_tests": [
+      "zstd/slb_close_pending_test.go::TestSLBAsyncCloseReportsPendingWriteError",
+      "zstd/slb_close_pending_test.go::TestSLBAsyncFlushReportsPendingWriteError",
+      "zstd/slb_close_pending_test.go::TestSLBStreamingFlushAndClose",
+      "zstd/slb_close_pending_test.go::TestSLBResetAfterFailedStream",
+      "zstd/slb_close_pending_test.go::TestSLBEncodeAllIndependentOfStream"
+    ],
+    "test_command": [
+      "go",
+      "test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 60.0,
+      "max_wall_seconds": 150.0
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "rust",
+  "task_id": "b31_rs_playback_queue",
+  "origin_date": "2026-12-12",
+  "family": "playlist_handoff",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "v31_rs_playback_queue",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

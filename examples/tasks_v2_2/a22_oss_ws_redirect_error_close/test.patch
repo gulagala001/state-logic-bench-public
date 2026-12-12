@@ -1,0 +1,209 @@
+diff --git a/test/slb_ws_redirect_error_close.test.js b/test/slb_ws_redirect_error_close.test.js
+new file mode 100644
+--- /dev/null
++++ b/test/slb_ws_redirect_error_close.test.js
+@@ -0,0 +1,204 @@
++'use strict';
++
++const { test } = require('node:test');
++const assert = require('node:assert/strict');
++const http = require('node:http');
++const https = require('node:https');
++const WebSocket = require('..');
++
++const deadline = { timeout: 5000 };
++const payload = 'ping across the connection';
++const closeReason = 'finished';
++
++async function fixture(t, redirects = () => ({})) {
++  const agent = new http.Agent();
++  const sockets = new Set();
++  const visits = [];
++  const server = http.createServer();
++  const wss = new WebSocket.Server({ noServer: true });
++  let finishPeer;
++  const peerClosed = new Promise((resolve) => { finishPeer = resolve; });
++  t.after(async () => {
++    agent.destroy();
++    for (const socket of sockets) socket.destroy();
++    wss.close();
++    if (server.listening) {
++      await new Promise((resolve, reject) =>
++        server.close((err) => err ? reject(err) : resolve())
++      );
++    }
++  });
++
++  server.on('connection', (socket) => {
++    sockets.add(socket);
++    socket.once('close', () => sockets.delete(socket));
++  });
++  wss.on('connection', (peer) => {
++    peer.on('message', (data, isBinary) => peer.send(data, { binary: isBinary }));
++    peer.on('close', (code, reason) => finishPeer([code, reason.toString()]));
++  });
++  await new Promise((resolve, reject) => {
++    server.once('error', reject);
++    server.listen(0, '127.0.0.1', () => {
++      server.removeListener('error', reject);
++      resolve();
++    });
++  });
++  const origin = `ws://127.0.0.1:${server.address().port}`;
++  const routes = redirects(origin);
++  server.on('upgrade', (request, socket, head) => {
++    visits.push(request.url);
++    if (Object.hasOwn(routes, request.url)) {
++      socket.end(`HTTP/1.1 302 Found\r\nLocation: ${routes[request.url]}\r\n` +
++        'Content-Length: 0\r\nConnection: close\r\n\r\n');
++    } else if (request.url === '/echo') {
++      wss.handleUpgrade(request, socket, head, (peer) => wss.emit('connection', peer));
++    } else {
++      socket.end('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n');
++    }
++  });
++  return { agent, origin, visits, peerClosed };
++}
++
++async function connect({ agent, origin }, path, options = {}) {
++  const client = new WebSocket(origin + path, { agent, ...options });
++  assert.equal(client.readyState, WebSocket.CONNECTING);
++  const events = [];
++  const errors = [];
++  await new Promise((resolve) => {
++    client.on('open', () => {
++      events.push(['open', client.readyState]);
++      client.send(payload);
++    });
++    client.on('message', (data, isBinary) => {
++      events.push(['message', data.toString(), isBinary]);
++      client.close(1000, closeReason);
++    });
++    client.on('error', (err) => {
++      errors.push(err);
++      events.push(['error', client.readyState]);
++    });
++    client.on('close', (code, reason) => {
++      events.push(['close', client.readyState, code, reason.toString()]);
++      // Observe the complete sequence, not just whichever event fires first.
++      setImmediate(resolve);
++    });
++    // Deliberately no uncaughtException handler here: node:test reports a
++    // process-level exception as failure of the named test that caused it.
++  });
++  assert.equal(client.readyState, WebSocket.CLOSED);
++  return { events, errors };
++}
++
++function assertFailedHandshake({ events, errors }, expectedError) {
++  assert.deepEqual(events, [
++    ['error', WebSocket.CLOSING],
++    ['close', WebSocket.CLOSED, 1006, '']
++  ]);
++  assert.equal(errors.length, 1);
++  assert.match(errors[0].message, expectedError.message);
++  if (expectedError.name !== undefined) assert.equal(errors[0].name, expectedError.name);
++  if (expectedError.code !== undefined) assert.equal(errors[0].code, expectedError.code);
++}
++
++const protocolError = {
++  name: 'TypeError', code: 'ERR_INVALID_PROTOCOL', message: /Protocol "https:" not supported/
++};
++
++async function assertEchoAndClose(f, path, options) {
++  const { events, errors } = await connect(f, path, options);
++  assert.deepEqual(errors, []);
++  assert.deepEqual(events, [
++    ['open', WebSocket.OPEN],
++    ['message', payload, false],
++    ['close', WebSocket.CLOSED, 1000, closeReason]
++  ]);
++  assert.deepEqual(await f.peerClosed, [1000, closeReason]);
++}
++
++test('cross_protocol_redirect_errors_then_closes', deadline, async (t) => {
++  const f = await fixture(t, (origin) => ({ '/start': origin.replace('ws:', 'wss:') + '/echo' }));
++  assertFailedHandshake(await connect(f, '/start', { followRedirects: true }), protocolError);
++  assert.deepEqual(f.visits, ['/start']);
++});
++
++test('https_location_does_not_open', deadline, async (t) => {
++  const f = await fixture(t, (origin) => ({ '/start': origin.replace('ws:', 'https:') + '/echo' }));
++  const result = await connect(f, '/start', { followRedirects: true });
++  assert.ok(result.events.every(([event]) => event !== 'open'));
++  assertFailedHandshake(result, protocolError);
++  assert.deepEqual(f.visits, ['/start']);
++});
++
++test('multiple_redirects_end_in_the_same_error_lifecycle', deadline, async (t) => {
++  const f = await fixture(t, (origin) => ({
++    '/start': origin + '/next',
++    '/next': origin.replace('ws:', 'wss:') + '/echo'
++  }));
++  assertFailedHandshake(await connect(f, '/start', {
++    followRedirects: true, maxRedirects: 2
++  }), protocolError);
++  assert.deepEqual(f.visits, ['/start', '/next']);
++});
++
++test('redirect_agent_setup_error_is_delivered_to_the_client', deadline, async (t) => {
++  const destination = await fixture(t);
++  const source = await fixture(t, () => ({ '/start': destination.origin + '/echo' }));
++  let attempts = 0;
++  const refusal = new Error('Agent refused to make the next connection');
++  class RefusingAgent extends http.Agent {
++    createConnection(options, callback) {
++      if (++attempts === 2) throw refusal;
++      return super.createConnection(options, callback);
++    }
++  }
++  const agent = new RefusingAgent();
++  t.after(() => agent.destroy());
++  const result = await connect(source, '/start', { agent, followRedirects: true });
++  assertFailedHandshake(result, { message: /^Agent refused to make the next connection$/ });
++  assert.strictEqual(result.errors[0], refusal);
++  assert.equal(attempts, 2);
++  assert.deepEqual(source.visits, ['/start']);
++  assert.deepEqual(destination.visits, []);
++});
++
++test('initial_incompatible_agent_throws_synchronously', deadline, async (t) => {
++  const f = await fixture(t);
++  const agent = new https.Agent();
++  t.after(() => agent.destroy());
++  for (const followRedirects of [true, false]) {
++    assert.throws(() => {
++      const client = new WebSocket(f.origin + '/echo', { agent, followRedirects });
++      client.on('error', () => {});
++    }, { name: 'TypeError', code: 'ERR_INVALID_PROTOCOL', message: /Protocol "http:" not supported/ });
++  }
++  assert.deepEqual(f.visits, []);
++});
++
++test('same_protocol_redirect_exchanges_messages', deadline, async (t) => {
++  const f = await fixture(t, (origin) => ({ '/start': origin + '/echo' }));
++  await assertEchoAndClose(f, '/start', { followRedirects: true });
++  assert.deepEqual(f.visits, ['/start', '/echo']);
++});
++
++test('disabled_redirects_error_and_close', deadline, async (t) => {
++  const f = await fixture(t, (origin) => ({ '/start': origin + '/echo' }));
++  assertFailedHandshake(await connect(f, '/start', { followRedirects: false }), {
++    message: /^Unexpected server response: 302$/
++  });
++  assert.deepEqual(f.visits, ['/start']);
++});
++
++test('redirect_limit_errors_and_closes', deadline, async (t) => {
++  const f = await fixture(t, (origin) => ({ '/start': origin + '/next', '/next': origin + '/echo' }));
++  assertFailedHandshake(await connect(f, '/start', { followRedirects: true, maxRedirects: 1 }), {
++    message: /^Maximum redirects exceeded$/
++  });
++  assert.deepEqual(f.visits, ['/start', '/next']);
++});
++
++test('direct_connection_exchanges_messages_and_closes_cleanly', deadline, async (t) => {
++  const f = await fixture(t);
++  await assertEchoAndClose(f, '/echo');
++  assert.deepEqual(f.visits, ['/echo']);
++});

@@ -1,0 +1,11 @@
+# Close event-time windows without losing a recovering partition
+
+Implement `WindowController` in `solution.py`. A stream processor combines readings from independently paced partitions into fixed, half-open event-time windows, aligned to zero and sized by `world.window_width_ms`. Event times can be negative. Publish each nonempty window's start, reading count, and sum exactly once. Retries carry the same reading under the same `(source_id, event_id)`, even across reconnects. They must not count or be sent to the late sink again.
+
+Partition heartbeats may carry an upstream event-time checkpoint. A checkpoint reports progress through times strictly before its timestamp; a heartbeat without one is only a sign of life. Delivery order and arrival time aren't event-time progress: a fast reader must not close a window that a healthy slow reader hasn't passed. Keep distinct, out-of-order readings that still belong in open windows. As the participating readers pass a window, publish it in bounded virtual time.
+
+A partition can explicitly go idle, be disconnected, or simply stop sending anything. Don't let it hold up everyone else indefinitely, but don't use silence or clock ticks alone as evidence that event time has advanced. On return, a connected reader can report the same checkpoint as before, or start sending older backlog before it reports any checkpoint. A pre-outage checkpoint need not cover that backlog. Its activity matters even if the first reading is a retry or too old to count. Give the returning reader a chance to contribute to still-open windows without letting it reopen closed ones.
+
+Send a first delivery that is too late to `emit_late_event` with its original payload. Once you publish a window, it's final, and older empty intervals aren't a loophole for accepting late data. Choose your progress, idleness, and sealing policy; neither a fixed delay nor an internal design is supplied.
+
+Use only the standard library and `contract.py`. The world connects a partition before sending its data or signals and stops deliveries while it is disconnected. An idle signal is `idle=True`; other signals are heartbeats. Several inputs can arrive between monotonic virtual clock ticks. No process restart or external storage is needed.

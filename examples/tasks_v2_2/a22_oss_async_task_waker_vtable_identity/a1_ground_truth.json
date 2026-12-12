@@ -1,0 +1,372 @@
+{
+  "scenarios": {
+    "context_clone": {
+      "base_outcome": "DIFFERENT_IN_BOTH_DIRECTIONS",
+      "fixed_outcome": "SAME_IN_BOTH_DIRECTIONS",
+      "violates_contract": true
+    },
+    "next_context": {
+      "base_outcome": "DIFFERENT_IN_BOTH_DIRECTIONS",
+      "fixed_outcome": "SAME_IN_BOTH_DIRECTIONS",
+      "violates_contract": true
+    },
+    "executor_context": {
+      "base_outcome": "DIFFERENT_IN_BOTH_DIRECTIONS",
+      "fixed_outcome": "SAME_IN_BOTH_DIRECTIONS",
+      "violates_contract": true
+    },
+    "owned_wakers": {
+      "base_outcome": "SAME_IN_BOTH_DIRECTIONS",
+      "fixed_outcome": "SAME_IN_BOTH_DIRECTIONS",
+      "violates_contract": false
+    },
+    "double_wake": {
+      "base_outcome": "ONE_DEFERRED_RUN_THEN_VALUE",
+      "fixed_outcome": "ONE_DEFERRED_RUN_THEN_VALUE",
+      "violates_contract": false
+    },
+    "cancel_parked": {
+      "base_outcome": "PENDING_THEN_NONE_AFTER_CLEANUP",
+      "fixed_outcome": "PENDING_THEN_NONE_AFTER_CLEANUP",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "scheduling_lifetime": [
+      "Header::state",
+      "HeaderWithMetadata::header::state",
+      "header.state",
+      "state"
+    ],
+    "join_waiter": [
+      "Header::awaiter",
+      "header.awaiter",
+      "awaiter"
+    ],
+    "task_dispatch": [
+      "Header::vtable",
+      "header.vtable",
+      "vtable",
+      "RawTask::TASK_VTABLE",
+      "TaskVTable"
+    ],
+    "waker_dispatch": [
+      "TaskVTable::raw_waker_vtable",
+      "raw_waker_vtable",
+      "Header::vtable::raw_waker_vtable",
+      "RawTask::RAW_WAKER_VTABLE",
+      "RAW_WAKER_VTABLE"
+    ],
+    "poll_context_waker": [
+      "RawTask::run::waker",
+      "waker"
+    ]
+  },
+  "affected_entrypoints": {
+    "run_dispatch": [
+      "RawTask::run",
+      "raw::RawTask::run",
+      "TaskVTable::run",
+      "Runnable::run"
+    ],
+    "borrowed_wake": [
+      "raw::wake_by_ref",
+      "wake_by_ref",
+      "RawWakerVTable::wake_by_ref"
+    ],
+    "owned_waker": [
+      "Header::clone_waker",
+      "header::Header::clone_waker",
+      "clone_waker",
+      "Runnable::waker"
+    ],
+    "request_cancel": [
+      "task::set_canceled",
+      "set_canceled",
+      "Task::cancel"
+    ],
+    "poll_result": [
+      "task::poll_task",
+      "poll_task",
+      "Task::poll",
+      "FallibleTask::poll"
+    ]
+  },
+  "state_machine": {
+    "entity": "executor_task",
+    "required_states": [
+      "queued",
+      "running",
+      "running_with_wake",
+      "parked",
+      "completed_unjoined",
+      "cancel_queued",
+      "cancel_running",
+      "closed",
+      "released"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "queued",
+        "event": "run_open",
+        "to_state": "running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "queued",
+        "event": "wake",
+        "to_state": "queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "queued",
+        "event": "request_cancel",
+        "to_state": "cancel_queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "queued",
+        "event": "discard_runnable",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running",
+        "event": "pending",
+        "to_state": "parked",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running",
+        "event": "wake",
+        "to_state": "running_with_wake",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running",
+        "event": "ready_with_join_handle",
+        "to_state": "completed_unjoined",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running",
+        "event": "ready_without_join_handle",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running",
+        "event": "request_cancel",
+        "to_state": "cancel_running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running",
+        "event": "compare_context_to_owned",
+        "to_state": "running",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "running",
+        "event": "compare_two_owned",
+        "to_state": "running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running_with_wake",
+        "event": "pending",
+        "to_state": "queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running_with_wake",
+        "event": "wake",
+        "to_state": "running_with_wake",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running_with_wake",
+        "event": "ready_with_join_handle",
+        "to_state": "completed_unjoined",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running_with_wake",
+        "event": "ready_without_join_handle",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running_with_wake",
+        "event": "request_cancel",
+        "to_state": "cancel_running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "parked",
+        "event": "wake",
+        "to_state": "queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "parked",
+        "event": "request_cancel",
+        "to_state": "cancel_queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "parked",
+        "event": "detached_last_waker_drop",
+        "to_state": "cancel_queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "completed_unjoined",
+        "event": "wake",
+        "to_state": "completed_unjoined",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "completed_unjoined",
+        "event": "request_cancel",
+        "to_state": "completed_unjoined",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "completed_unjoined",
+        "event": "take_output",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "completed_unjoined",
+        "event": "discard_output",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_queued",
+        "event": "wake",
+        "to_state": "cancel_queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_queued",
+        "event": "poll_join",
+        "to_state": "cancel_queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_queued",
+        "event": "run_closed",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_queued",
+        "event": "discard_runnable",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_running",
+        "event": "wake",
+        "to_state": "cancel_running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_running",
+        "event": "poll_join",
+        "to_state": "cancel_running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_running",
+        "event": "pending",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_running",
+        "event": "ready_with_join_handle",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_running",
+        "event": "ready_without_join_handle",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "closed",
+        "event": "poll_join",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "closed",
+        "event": "wake",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "closed",
+        "event": "release_terminal_storage",
+        "to_state": "released",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "running",
+        "event": "compare_context_to_owned",
+        "to_state": "running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running",
+        "event": "compare_context_to_owned",
+        "to_state": "running_with_wake",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "running",
+        "event": "wake",
+        "to_state": "queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "running_with_wake",
+        "event": "ready_with_join_handle",
+        "to_state": "queued",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "parked",
+        "event": "request_cancel",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "completed_unjoined",
+        "event": "request_cancel",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "cancel_queued",
+        "event": "run_closed",
+        "to_state": "running",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "closed",
+        "event": "wake",
+        "to_state": "queued",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "same_task_wakers_compare_equal"
+  }
+}

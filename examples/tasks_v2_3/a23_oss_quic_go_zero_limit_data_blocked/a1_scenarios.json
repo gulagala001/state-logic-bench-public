@@ -1,0 +1,100 @@
+{
+  "outcome_tokens": [
+    "PING",
+    "FIN",
+    "READY",
+    "NONE",
+    "NONE_THEN_NONE",
+    "CONN0_THEN_NONE",
+    "STREAM0_THEN_NONE_THEN_DATA3",
+    "STREAM0_AND_CONN0_THEN_NONE_THEN_DATA3",
+    "NONE_THEN_NONE_THEN_DATA2_AND_CONN2_THEN_NONE_THEN_DATA3",
+    "CONN0_THEN_NONE_THEN_DATA2_AND_CONN2_THEN_NONE_THEN_DATA3",
+    "DATA2_AND_CONN2_THEN_NONE_THEN_DATA1",
+    "DATA1_AND_CONN1_THEN_NONE_THEN_NONE",
+    "DATA1_AND_CONN1_THEN_NONE_THEN_CONN0",
+    "PING_AND_CONN0",
+    "FIN_AND_CONN0",
+    "READY_AND_CONN0",
+    "READY_THEN_READY",
+    "CONN0_THEN_CONN0",
+    "STREAM0_AND_CONN0_THEN_DATA3_THEN_NONE",
+    "CONN0_THEN_NONE_THEN_DATA2_AND_CONN2_THEN_CONN2_THEN_DATA3",
+    "DATA1_AND_CONN1_THEN_CONN0_THEN_NONE"
+  ],
+  "scenarios": [
+    {
+      "id": "zero_idle_control",
+      "description": "A fresh connection has a zero send limit. There are no stream writes. Queue a PING and run one assembly pass."
+    },
+    {
+      "id": "zero_fin_only",
+      "description": "At connection limit 0, close a new stream that has stream credit and no application bytes. Run one pass."
+    },
+    {
+      "id": "zero_no_stream_room",
+      "description": "At connection limit 0 with ample stream credit, buffer three bytes using Write. Run a pass with one byte less than the minimum remaining space at which the framer tries to append a STREAM frame."
+    },
+    {
+      "id": "zero_unbuffered_try_write",
+      "description": "At connection limit 0 with ample stream credit, attempt to enqueue three bytes using TryWriteAll rather than Write. Run one pass."
+    },
+    {
+      "id": "zero_pending_repeated_pass",
+      "description": "At connection limit 0 with ample stream credit, buffer three bytes using Write. Run two passes, with no limit updates or further writes."
+    },
+    {
+      "id": "both_limits_zero",
+      "description": "With both connection and stream send limits at 0, buffer three bytes using Write and run a pass. Apply MAX_DATA(4) and run a second pass. Apply MAX_STREAM_DATA(4) for that stream and run a third pass."
+    },
+    {
+      "id": "max_data_recovery",
+      "description": "At connection limit 0 with ample stream credit, buffer five bytes using Write and run a pass. Run four more passes: after MAX_DATA(0), after MAX_DATA(2), after another MAX_DATA(2) followed by MAX_DATA(1), and after MAX_DATA(6). Do not write again."
+    },
+    {
+      "id": "positive_limit_baseline",
+      "description": "Start at connection limit 2 with ample stream credit and buffer three bytes using Write. Run two passes. Apply MAX_DATA(4) and run a third pass, without writing again."
+    },
+    {
+      "id": "zero_after_rejection",
+      "description": "Start at connection limit 1 with ample stream credit. Buffer two bytes using Write and run a pass. Execute the framer and connection flow-controller send-state resets associated with 0-RTT rejection; run a second pass. At the reset connection limit, buffer one byte on a fresh stream with ample stream credit and run a third pass."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "ConnectionSendFlowControl",
+    "state_vocabulary": [
+      "ZERO_IDLE",
+      "ZERO_READY",
+      "ZERO_CONN_WAIT_SILENT",
+      "ZERO_CONN_WAIT_NOTIFIED",
+      "ZERO_STREAM_WAIT_SILENT",
+      "ZERO_STREAM_WAIT_NOTIFIED",
+      "STREAM_WAIT_WITH_CONN_CREDIT",
+      "READY_WITH_CREDIT",
+      "POSITIVE_CONN_WAIT_NOTIFIED",
+      "IDLE_WITH_CREDIT"
+    ],
+    "event_vocabulary": [
+      "pack_control_only",
+      "close_and_pack_fin_only",
+      "try_write_all",
+      "buffer_write",
+      "pack_below_stream_minimum",
+      "pack_with_stream_credit",
+      "pack_without_stream_credit",
+      "repeat_pack",
+      "unchanged_or_smaller_max_data",
+      "increasing_max_data",
+      "increasing_max_stream_data",
+      "pack_exhausting_credit",
+      "pack_draining_write_with_credit_left",
+      "reject_zero_rtt"
+    ],
+    "invariant_vocabulary": [
+      "first_blocked_notice_exists_at_each_limit_with_eligible_demand",
+      "blocked_notices_are_not_generated_by_control_or_fin_alone",
+      "nonincreasing_max_data_leaves_streams_parked",
+      "max_data_does_not_raise_stream_credit"
+    ]
+  }
+}

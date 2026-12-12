@@ -1,0 +1,186 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "partial_first_snapshot",
+        "nested_partial_snapshot",
+        "drain_after_writes",
+        "one_slot_partial_first",
+        "zero_slots",
+        "empty_first",
+        "contiguous_to_exact_boundary",
+        "advance_across_boundary"
+      ],
+      "properties": {
+        "partial_first_snapshot": {
+          "$ref": "#/$defs/prediction"
+        },
+        "nested_partial_snapshot": {
+          "$ref": "#/$defs/prediction"
+        },
+        "drain_after_writes": {
+          "$ref": "#/$defs/prediction"
+        },
+        "one_slot_partial_first": {
+          "$ref": "#/$defs/prediction"
+        },
+        "zero_slots": {
+          "$ref": "#/$defs/prediction"
+        },
+        "empty_first": {
+          "$ref": "#/$defs/prediction"
+        },
+        "contiguous_to_exact_boundary": {
+          "$ref": "#/$defs/prediction"
+        },
+        "advance_across_boundary": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "chain_read_cursor"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "first_unread",
+              "last_unread",
+              "exhausted"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "view_does_not_consume",
+            "vectored_bytes_are_unread_prefix",
+            "advance_consumes_children_in_order",
+            "remaining_counts_unread_bytes"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "AB_ONLY",
+            "AB_THEN_EF",
+            "AB_C_DE",
+            "AB_C_DE_GH_IJ",
+            "TRANSCRIPT_ABCDXYZ",
+            "TRANSCRIPT_ABXYZYZ",
+            "ONE_SLOT_AB_THEN_CD",
+            "ZERO_SLOTS_NO_MOVEMENT",
+            "EMPTY_FIRST_XYZ_THEN_YZ",
+            "CONTIGUOUS_VIEWS_THEN_EMPTY",
+            "SKIP_FIVE_LEAVES_YZ"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "first_unread",
+            "last_unread",
+            "exhausted"
+          ]
+        },
+        "event": {
+          "enum": [
+            "view_without_slots",
+            "view_full_slots",
+            "view_spare_slots_first_fully_exposed",
+            "view_spare_slots_first_partly_exposed",
+            "advance_inside_first",
+            "advance_to_first_boundary",
+            "advance_across_first_boundary",
+            "advance_to_end",
+            "view_with_slots",
+            "advance_inside_last"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "first_unread",
+            "last_unread",
+            "exhausted"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

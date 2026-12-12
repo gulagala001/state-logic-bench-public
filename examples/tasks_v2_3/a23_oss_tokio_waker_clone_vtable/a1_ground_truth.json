@@ -1,0 +1,254 @@
+{
+  "scenarios": {
+    "initial_clone": {
+      "base_outcome": "DIFFERENT_WAITER",
+      "fixed_outcome": "SAME_WAITER",
+      "violates_contract": true
+    },
+    "waiter_refresh": {
+      "base_outcome": "FOUR_REPLACEMENTS_BEFORE_CAP",
+      "fixed_outcome": "RETAINED_ON_SECOND_POLL",
+      "violates_contract": true
+    },
+    "join_context": {
+      "base_outcome": "DIFFERENT_WAITER_WITH_SINGLE_NOTIFICATION",
+      "fixed_outcome": "SAME_WAITER_WITH_SINGLE_NOTIFICATION",
+      "violates_contract": true
+    },
+    "external_wake": {
+      "base_outcome": "TWO_POLLS_THEN_READY",
+      "fixed_outcome": "TWO_POLLS_THEN_READY",
+      "violates_contract": false
+    },
+    "join_abort": {
+      "base_outcome": "CANCELLED_AFTER_DROP",
+      "fixed_outcome": "CANCELLED_AFTER_DROP",
+      "violates_contract": false
+    },
+    "join_many": {
+      "base_outcome": "EACH_RESULT_ONCE",
+      "fixed_outcome": "EACH_RESULT_ONCE",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "borrow_lifetime_wrapper": [
+      "util::wake::WakerRef",
+      "wake::WakerRef",
+      "WakerRef",
+      "util::WakerRef",
+      "WakerRef::waker"
+    ],
+    "raw_wake_target_and_dispatch": [
+      "RawWaker",
+      "std::task::RawWaker",
+      "RawWakerVTable",
+      "std::task::RawWakerVTable"
+    ],
+    "root_notification_flag": [
+      "current_thread::Shared::woken",
+      "Shared::woken",
+      "Handle::shared::woken",
+      "handle.shared.woken"
+    ],
+    "entry_membership": [
+      "idle_notified_set::ListEntry::my_list",
+      "ListEntry::my_list",
+      "ListEntry.my_list"
+    ],
+    "set_consumer_waker": [
+      "idle_notified_set::ListsInner::waker",
+      "ListsInner::waker",
+      "ListsInner.waker"
+    ],
+    "task_join_registration": [
+      "Trailer::waker",
+      "runtime::task::core::Trailer::waker",
+      "Trailer.waker",
+      "JOIN_WAKER"
+    ]
+  },
+  "affected_entrypoints": {
+    "root_context": [
+      "CoreGuard::block_on",
+      "current_thread::CoreGuard::block_on",
+      "runtime::scheduler::current_thread::CoreGuard::block_on"
+    ],
+    "root_borrow": [
+      "Handle::waker_ref",
+      "current_thread::Handle::waker_ref"
+    ],
+    "join_registration": [
+      "JoinSet::insert",
+      "task::join_set::JoinSet::insert",
+      "JoinHandle::set_join_waker"
+    ],
+    "join_poll": [
+      "JoinSet::poll_join_next",
+      "JoinSet::poll_join_next_with_id",
+      "JoinSet::try_join_next"
+    ],
+    "entry_context": [
+      "EntryInOneOfTheLists::with_value_and_context",
+      "idle_notified_set::EntryInOneOfTheLists::with_value_and_context"
+    ],
+    "owned_clone": [
+      "clone_arc_raw",
+      "wake::clone_arc_raw",
+      "util::wake::clone_arc_raw"
+    ],
+    "entry_notify": [
+      "ListEntry::wake_by_ref",
+      "idle_notified_set::ListEntry::wake_by_ref"
+    ]
+  },
+  "state_machine": {
+    "entity": "tokio_runtime_and_join_waiters",
+    "required_states": [
+      "block_context_borrowed",
+      "block_context_and_clone",
+      "block_same_target_reported_changed",
+      "block_poll_requested",
+      "block_polling",
+      "block_waiting",
+      "block_returned",
+      "join_entry_idle",
+      "join_entry_notified",
+      "join_entry_removed",
+      "join_context_borrowed",
+      "join_context_and_clone",
+      "join_same_target_reported_changed"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "block_context_borrowed",
+        "event": "clone_block_context",
+        "to_state": "block_context_and_clone",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "block_context_and_clone",
+        "event": "compare_block_context_to_clone",
+        "to_state": "block_same_target_reported_changed",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "block_same_target_reported_changed",
+        "event": "refresh_waiter_and_wake_displaced",
+        "to_state": "block_poll_requested",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "block_poll_requested",
+        "event": "take_poll_request",
+        "to_state": "block_polling",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "block_polling",
+        "event": "pending_without_wake",
+        "to_state": "block_waiting",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "block_waiting",
+        "event": "wake_block_target",
+        "to_state": "block_poll_requested",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "block_poll_requested",
+        "event": "wake_block_target",
+        "to_state": "block_poll_requested",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "block_polling",
+        "event": "root_returns_ready",
+        "to_state": "block_returned",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_idle",
+        "event": "entry_target_wake",
+        "to_state": "join_entry_notified",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_notified",
+        "event": "entry_target_wake",
+        "to_state": "join_entry_notified",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_notified",
+        "event": "pop_to_poll",
+        "to_state": "join_entry_idle",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_idle",
+        "event": "collect_ready_result",
+        "to_state": "join_entry_removed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_removed",
+        "event": "entry_target_wake",
+        "to_state": "join_entry_removed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_idle",
+        "event": "make_entry_context",
+        "to_state": "join_context_borrowed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_context_borrowed",
+        "event": "clone_entry_context",
+        "to_state": "join_context_and_clone",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_context_and_clone",
+        "event": "compare_entry_context_to_clone",
+        "to_state": "join_same_target_reported_changed",
+        "status": "present_buggy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "block_context_and_clone",
+        "event": "compare_block_context_to_clone",
+        "to_state": "block_same_target_reported_changed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_context_and_clone",
+        "event": "compare_entry_context_to_clone",
+        "to_state": "join_same_target_reported_changed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_notified",
+        "event": "entry_target_wake",
+        "to_state": "join_entry_idle",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "join_entry_removed",
+        "event": "entry_target_wake",
+        "to_state": "join_entry_notified",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "block_poll_requested",
+        "event": "wake_block_target",
+        "to_state": "block_waiting",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "owned_clone_recognized_as_same_live_wake_target"
+  }
+}

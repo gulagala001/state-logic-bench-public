@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_http_sqlite",
+  "track": "C",
+  "task_id": "c21_order_fulfillment_saga_service",
+  "origin_date": "2026-11-25",
+  "family": "order_fulfillment_saga_service",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "http_service_spec": "order_fulfillment_saga_service",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

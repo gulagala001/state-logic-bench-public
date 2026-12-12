@@ -1,0 +1,11 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_meeting_room_booking_arbiter",
+  "origin_date": "2026-11-26",
+  "family": "meeting_room_booking_arbiter",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "design_kernel_spec": "meeting_room_booking_arbiter",
+  "max_wall_seconds": 60.0
+}

@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "restore_existing_views",
+        "write_after_empty_failure",
+        "reopen_and_match_after_failure",
+        "single_handle_put_delete",
+        "successful_refresh",
+        "different_names",
+        "failed_batch_caller_atomicity",
+        "bad_http_status_before_apply"
+      ],
+      "properties": {
+        "restore_existing_views": {
+          "$ref": "#/$defs/prediction"
+        },
+        "write_after_empty_failure": {
+          "$ref": "#/$defs/prediction"
+        },
+        "reopen_and_match_after_failure": {
+          "$ref": "#/$defs/prediction"
+        },
+        "single_handle_put_delete": {
+          "$ref": "#/$defs/prediction"
+        },
+        "successful_refresh": {
+          "$ref": "#/$defs/prediction"
+        },
+        "different_names": {
+          "$ref": "#/$defs/prediction"
+        },
+        "failed_batch_caller_atomicity": {
+          "$ref": "#/$defs/prediction"
+        },
+        "bad_http_status_before_apply": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "named_cache_views"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "unopened",
+              "shared_ready",
+              "preparing_batch",
+              "applying_batch",
+              "batch_failed",
+              "split_views"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "same_name_views_survive_rejected_refresh",
+            "reject_conflicting_requests_in_one_batch",
+            "names_are_isolated",
+            "successful_batch_updates_the_named_cache"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "CALLER_RESTORED_PEER_EMPTY",
+            "LATER_WRITES_STAY_LOCAL",
+            "REOPEN_AND_STORAGE_MISS",
+            "SINGLE_HANDLE_WRITE_DELETE_OK",
+            "SUCCESSFUL_BATCH_SHARED",
+            "NAMES_ISOLATED",
+            "CALLER_HAS_NO_PARTIAL_RESULT",
+            "HTTP_REJECTION_LEAVES_VIEWS_UNCHANGED",
+            "BOTH_HANDLES_RESTORED",
+            "LATER_WRITES_SHARED",
+            "REOPEN_AND_STORAGE_AGREE"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "unopened",
+            "shared_ready",
+            "preparing_batch",
+            "applying_batch",
+            "batch_failed",
+            "split_views"
+          ]
+        },
+        "event": {
+          "enum": [
+            "open_name",
+            "put_or_delete",
+            "start_add_all",
+            "fetches_and_validation_succeed",
+            "fetch_or_validation_fails",
+            "all_operations_applied",
+            "late_duplicate_rejected",
+            "rollback_after_apply_error"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "unopened",
+            "shared_ready",
+            "preparing_batch",
+            "applying_batch",
+            "batch_failed",
+            "split_views"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

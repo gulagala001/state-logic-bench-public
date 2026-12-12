@@ -1,0 +1,18 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c22_rs_transactional_file_patcher",
+  "language": "rust",
+  "origin_date": "2026-11-26",
+  "family": "transactional_file_patcher",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "program_service_spec": "transactional_file_patcher",
+  "required_profiles": [
+    "functional",
+    "concurrent",
+    "crash_recovery"
+  ],
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

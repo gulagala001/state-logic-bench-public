@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "typescript",
+  "task_id": "b22_ts_streaming_agent_ui_turn_arbiter",
+  "origin_date": "2026-11-26",
+  "family": "ts_streaming_agent_ui_turn_arbiter",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "ts_streaming_agent_ui_turn_arbiter",
+  "max_wall_seconds": 45.0,
+  "private_anchor": false
+}

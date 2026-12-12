@@ -1,0 +1,250 @@
+diff --git a/zstd/slb_close_pending_test.go b/zstd/slb_close_pending_test.go
+new file mode 100644
+index 0000000..e8634c0
+--- /dev/null
++++ b/zstd/slb_close_pending_test.go
+@@ -0,0 +1,244 @@
++package zstd_test
++
++import (
++	"bytes"
++	"errors"
++	"io"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"testing/iotest"
++	"testing/synctest"
++
++	"github.com/klauspost/compress/zstd"
++)
++
++const slbDrainWindow = 1 << 15
++
++var (
++	slbReadErr  = errors.New("source disconnected")
++	slbWriteErr = errors.New("destination rejected compressed output")
++)
++
++// Accept the header; control the first block and any subsequent writes separately.
++// The fixture observes only io.Writer calls, never worker or encoder internals.
++type slbDrainSink struct {
++	first, later  chan struct{}
++	rejectAt      int32
++	calls, active atomic.Int32
++	overlap       atomic.Bool
++}
++
++func (w *slbDrainSink) Write(b []byte) (int, error) {
++	if w.active.Add(1) != 1 {
++		w.overlap.Store(true)
++	}
++	defer w.active.Add(-1)
++	call := w.calls.Add(1)
++	switch call {
++	case 1:
++	case 2:
++		<-w.first
++	default:
++		<-w.later
++	}
++	if call == w.rejectAt {
++		return 0, slbWriteErr
++	}
++	return len(b), nil
++}
++
++func slbNewDrainEncoder(t *testing.T, w io.Writer, concurrency int, jobs bool) *zstd.Encoder {
++	t.Helper()
++	enc, err := zstd.NewWriter(w, zstd.WithEncoderConcurrency(concurrency),
++		zstd.WithConcurrentBlocks(jobs), zstd.WithWindowSize(slbDrainWindow))
++	if err != nil {
++		t.Fatal(err)
++	}
++	return enc
++}
++
++func slbWriteAll(t *testing.T, enc *zstd.Encoder, b []byte) {
++	t.Helper()
++	if n, err := enc.Write(b); n != len(b) || err != nil {
++		t.Fatalf("Write = (%d, %v), want (%d, nil)", n, err, len(b))
++	}
++}
++
++func slbCheckDrain(t *testing.T, flush, failRead bool, rejectAt int32, sizeDelta int) {
++	t.Helper()
++	synctest.Test(t, func(t *testing.T) {
++		sink := &slbDrainSink{first: make(chan struct{}), later: make(chan struct{}), rejectAt: rejectAt}
++		// Release blocked writes even if a setup assertion fails.
++		release := func(gate chan struct{}) {
++			select {
++			case <-gate:
++			default:
++				close(gate)
++			}
++		}
++		defer release(sink.first)
++		defer release(sink.later)
++		enc := slbNewDrainEncoder(t, sink, 2, false)
++		input := bytes.Repeat([]byte("abcdefg"), slbDrainWindow/7+9)
++		if sizeDelta != 0 {
++			enc.ResetContentSize(sink, int64(len(input)+sizeDelta))
++		}
++		if failRead {
++			src := io.MultiReader(bytes.NewReader(input), iotest.ErrReader(slbReadErr))
++			if n, err := enc.ReadFrom(src); n != int64(len(input)) || !errors.Is(err, slbReadErr) {
++				t.Fatalf("ReadFrom = (%d, %v), want (%d, %v)", n, err, len(input), slbReadErr)
++			}
++		} else {
++			slbWriteAll(t, enc, input)
++		}
++		synctest.Wait()
++		if sink.calls.Load() != 2 || sink.active.Load() != 1 {
++			t.Fatalf("expected a block in flight: writes=%d active=%d", sink.calls.Load(), sink.active.Load())
++		}
++
++		op, call := "Close", enc.Close
++		if flush {
++			op, call = "Flush", enc.Flush
++		}
++		returned := make(chan error, 1)
++		go func() { returned <- call() }()
++		checkBlocked := func(phase string) {
++			t.Helper()
++			// Quiescence guarantees the call either returned or blocked, independent of scheduling speed.
++			synctest.Wait()
++			if len(returned) != 0 {
++				t.Errorf("%s returned with %s still blocked in the destination", op, phase)
++			}
++		}
++		checkBlocked("the first block")
++		release(sink.first)
++		synctest.Wait()
++		if sink.active.Load() != 0 {
++			checkBlocked("a subsequent write")
++		}
++		release(sink.later)
++		synctest.Wait()
++		select {
++		case err := <-returned:
++			switch {
++			case failRead && !errors.Is(err, slbReadErr):
++				t.Errorf("%s error = %v, want %v", op, err, slbReadErr)
++			case rejectAt != 0 && !errors.Is(err, slbWriteErr):
++				t.Errorf("%s error = %v, want %v", op, err, slbWriteErr)
++			case sizeDelta != 0 && (err == nil || !strings.Contains(err.Error(), "content size")):
++				t.Errorf("%s error = %v, want a content-size error", op, err)
++			}
++		default:
++			t.Fatalf("%s did not finish after destination release", op)
++		}
++		if sink.overlap.Load() || sink.active.Load() != 0 {
++			t.Error("destination writes overlapped or remained active")
++		}
++	})
++}
++
++func TestSLBCloseDrainsBeforeShortPledgeError(t *testing.T) {
++	slbCheckDrain(t, false, false, 0, -1)
++}
++
++func TestSLBCloseDrainsBeforeLongPledgeError(t *testing.T) {
++	slbCheckDrain(t, false, false, 0, 1)
++}
++
++func TestSLBCloseDrainsAfterReadError(t *testing.T) {
++	slbCheckDrain(t, false, true, 0, 0)
++}
++
++func TestSLBFlushDrainsAfterReadError(t *testing.T) {
++	slbCheckDrain(t, true, true, 0, 0)
++}
++
++func TestSLBAsyncCloseReportsPendingWriteError(t *testing.T) {
++	t.Run("first_block", func(t *testing.T) { slbCheckDrain(t, false, false, 2, 0) })
++	t.Run("final_pending_block", func(t *testing.T) { slbCheckDrain(t, false, false, 3, 0) })
++}
++
++func TestSLBAsyncFlushReportsPendingWriteError(t *testing.T) {
++	t.Run("first_block", func(t *testing.T) { slbCheckDrain(t, true, false, 2, 0) })
++	t.Run("final_pending_block", func(t *testing.T) { slbCheckDrain(t, true, false, 3, 0) })
++}
++
++func slbCheckDecoded(t *testing.T, compressed, want []byte) {
++	t.Helper()
++	dec, err := zstd.NewReader(nil, zstd.WithDecoderConcurrency(1))
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer dec.Close()
++	if got, err := dec.DecodeAll(compressed, nil); err != nil || !bytes.Equal(got, want) {
++		t.Fatalf("DecodeAll returned %d bytes, err=%v; want %d matching bytes", len(got), err, len(want))
++	}
++}
++
++func TestSLBStreamingFlushAndClose(t *testing.T) {
++	for _, mode := range []struct {
++		name        string
++		concurrency int
++		jobs        bool
++	}{{"sync", 1, false}, {"async", 2, false}, {"parallel_blocks", 2, true}} {
++		t.Run(mode.name, func(t *testing.T) {
++			var out bytes.Buffer
++			enc := slbNewDrainEncoder(t, &out, mode.concurrency, mode.jobs)
++			first := bytes.Repeat([]byte("first part|"), 7133)
++			tail := bytes.Repeat([]byte("second part|"), 105)
++			slbWriteAll(t, enc, first)
++			if err := enc.Flush(); err != nil {
++				t.Fatal(err)
++			}
++			dec, err := zstd.NewReader(bytes.NewReader(out.Bytes()), zstd.WithDecoderConcurrency(1))
++			if err != nil {
++				t.Fatal(err)
++			}
++			prefix := make([]byte, len(first))
++			_, err = io.ReadFull(dec, prefix)
++			dec.Close()
++			if err != nil || !bytes.Equal(prefix, first) {
++				t.Fatalf("Flush did not expose the complete input prefix: %v", err)
++			}
++			slbWriteAll(t, enc, tail)
++			if err := enc.Close(); err != nil {
++				t.Fatal(err)
++			}
++			slbCheckDecoded(t, out.Bytes(), append(first, tail...))
++		})
++	}
++}
++
++type slbRejectWriter struct{}
++
++func (slbRejectWriter) Write([]byte) (int, error) { return 0, slbWriteErr }
++
++func TestSLBResetAfterFailedStream(t *testing.T) {
++	enc := slbNewDrainEncoder(t, slbRejectWriter{}, 2, false)
++	slbWriteAll(t, enc, []byte("failed frame"))
++	if err := enc.Close(); !errors.Is(err, slbWriteErr) {
++		t.Fatalf("Close = %v, want %v", err, slbWriteErr)
++	}
++	var out bytes.Buffer
++	msg := []byte("new independent frame")
++	enc.Reset(&out)
++	slbWriteAll(t, enc, msg)
++	if err := enc.Close(); err != nil {
++		t.Fatal(err)
++	}
++	slbCheckDecoded(t, out.Bytes(), msg)
++}
++
++func TestSLBEncodeAllIndependentOfStream(t *testing.T) {
++	var out bytes.Buffer
++	enc := slbNewDrainEncoder(t, &out, 2, false)
++	stream := bytes.Repeat([]byte("streamed input"), 3923)
++	standalone := []byte("independent input")
++	slbWriteAll(t, enc, stream)
++	slbCheckDecoded(t, enc.EncodeAll(standalone, nil), standalone)
++	if err := enc.Close(); err != nil {
++		t.Fatal(err)
++	}
++	slbCheckDecoded(t, out.Bytes(), stream)
++}

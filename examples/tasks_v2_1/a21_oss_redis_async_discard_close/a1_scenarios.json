@@ -1,0 +1,113 @@
+{
+  "outcome_tokens": [
+    "auth_then_pong",
+    "authentication_error",
+    "close_error_after_peer",
+    "close_error_before_peer",
+    "close_succeeds",
+    "close_timeout",
+    "increment_once",
+    "increment_replayed",
+    "initialization_error",
+    "pong_on_replacement",
+    "timeout_seed_closed",
+    "timeout_seed_open",
+    "transaction_retried",
+    "watch_error_no_retry"
+  ],
+  "scenarios": [
+    {
+      "id": "auth_rejection",
+      "description": "Open a standalone RESP2 connection with a user-supplied authentication handshake. The handshake initializes the parser, sends AUTH, and asks to read the reply without auto-disconnecting; the server replies WRONGPASS. The socket starts closing immediately when asked, but waiting for close hits its deadline. Observe the exception from connect()."
+    },
+    {
+      "id": "marked_idle_socket",
+      "description": "Initialize a cluster and return a live connection to its node pool. Mark the idle connection for reconnect and make its close completion stall past the configured deadline. With no retries, send PING directly to this node. Observe whether it is sent on a replacement socket or fails before any PING is sent."
+    },
+    {
+      "id": "marked_inflight_socket",
+      "description": "On an initialized cluster client with one retry and no intervening topology refresh, issue INCRBY count 1. As the first reply is delivered, mark the active connection for reconnect. Its close completion stalls past the configured deadline; new connections are healthy. Observe the return value and how many increments the peer executes."
+    },
+    {
+      "id": "transaction_recovery",
+      "description": "Execute a one-key transactional GET with one cluster retry and no WATCH. The first peer rejects MULTI with CLUSTERDOWN and returns EXECABORT without executing the transaction. Waiting for that socket to close would time out; a fresh connection can execute the transaction normally. Observe completion or failure and the number of MULTI attempts."
+    },
+    {
+      "id": "close_after_topology_error",
+      "description": "Initialize a cluster with separate startup and discovered-primary connections. During aclose(), the discovered-primary close deadline expires; the startup socket is configured to raise a different error if its close completion is awaited. Observe the error and whether the startup close was attempted and settled."
+    },
+    {
+      "id": "close_with_slow_peer",
+      "description": "An initialized cluster has two connected discovered primaries and a separate seed. During aclose(), the first primary reports a close error; the other primary needs several event-loop turns to finish closing successfully. Observe whether that other primary has finished by the time the caller receives the error."
+    },
+    {
+      "id": "first_initialize_failure",
+      "description": "First initialization successfully discovers a primary from the seed but gets a command-table error from that primary. Both sockets are open; waiting for the primary to close would time out, and the seed closes normally. Observe the public initialization exception."
+    },
+    {
+      "id": "healthy_close",
+      "description": "Initialize a cluster with separate responsive startup and discovered-primary connections. Both streams finish closing normally. Observe aclose() and the state of both connections on return."
+    },
+    {
+      "id": "healthy_auth",
+      "description": "Connect a standalone RESP2 client with valid credentials and send PING. The peer accepts AUTH, responds to PING, and promptly acknowledges close. Observe the authentication and PING results."
+    },
+    {
+      "id": "acknowledged_watch_loss",
+      "description": "With a cluster retry available, obtain a successful WATCH reply, then execute a one-key transaction. The peer rejects MULTI with CLUSTERDOWN and aborts EXEC; the old socket closes normally. Observe the caller error and whether the transaction is retried."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "async_redis_connection_lifecycle",
+    "state_vocabulary": [
+      "DISCONNECTED",
+      "HANDSHAKING",
+      "SOCKET_READY",
+      "IDLE_MARKED_FOR_RECONNECT",
+      "REPLY_READ_ON_MARKED_SOCKET",
+      "WATCH_LOST",
+      "DISCARD_PENDING",
+      "DETACHED_AWAITING_CLOSE",
+      "DISCARD_CLOSE_TIMEOUT",
+      "CLUSTER_FIRST_INITIALIZING",
+      "CLUSTER_READY",
+      "TOPOLOGY_CLOSING",
+      "TOPOLOGY_CLOSE_SUCCEEDED",
+      "TOPOLOGY_DRAINING_AFTER_ERROR",
+      "TOPOLOGY_CLOSE_FAILED",
+      "SEEDS_CLOSING",
+      "CLUSTER_CLEANUP_SETTLED",
+      "CLEANUP_ABORTED_SEED_OPEN"
+    ],
+    "event_vocabulary": [
+      "open_socket",
+      "handshake_succeeds",
+      "handshake_rejected",
+      "mark_idle_socket",
+      "receive_reply_with_reconnect_mark",
+      "checkout_marked_socket",
+      "begin_post_reply_cleanup",
+      "retryable_transaction_rejection",
+      "lose_acknowledged_watch_with_normal_close",
+      "discard_socket",
+      "discard_close_finishes",
+      "discard_close_deadline_expires",
+      "first_initialize_succeeds",
+      "aclose",
+      "first_initialize_fails",
+      "topology_closes_succeed",
+      "topology_close_fails_with_peers_pending",
+      "remaining_topology_closes_settle",
+      "topology_close_fails_with_no_peers_pending",
+      "continue_cluster_cleanup",
+      "seed_closes_succeed",
+      "single_seed_close_fails"
+    ],
+    "invariant_vocabulary": [
+      "AUTH_BEFORE_APPLICATION_COMMANDS",
+      "DISCARD_INDEPENDENT_OF_PEER_CLOSE_AND_CLUSTER_CLEANUP_SETTLES_ALL_NODES",
+      "ACKNOWLEDGED_WATCH_LOSS_IS_NOT_RETRIED",
+      "MARKED_IDLE_SOCKET_IS_NOT_USED_FOR_NEXT_SEND"
+    ]
+  }
+}

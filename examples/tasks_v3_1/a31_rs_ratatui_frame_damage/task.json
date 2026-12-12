@@ -1,0 +1,78 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "rust",
+  "task_id": "a31_rs_ratatui_frame_damage",
+  "origin_date": "2026-12-11",
+  "family": "oss_ratatui_frame_damage",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "a0d9955a7b57f0c31751e3fb5202f78517318395",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "ratatui/ratatui",
+    "upstream_pr": 2968,
+    "upstream_title": "fix(buffer): repaint overhanging cells when overwriting wide glyphs",
+    "upstream_url": "https://github.com/ratatui/ratatui/pull/2968",
+    "issue_url": "https://github.com/ratatui/ratatui/issues/2933",
+    "merged_at": "2026-12-11T20:59:53Z",
+    "base_commit": "6d8ac7b8ea03c18e7f0b0a0a61c0bd45f8a3ee9a",
+    "merge_commit": "977941c9f740eae2c417302a142cd1a5593d81eb",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "src/buffer/diff.rs"
+    ],
+    "freeze_recipe": "Parentless commit with the unmodified ratatui-core/src at the upstream parent, upstream LICENSE, standalone manifest using workspace dependencies without default features, test debug info disabled, upstream lock resolved for this crate, cargo vendor --versioned-dirs and offline Cargo config. Reference patch restricted to production changes; independent tests exercise the public crate."
+  },
+  "a1": {
+    "mode": "exec_repro",
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "repro_target_path": "tests/slb_a1_frame.rs",
+    "repro_test_command": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked"
+    ],
+    "repro_test_selector": "tests/slb_a1_frame.rs::repro_frame_damage",
+    "reference_repro_path": "a1_reference_repro_test.rs"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/slb_display.rs::f2p_styled_label_across_selection",
+      "tests/slb_display.rs::f2p_marker_under_previous_label",
+      "tests/slb_display.rs::f2p_ticker_after_shrinking_prefix",
+      "tests/slb_display.rs::f2p_custom_width_badge",
+      "tests/slb_display.rs::f2p_clipped_label_not_next_line"
+    ],
+    "p2p_tests": [
+      "tests/slb_display.rs::p2p_hidden_wide_cell_does_not_hide_an_independent_marker",
+      "tests/slb_display.rs::p2p_no_extra_writes_for_plain_shift",
+      "tests/slb_display.rs::p2p_backend_policies_survive_damage",
+      "tests/slb_display.rs::p2p_style_cleanup_precedes_same_glyph"
+    ],
+    "test_command": [
+      "cargo",
+      "test",
+      "--offline",
+      "--locked"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 180.0,
+      "max_wall_seconds": 1440.0
+    }
+  }
+}

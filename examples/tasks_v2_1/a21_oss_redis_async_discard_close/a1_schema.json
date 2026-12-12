@@ -1,0 +1,254 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "auth_rejection",
+        "marked_idle_socket",
+        "marked_inflight_socket",
+        "transaction_recovery",
+        "close_after_topology_error",
+        "close_with_slow_peer",
+        "first_initialize_failure",
+        "healthy_close",
+        "healthy_auth",
+        "acknowledged_watch_loss"
+      ],
+      "properties": {
+        "auth_rejection": {
+          "$ref": "#/$defs/prediction"
+        },
+        "marked_idle_socket": {
+          "$ref": "#/$defs/prediction"
+        },
+        "marked_inflight_socket": {
+          "$ref": "#/$defs/prediction"
+        },
+        "transaction_recovery": {
+          "$ref": "#/$defs/prediction"
+        },
+        "close_after_topology_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "close_with_slow_peer": {
+          "$ref": "#/$defs/prediction"
+        },
+        "first_initialize_failure": {
+          "$ref": "#/$defs/prediction"
+        },
+        "healthy_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "healthy_auth": {
+          "$ref": "#/$defs/prediction"
+        },
+        "acknowledged_watch_loss": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "async_redis_connection_lifecycle"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "DISCONNECTED",
+              "HANDSHAKING",
+              "SOCKET_READY",
+              "IDLE_MARKED_FOR_RECONNECT",
+              "REPLY_READ_ON_MARKED_SOCKET",
+              "WATCH_LOST",
+              "DISCARD_PENDING",
+              "DETACHED_AWAITING_CLOSE",
+              "DISCARD_CLOSE_TIMEOUT",
+              "CLUSTER_FIRST_INITIALIZING",
+              "CLUSTER_READY",
+              "TOPOLOGY_CLOSING",
+              "TOPOLOGY_CLOSE_SUCCEEDED",
+              "TOPOLOGY_DRAINING_AFTER_ERROR",
+              "TOPOLOGY_CLOSE_FAILED",
+              "SEEDS_CLOSING",
+              "CLUSTER_CLEANUP_SETTLED",
+              "CLEANUP_ABORTED_SEED_OPEN"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "AUTH_BEFORE_APPLICATION_COMMANDS",
+            "DISCARD_INDEPENDENT_OF_PEER_CLOSE_AND_CLUSTER_CLEANUP_SETTLES_ALL_NODES",
+            "ACKNOWLEDGED_WATCH_LOSS_IS_NOT_RETRIED",
+            "MARKED_IDLE_SOCKET_IS_NOT_USED_FOR_NEXT_SEND"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "auth_then_pong",
+            "authentication_error",
+            "close_error_after_peer",
+            "close_error_before_peer",
+            "close_succeeds",
+            "close_timeout",
+            "increment_once",
+            "increment_replayed",
+            "initialization_error",
+            "pong_on_replacement",
+            "timeout_seed_closed",
+            "timeout_seed_open",
+            "transaction_retried",
+            "watch_error_no_retry"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "DISCONNECTED",
+            "HANDSHAKING",
+            "SOCKET_READY",
+            "IDLE_MARKED_FOR_RECONNECT",
+            "REPLY_READ_ON_MARKED_SOCKET",
+            "WATCH_LOST",
+            "DISCARD_PENDING",
+            "DETACHED_AWAITING_CLOSE",
+            "DISCARD_CLOSE_TIMEOUT",
+            "CLUSTER_FIRST_INITIALIZING",
+            "CLUSTER_READY",
+            "TOPOLOGY_CLOSING",
+            "TOPOLOGY_CLOSE_SUCCEEDED",
+            "TOPOLOGY_DRAINING_AFTER_ERROR",
+            "TOPOLOGY_CLOSE_FAILED",
+            "SEEDS_CLOSING",
+            "CLUSTER_CLEANUP_SETTLED",
+            "CLEANUP_ABORTED_SEED_OPEN"
+          ]
+        },
+        "event": {
+          "enum": [
+            "open_socket",
+            "handshake_succeeds",
+            "handshake_rejected",
+            "mark_idle_socket",
+            "receive_reply_with_reconnect_mark",
+            "checkout_marked_socket",
+            "begin_post_reply_cleanup",
+            "retryable_transaction_rejection",
+            "lose_acknowledged_watch_with_normal_close",
+            "discard_socket",
+            "discard_close_finishes",
+            "discard_close_deadline_expires",
+            "first_initialize_succeeds",
+            "aclose",
+            "first_initialize_fails",
+            "topology_closes_succeed",
+            "topology_close_fails_with_peers_pending",
+            "remaining_topology_closes_settle",
+            "topology_close_fails_with_no_peers_pending",
+            "continue_cluster_cleanup",
+            "seed_closes_succeed",
+            "single_seed_close_fails"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "DISCONNECTED",
+            "HANDSHAKING",
+            "SOCKET_READY",
+            "IDLE_MARKED_FOR_RECONNECT",
+            "REPLY_READ_ON_MARKED_SOCKET",
+            "WATCH_LOST",
+            "DISCARD_PENDING",
+            "DETACHED_AWAITING_CLOSE",
+            "DISCARD_CLOSE_TIMEOUT",
+            "CLUSTER_FIRST_INITIALIZING",
+            "CLUSTER_READY",
+            "TOPOLOGY_CLOSING",
+            "TOPOLOGY_CLOSE_SUCCEEDED",
+            "TOPOLOGY_DRAINING_AFTER_ERROR",
+            "TOPOLOGY_CLOSE_FAILED",
+            "SEEDS_CLOSING",
+            "CLUSTER_CLEANUP_SETTLED",
+            "CLEANUP_ABORTED_SEED_OPEN"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

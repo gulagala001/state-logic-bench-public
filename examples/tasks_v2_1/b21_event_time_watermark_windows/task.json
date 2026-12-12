@@ -1,0 +1,12 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_event_time_watermark_windows",
+  "origin_date": "2026-11-26",
+  "family": "event_time_watermark_windows",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "design_kernel_spec": "event_time_watermark_windows",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

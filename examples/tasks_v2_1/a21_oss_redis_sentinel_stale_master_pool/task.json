@@ -1,0 +1,59 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_redis_sentinel_stale_master_pool",
+  "origin_date": "2026-11-19",
+  "family": "oss_redis_sentinel_stale_master_pool",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "6445647cad979ffc1b49e411b34ac506297028fc",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "redis/redis-py",
+    "upstream_pr": 4652,
+    "upstream_url": "https://github.com/redis/redis-py/pull/4652",
+    "merge_commit": "5b0e1e4529065ad6e0ff0d95d0de773b5b83758a",
+    "license": "MIT"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_sentinel_stale_master_pool.py::test_late_old_master_reply_does_not_misroute_next_write",
+      "tests/test_slb_sentinel_stale_master_pool.py::test_late_old_master_reply_while_new_master_is_busy_does_not_misroute_reads",
+      "tests/test_slb_sentinel_stale_master_pool.py::test_overlapping_failovers_do_not_reuse_either_retired_master"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_sentinel_stale_master_pool.py::test_stable_master_reuses_a_live_connection",
+      "tests/test_slb_sentinel_stale_master_pool.py::test_concurrent_and_fresh_clients_reach_new_master",
+      "tests/test_slb_sentinel_stale_master_pool.py::test_observed_switch_closes_an_idle_old_master_socket",
+      "tests/test_slb_sentinel_stale_master_pool.py::test_observed_switch_preserves_an_inflight_reply",
+      "tests/test_slb_sentinel_stale_master_pool.py::test_replica_connection_is_reused_across_master_switch"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload",
+      "-W",
+      "ignore:Unknown config option:pytest.PytestConfigWarning"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

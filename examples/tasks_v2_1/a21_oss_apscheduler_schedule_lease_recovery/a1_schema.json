@@ -1,0 +1,205 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "memory_expired_lease",
+        "sqlite_expired_lease",
+        "sqlite_next_run_after_crash",
+        "memory_recovery_notification",
+        "sqlite_live_lease",
+        "memory_expired_job",
+        "sqlite_finished_without_jobs",
+        "memory_finished_with_job",
+        "sqlite_paused_next_run",
+        "sqlite_restart"
+      ],
+      "properties": {
+        "memory_expired_lease": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sqlite_expired_lease": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sqlite_next_run_after_crash": {
+          "$ref": "#/$defs/prediction"
+        },
+        "memory_recovery_notification": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sqlite_live_lease": {
+          "$ref": "#/$defs/prediction"
+        },
+        "memory_expired_job": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sqlite_finished_without_jobs": {
+          "$ref": "#/$defs/prediction"
+        },
+        "memory_finished_with_job": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sqlite_paused_next_run": {
+          "$ref": "#/$defs/prediction"
+        },
+        "sqlite_restart": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "schedule"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ACTIVE_UNACQUIRED",
+              "ACQUIRED_ACTIVE_LEASE",
+              "ACQUIRED_EXPIRED_LEASE",
+              "PAUSED",
+              "FINISHED",
+              "REMOVED"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "EXPIRED_SCHEDULE_LEASE_RECOVERED_ON_CLEANUP",
+            "ACTIVE_SCHEDULE_LEASE_NOT_PREEMPTED",
+            "FINISHED_SCHEDULE_RETAINED_WHILE_JOBS_ACTIVE",
+            "PAUSED_SCHEDULE_NOT_ACQUIRED",
+            "FINISHED_SCHEDULE_WITHOUT_JOBS_PURGED"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "ABANDONED_JOB_RELEASED",
+            "ACTIVE_LEASE_RETAINED",
+            "EXPIRED_LEASE_RETAINED",
+            "FINISHED_SCHEDULE_REMOVED",
+            "FINISHED_SCHEDULE_RETAINED",
+            "LATER_SCHEDULE_IS_NEXT",
+            "LEASE_CLEARED",
+            "NO_SCHEDULE_UPDATE",
+            "ORPHAN_DID_NOT_FIRE",
+            "ORPHAN_FIRED_ON_RESTART",
+            "ORPHAN_IS_NEXT",
+            "PAUSED_SCHEDULE_SKIPPED",
+            "SCHEDULE_UPDATE_PUBLISHED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "ACTIVE_UNACQUIRED",
+            "ACQUIRED_ACTIVE_LEASE",
+            "ACQUIRED_EXPIRED_LEASE",
+            "PAUSED",
+            "FINISHED",
+            "REMOVED"
+          ]
+        },
+        "event": {
+          "enum": [
+            "acquire_schedules",
+            "release_schedules",
+            "scheduler_crash",
+            "lease_expires",
+            "cleanup",
+            "pause_schedule",
+            "unpause_schedule",
+            "schedule_updated_wakeup",
+            "remove_schedules"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "ACTIVE_UNACQUIRED",
+            "ACQUIRED_ACTIVE_LEASE",
+            "ACQUIRED_EXPIRED_LEASE",
+            "PAUSED",
+            "FINISHED",
+            "REMOVED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

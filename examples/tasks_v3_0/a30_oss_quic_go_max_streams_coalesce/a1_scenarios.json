@@ -1,0 +1,62 @@
+{
+  "outcome_tokens": [
+    "B5_THEN_B5",
+    "B5_THEN_B5_THEN_NONE",
+    "B5_THEN_B6_THEN_B5",
+    "B5_THEN_B6_THEN_NONE",
+    "B5_THEN_NONE",
+    "B5_THEN_NONE_THEN_B5",
+    "B5_THEN_U5",
+    "B5_U5_THEN_B5_U5",
+    "B5_U5_THEN_NONE",
+    "NONE_THEN_B5_B6",
+    "NONE_THEN_B6",
+    "NONE_THEN_NONE",
+    "U5_THEN_B5_THEN_NONE",
+    "U5_THEN_B5_THEN_U5",
+    "U5_THEN_NONE",
+    "U5_THEN_NONE_THEN_NONE",
+    "U5_THEN_U5",
+    "U5_THEN_U5_THEN_NONE",
+    "U5_THEN_U5_U6",
+    "U5_THEN_U6",
+    "U5_THEN_U6_THEN_NONE",
+    "U5_U6_THEN_NONE",
+    "U6_THEN_NONE",
+    "U6_THEN_U5"
+  ],
+  "scenarios": [
+    {
+      "id": "paired_release",
+      "description": "Release credit for two completed unidirectional streams before the first send. Send twice without feedback."
+    },
+    {
+      "id": "single_loss",
+      "description": "Release credit for one unidirectional stream and send. Report that packet lost and send again. Acknowledge the second packet, then send once more."
+    },
+    {
+      "id": "delayed_feedback",
+      "description": "Release credit for a bidirectional stream and send. Release a second bidirectional credit and send. Acknowledge the second packet before reporting the first lost. Send once more."
+    },
+    {
+      "id": "cross_direction_feedback",
+      "description": "Release one unidirectional credit and send. Release one bidirectional credit and send. Acknowledge the second packet before reporting the first lost. Send once more."
+    },
+    {
+      "id": "short_payload",
+      "description": "Release one bidirectional credit. Send with just one byte available for frames. Release a second bidirectional credit, then send with the normal payload budget."
+    },
+    {
+      "id": "repeat_release",
+      "description": "Release one bidirectional credit and send. Acknowledge the packet. Call release again on the very same stream and send."
+    },
+    {
+      "id": "release_before_retry",
+      "description": "Release one unidirectional credit and send. Report the packet lost. Release a second unidirectional credit before the next send. Send once."
+    },
+    {
+      "id": "two_namespaces",
+      "description": "Release one bidirectional and one unidirectional credit before the first send. Send twice without feedback."
+    }
+  ]
+}

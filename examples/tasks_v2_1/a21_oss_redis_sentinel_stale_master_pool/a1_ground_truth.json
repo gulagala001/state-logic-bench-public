@@ -1,0 +1,281 @@
+{
+  "scenarios": {
+    "late_return_next_checkout": {
+      "base_outcome": "NEXT_AT_A",
+      "fixed_outcome": "NEXT_AT_B",
+      "violates_contract": true
+    },
+    "old_returned_first": {
+      "base_outcome": "PAIR_AT_B_A",
+      "fixed_outcome": "PAIR_AT_B_B",
+      "violates_contract": true
+    },
+    "two_old_checkouts_return": {
+      "base_outcome": "PAIR_AT_A_A",
+      "fixed_outcome": "PAIR_AT_B_B",
+      "violates_contract": true
+    },
+    "return_after_two_switches": {
+      "base_outcome": "NEXT_AT_A",
+      "fixed_outcome": "NEXT_AT_C",
+      "violates_contract": true
+    },
+    "unchanged_master": {
+      "base_outcome": "SAME_A_SESSION",
+      "fixed_outcome": "SAME_A_SESSION",
+      "violates_contract": false
+    },
+    "unobserved_switch": {
+      "base_outcome": "SAME_A_SESSION",
+      "fixed_outcome": "SAME_A_SESSION",
+      "violates_contract": false
+    },
+    "fresh_pool_after_switch": {
+      "base_outcome": "FRESH_AT_B",
+      "fixed_outcome": "FRESH_AT_B",
+      "violates_contract": false
+    },
+    "observed_switch_idle_socket": {
+      "base_outcome": "NEXT_AT_B",
+      "fixed_outcome": "NEXT_AT_B",
+      "violates_contract": false
+    },
+    "observed_switch_held_socket": {
+      "base_outcome": "SAME_A_SESSION",
+      "fixed_outcome": "SAME_A_SESSION",
+      "violates_contract": false
+    },
+    "reelect_original_before_return": {
+      "base_outcome": "SAME_A_SESSION",
+      "fixed_outcome": "SAME_A_SESSION",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "known_master": [
+      "master_address",
+      "SentinelConnectionPool.master_address",
+      "redis.asyncio.sentinel.SentinelConnectionPool.master_address",
+      "sentinel.SentinelConnectionPool.master_address"
+    ],
+    "available_connections": [
+      "_available_connections",
+      "ConnectionPool._available_connections",
+      "redis.asyncio.connection.ConnectionPool._available_connections",
+      "connection.ConnectionPool._available_connections",
+      "SentinelConnectionPool._available_connections",
+      "redis.asyncio.sentinel.SentinelConnectionPool._available_connections",
+      "sentinel.SentinelConnectionPool._available_connections"
+    ],
+    "checked_out_connections": [
+      "_in_use_connections",
+      "ConnectionPool._in_use_connections",
+      "redis.asyncio.connection.ConnectionPool._in_use_connections",
+      "connection.ConnectionPool._in_use_connections",
+      "SentinelConnectionPool._in_use_connections",
+      "redis.asyncio.sentinel.SentinelConnectionPool._in_use_connections",
+      "sentinel.SentinelConnectionPool._in_use_connections"
+    ],
+    "socket_reader": [
+      "_reader",
+      "AbstractConnection._reader",
+      "redis.asyncio.connection.AbstractConnection._reader",
+      "connection.AbstractConnection._reader",
+      "Connection._reader",
+      "redis.asyncio.connection.Connection._reader",
+      "connection.Connection._reader",
+      "SentinelManagedConnection._reader",
+      "redis.asyncio.sentinel.SentinelManagedConnection._reader",
+      "sentinel.SentinelManagedConnection._reader"
+    ],
+    "connection_host": [
+      "host",
+      "Connection.host",
+      "redis.asyncio.connection.Connection.host",
+      "connection.Connection.host",
+      "SentinelManagedConnection.host",
+      "redis.asyncio.sentinel.SentinelManagedConnection.host",
+      "sentinel.SentinelManagedConnection.host"
+    ],
+    "connection_port": [
+      "port",
+      "Connection.port",
+      "redis.asyncio.connection.Connection.port",
+      "connection.Connection.port",
+      "SentinelManagedConnection.port",
+      "redis.asyncio.sentinel.SentinelManagedConnection.port",
+      "sentinel.SentinelManagedConnection.port"
+    ]
+  },
+  "affected_entrypoints": {
+    "master_resolution": [
+      "get_master_address",
+      "SentinelConnectionPool.get_master_address",
+      "redis.asyncio.sentinel.SentinelConnectionPool.get_master_address",
+      "sentinel.SentinelConnectionPool.get_master_address"
+    ],
+    "checkout": [
+      "get_connection",
+      "ConnectionPool.get_connection",
+      "redis.asyncio.connection.ConnectionPool.get_connection",
+      "connection.ConnectionPool.get_connection",
+      "SentinelConnectionPool.get_connection",
+      "redis.asyncio.sentinel.SentinelConnectionPool.get_connection",
+      "sentinel.SentinelConnectionPool.get_connection"
+    ],
+    "return_to_pool": [
+      "release",
+      "ConnectionPool.release",
+      "redis.asyncio.connection.ConnectionPool.release",
+      "connection.ConnectionPool.release",
+      "SentinelConnectionPool.release",
+      "redis.asyncio.sentinel.SentinelConnectionPool.release",
+      "sentinel.SentinelConnectionPool.release"
+    ],
+    "managed_connect": [
+      "connect",
+      "SentinelManagedConnection.connect",
+      "redis.asyncio.sentinel.SentinelManagedConnection.connect",
+      "sentinel.SentinelManagedConnection.connect",
+      "_connect_retry",
+      "SentinelManagedConnection._connect_retry",
+      "redis.asyncio.sentinel.SentinelManagedConnection._connect_retry",
+      "sentinel.SentinelManagedConnection._connect_retry"
+    ]
+  },
+  "state_machine": {
+    "entity": "async_sentinel_master_pool_connection",
+    "required_states": [
+      "OFFLINE",
+      "CURRENT_CHECKED_OUT",
+      "CURRENT_IDLE",
+      "OLD_CHECKED_OUT",
+      "OLD_IDLE"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "OFFLINE",
+        "event": "checkout_without_socket",
+        "to_state": "CURRENT_CHECKED_OUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_CHECKED_OUT",
+        "event": "return_current",
+        "to_state": "CURRENT_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_IDLE",
+        "event": "checkout_live_idle",
+        "to_state": "CURRENT_CHECKED_OUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_IDLE",
+        "event": "learn_different_master",
+        "to_state": "OFFLINE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_CHECKED_OUT",
+        "event": "learn_different_master",
+        "to_state": "OLD_CHECKED_OUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "learn_held_endpoint_is_master",
+        "to_state": "CURRENT_CHECKED_OUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "return_old",
+        "to_state": "OLD_IDLE",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "return_old",
+        "to_state": "OFFLINE",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "OLD_IDLE",
+        "event": "checkout_live_idle",
+        "to_state": "OLD_CHECKED_OUT",
+        "status": "present_buggy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "return_old",
+        "to_state": "OFFLINE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "return_old",
+        "to_state": "OFFLINE",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "return_old",
+        "to_state": "OLD_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "return_old",
+        "to_state": "CURRENT_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OLD_IDLE",
+        "event": "checkout_live_idle",
+        "to_state": "CURRENT_CHECKED_OUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OLD_IDLE",
+        "event": "checkout_live_idle",
+        "to_state": "OLD_CHECKED_OUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_CHECKED_OUT",
+        "event": "learn_different_master",
+        "to_state": "OFFLINE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_CHECKED_OUT",
+        "event": "learn_different_master",
+        "to_state": "CURRENT_CHECKED_OUT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_IDLE",
+        "event": "learn_different_master",
+        "to_state": "OLD_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CURRENT_IDLE",
+        "event": "learn_different_master",
+        "to_state": "CURRENT_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "OLD_CHECKED_OUT",
+        "event": "learn_held_endpoint_is_master",
+        "to_state": "OLD_CHECKED_OUT",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "CHECKOUT_AFTER_DISCOVERY_USES_LATEST_MASTER"
+  }
+}

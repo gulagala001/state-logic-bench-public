@@ -1,0 +1,186 @@
+diff --git a/tests/test_slb_sqlalchemy_nested_options.py b/tests/test_slb_sqlalchemy_nested_options.py
+new file mode 100644
+index 0000000..8f6fb85
+--- /dev/null
++++ b/tests/test_slb_sqlalchemy_nested_options.py
+@@ -0,0 +1,180 @@
++"""Public execution-option behavior with SQLite-backed ORM transactions."""
++
++import os
++from pathlib import Path
++
++import pytest
++
++# The grader does not forward arbitrary environment variables to pytest.
++os.environ["DISABLE_SQLALCHEMY_CEXT_RUNTIME"] = "1"
++
++import sqlalchemy  # noqa: E402
++from sqlalchemy import create_engine, event, exc, text  # noqa: E402
++from sqlalchemy.orm import Session  # noqa: E402
++
++_checkout_package = Path(__file__).resolve().parents[1] / "lib" / "sqlalchemy"
++if Path(sqlalchemy.__file__).resolve() != _checkout_package / "__init__.py":
++    raise RuntimeError(
++        "Run pytest with -o pythonpath=lib to test the checkout"
++    )
++
++
++@pytest.fixture
++def engine():
++    engine = create_engine("sqlite://")
++    try:
++        yield engine
++    finally:
++        engine.dispose()
++
++
++@pytest.fixture
++def option_events(engine):
++    applied = []
++
++    @event.listens_for(engine, "set_connection_execution_options")
++    def record_options(_connection, options):
++        applied.append(dict(options))
++
++    return applied
++
++
++def ignored_options_warnings(recwarn):
++    return [
++        warning
++        for warning in recwarn
++        if issubclass(warning.category, exc.SAWarning)
++        and "execution_options ignored" in str(warning.message)
++    ]
++
++
++def test_first_connection_under_single_savepoint_applies_once(
++    engine, option_events
++):
++    with Session(engine) as session, session.begin_nested():
++        conn = session.connection(execution_options={"logging_token": "fresh"})
++        assert conn.scalar(text("SELECT 42")) == 42
++        assert conn.get_execution_options().get("logging_token") == "fresh"
++        assert option_events == [{"logging_token": "fresh"}]
++
++
++def test_first_connection_under_two_savepoints_applies_once(
++    engine, option_events
++):
++    with (
++        Session(engine) as session,
++        session.begin_nested(),
++        session.begin_nested(),
++    ):
++        conn = session.connection(execution_options={"logging_token": "fresh"})
++        assert conn.scalar(text("SELECT 42")) == 42
++        assert conn.get_execution_options().get("logging_token") == "fresh"
++        assert option_events == [{"logging_token": "fresh"}]
++
++
++def test_first_connection_under_savepoint_sets_actual_isolation(
++    engine, option_events
++):
++    with Session(engine) as session, session.begin_nested():
++        conn = session.connection(
++            execution_options={"isolation_level": "READ UNCOMMITTED"}
++        )
++        assert conn.scalar(text("SELECT 42")) == 42
++        assert conn.get_isolation_level() == "READ UNCOMMITTED"
++        assert conn.scalar(text("PRAGMA read_uncommitted")) == 1
++        assert option_events == [{"isolation_level": "READ UNCOMMITTED"}]
++
++
++def test_established_enclosing_connection_warns_and_retains_its_token(
++    engine, option_events, recwarn
++):
++    with Session(engine) as session:
++        session.connection(execution_options={"logging_token": "original"})
++        with session.begin_nested():
++            conn = session.connection(
++                execution_options={"logging_token": "different"}
++            )
++            assert len(ignored_options_warnings(recwarn)) == 1
++            assert conn.scalar(text("SELECT 42")) == 42
++            assert conn.get_execution_options()["logging_token"] == "original"
++            assert option_events == [{"logging_token": "original"}]
++
++
++def test_same_savepoint_repeat_does_not_reapply_options(
++    engine, option_events, recwarn
++):
++    with Session(engine) as session, session.begin_nested():
++        session.connection(execution_options={"logging_token": "original"})
++        conn = session.connection(
++            execution_options={"logging_token": "different"}
++        )
++        assert len(ignored_options_warnings(recwarn)) == 1
++        assert conn.get_execution_options().get("logging_token") == "original"
++        assert option_events == [{"logging_token": "original"}]
++
++
++def test_ordinary_first_connection(engine, option_events, recwarn):
++    with Session(engine) as session:
++        conn = session.connection(execution_options={"logging_token": "fresh"})
++        assert conn.scalar(text("SELECT 42")) == 42
++        assert conn.get_execution_options().get("logging_token") == "fresh"
++        assert not ignored_options_warnings(recwarn)
++        assert option_events == [{"logging_token": "fresh"}]
++
++
++def test_ordinary_first_connection_nondefault_isolation(engine):
++    with Session(engine) as session:
++        conn = session.connection(
++            execution_options={"isolation_level": "READ UNCOMMITTED"}
++        )
++        assert conn.scalar(text("SELECT 42")) == 42
++        assert conn.get_isolation_level() == "READ UNCOMMITTED"
++        assert conn.scalar(text("PRAGMA read_uncommitted")) == 1
++
++
++def test_ordinary_connection_repeat_ignores_new_token(
++    engine, option_events, recwarn
++):
++    with Session(engine) as session:
++        session.connection(execution_options={"logging_token": "original"})
++        conn = session.connection(
++            execution_options={"logging_token": "different"}
++        )
++        assert len(ignored_options_warnings(recwarn)) == 1
++        assert conn.get_execution_options().get("logging_token") == "original"
++        assert option_events == [{"logging_token": "original"}]
++
++
++def test_direct_connection_options_are_not_disabled(
++    engine, option_events, recwarn
++):
++    with Session(engine) as session:
++        session.connection(execution_options={"logging_token": "original"})
++        with session.begin_nested():
++            conn = session.connection().execution_options(
++                logging_token="different"
++            )
++            assert conn.get_execution_options()["logging_token"] == "different"
++            assert not ignored_options_warnings(recwarn)
++            assert option_events == [
++                {"logging_token": "original"},
++                {"logging_token": "different"},
++            ]
++
++
++def test_rolling_back_savepoint_leaves_enclosing_work(engine):
++    with engine.begin() as conn:
++        conn.execute(text("CREATE TABLE work_log (label VARCHAR(80))"))
++
++    insert = text("INSERT INTO work_log (label) VALUES (:label)")
++    with Session(engine) as session, session.begin():
++        session.execute(insert, {"label": "outer-before"})
++        savepoint = session.begin_nested()
++        session.execute(insert, {"label": "discarded"})
++        savepoint.rollback()
++        session.execute(insert, {"label": "outer-after"})
++
++    select = text("SELECT label FROM work_log ORDER BY rowid")
++    with engine.connect() as conn:
++        rows = list(conn.scalars(select))
++    assert rows == ["outer-before", "outer-after"]

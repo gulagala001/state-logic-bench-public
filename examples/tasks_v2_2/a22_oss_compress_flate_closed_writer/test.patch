@@ -1,0 +1,297 @@
+diff --git a/flate/slb_closed_writer_test.go b/flate/slb_closed_writer_test.go
+new file mode 100644
+index 000000000..2269af02d
+--- /dev/null
++++ b/flate/slb_closed_writer_test.go
+@@ -0,0 +1,291 @@
++package flate_test
++
++import (
++	"bytes"
++	stdflate "compress/flate"
++	"errors"
++	"io"
++	"testing"
++
++	"github.com/klauspost/compress/flate"
++)
++
++var slbSinkError = errors.New("destination unavailable")
++
++type slbSink struct {
++	bytes.Buffer
++	fail  bool
++	calls int
++}
++
++func (s *slbSink) Write(p []byte) (int, error) {
++	s.calls++
++	if s.fail {
++		return 0, slbSinkError
++	}
++	return s.Buffer.Write(p)
++}
++
++type slbWriterConfig struct {
++	name  string
++	level int
++}
++
++func (c slbWriterConfig) open(t *testing.T, dst io.Writer) *flate.Writer {
++	t.Helper()
++	var w *flate.Writer
++	var err error
++	if c.name == "custom_window" {
++		w, err = flate.NewWriterWindow(dst, 1024)
++	} else {
++		w, err = flate.NewWriter(dst, c.level)
++	}
++	if err != nil {
++		t.Fatal(err)
++	}
++	return w
++}
++
++var slbConfigs = []slbWriterConfig{
++	{"stored", flate.NoCompression},
++	{"huffman", flate.HuffmanOnly},
++	{"fast", flate.BestSpeed},
++	{"default", flate.DefaultCompression},
++	{"best", flate.BestCompression},
++	{"ultra", flate.UltraCompression},
++	{"custom_window", 0},
++}
++
++func slbWrite(t *testing.T, w *flate.Writer, p []byte) {
++	t.Helper()
++	if n, err := w.Write(p); n != len(p) || err != nil {
++		t.Fatalf("Write: got (%d, %v), want (%d, nil)", n, err, len(p))
++	}
++}
++
++func slbDecode(t *testing.T, encoded, want []byte, wantErr error) {
++	t.Helper()
++	r := stdflate.NewReader(bytes.NewReader(encoded))
++	defer r.Close()
++	got, err := io.ReadAll(r)
++	if !bytes.Equal(got, want) || err != wantErr {
++		t.Fatalf("decoded %d bytes, err=%v; want %d matching bytes, err=%v", len(got), err, len(want), wantErr)
++	}
++}
++
++func slbFinish(t *testing.T, w *flate.Writer) {
++	t.Helper()
++	if err := w.Close(); err != nil {
++		t.Fatalf("Close: %v", err)
++	}
++}
++
++func slbNonPanicking(t *testing.T, call string, check func()) {
++	t.Helper()
++	defer func() {
++		if r := recover(); r != nil {
++			t.Errorf("%s panicked: %v", call, r)
++		}
++	}()
++	check()
++}
++
++func slbStickyCloseError(t *testing.T, w *flate.Writer, dst *slbSink) {
++	t.Helper()
++	before := dst.calls
++	dst.fail = true
++	if err := w.Close(); err != slbSinkError {
++		t.Fatalf("first Close: got %v, want original sink error", err)
++	}
++	attempts := dst.calls
++	if attempts <= before {
++		t.Fatal("Close never reached the sink")
++	}
++	// Make the sink writable again: the compressor, not the sink, must remember the error.
++	dst.fail = false
++	slbNonPanicking(t, "repeat failed Close", func() {
++		if err := w.Close(); err != slbSinkError {
++			t.Errorf("repeat failed Close: got %v, want original sink error", err)
++		}
++	})
++	slbNonPanicking(t, "Write after failed Close", func() {
++		if n, err := w.Write([]byte("unwanted")); n != 0 || err != slbSinkError {
++			t.Errorf("Write after failed Close: got (%d, %v), want (0, original sink error)", n, err)
++		}
++	})
++	slbNonPanicking(t, "Flush after failed Close", func() {
++		if err := w.Flush(); err != slbSinkError {
++			t.Errorf("Flush after failed Close: got %v, want original sink error", err)
++		}
++	})
++	if dst.calls != attempts {
++		t.Errorf("failed stream touched sink %d more time(s)", dst.calls-attempts)
++	}
++}
++
++func TestSLBTerminalCloseErrorIsSticky(t *testing.T) {
++	for _, config := range slbConfigs {
++		t.Run(config.name, func(t *testing.T) {
++			dst := new(slbSink)
++			w := config.open(t, dst)
++			if err := w.Flush(); err != nil {
++				t.Fatal(err)
++			}
++			// The prefix reached the destination. With no input pending, only
++			// writing the end of the stream can hit the injected failure.
++			slbStickyCloseError(t, w, dst)
++			attempts := dst.calls
++			var fresh bytes.Buffer
++			w.Reset(&fresh)
++			data := []byte("fresh after rejected operations")
++			slbWrite(t, w, data)
++			slbFinish(t, w)
++			slbDecode(t, fresh.Bytes(), data, nil)
++			if dst.calls != attempts {
++				t.Fatal("reset stream touched the old sink")
++			}
++		})
++	}
++}
++
++func slbWithClosedWriter(t *testing.T, op func(*testing.T, *flate.Writer)) {
++	t.Helper()
++	for _, config := range slbConfigs {
++		t.Run(config.name, func(t *testing.T) {
++			dst := new(slbSink)
++			w := config.open(t, dst)
++			data := bytes.Repeat([]byte("compress a stream\n"), 17)
++			slbWrite(t, w, data)
++			slbFinish(t, w)
++			before, calls := bytes.Clone(dst.Bytes()), dst.calls
++			// A successful close is terminal even if the sink remains healthy.
++			op(t, w)
++			if dst.calls != calls || !bytes.Equal(dst.Bytes(), before) {
++				t.Error("a call after successful Close touched the finished stream")
++			}
++			slbDecode(t, dst.Bytes(), data, nil)
++			var next bytes.Buffer
++			w.Reset(&next)
++			fresh := []byte("new stream after rejected operation")
++			slbWrite(t, w, fresh)
++			slbFinish(t, w)
++			slbDecode(t, next.Bytes(), fresh, nil)
++			if dst.calls != calls {
++				t.Error("reset stream touched the old sink")
++			}
++		})
++	}
++}
++
++func TestSLBRepeatCloseAfterSuccess(t *testing.T) {
++	slbWithClosedWriter(t, func(t *testing.T, w *flate.Writer) {
++		for range 2 {
++			slbNonPanicking(t, "repeat successful Close", func() { slbFinish(t, w) })
++		}
++	})
++}
++
++func TestSLBWriteAfterClose(t *testing.T) {
++	slbWithClosedWriter(t, func(t *testing.T, w *flate.Writer) {
++		for _, p := range [][]byte{[]byte("late"), nil} {
++			slbNonPanicking(t, "Write after successful Close", func() {
++				if n, err := w.Write(p); n != 0 || err == nil {
++					t.Errorf("Write(%q) after Close: got (%d, %v), want (0, error)", p, n, err)
++				}
++			})
++		}
++	})
++}
++
++func TestSLBFlushAfterClose(t *testing.T) {
++	slbWithClosedWriter(t, func(t *testing.T, w *flate.Writer) {
++		slbNonPanicking(t, "Flush after successful Close", func() {
++			if err := w.Flush(); err == nil {
++				t.Error("Flush after Close returned nil")
++			}
++		})
++	})
++}
++
++func TestSLBFlushKeepsStreamOpen(t *testing.T) {
++	for _, config := range slbConfigs {
++		t.Run(config.name, func(t *testing.T) {
++			var dst bytes.Buffer
++			w := config.open(t, &dst)
++			a := bytes.Repeat([]byte("a compressible prefix"), 405)
++			b := bytes.Repeat([]byte(" and a distinct tail"), 37)
++			slbWrite(t, w, a)
++			if err := w.Flush(); err != nil {
++				t.Fatal(err)
++			}
++			slbDecode(t, dst.Bytes(), a, io.ErrUnexpectedEOF)
++			slbWrite(t, w, b)
++			slbFinish(t, w)
++			slbDecode(t, dst.Bytes(), append(a, b...), nil)
++		})
++	}
++}
++
++func TestSLBResetAfterSuccess(t *testing.T) {
++	for _, config := range slbConfigs {
++		t.Run(config.name, func(t *testing.T) {
++			var old, dst bytes.Buffer
++			a, b := []byte("first stream"), []byte("second stream")
++			w := config.open(t, &old)
++			slbWrite(t, w, a)
++			slbFinish(t, w)
++			w.Reset(&dst)
++			slbWrite(t, w, b)
++			if err := w.Flush(); err != nil {
++				t.Fatal(err)
++			}
++			slbFinish(t, w)
++			slbDecode(t, old.Bytes(), a, nil)
++			slbDecode(t, dst.Bytes(), b, nil)
++		})
++	}
++}
++
++func TestSLBResetAfterCloseError(t *testing.T) {
++	dst := &slbSink{fail: true}
++	w := slbConfigs[0].open(t, dst)
++	if err := w.Close(); err != slbSinkError {
++		t.Fatalf("Close: got %v, want original sink error", err)
++	}
++	attempts := dst.calls
++	var next bytes.Buffer
++	w.Reset(&next)
++	p := []byte("fresh data")
++	slbWrite(t, w, p)
++	if err := w.Flush(); err != nil {
++		t.Fatal(err)
++	}
++	slbFinish(t, w)
++	slbDecode(t, next.Bytes(), p, nil)
++	if attempts == 0 || attempts != dst.calls {
++		t.Fatal("reset must stop sending output to the old sink")
++	}
++}
++
++func TestSLBResetWhileOpenDiscardsInput(t *testing.T) {
++	var old, dst bytes.Buffer
++	w := slbConfigs[0].open(t, &old)
++	slbWrite(t, w, []byte("abandoned"))
++	w.Reset(&dst)
++	if old.Len() != 0 {
++		t.Fatal("Reset flushed abandoned input")
++	}
++	// The new stream can close without any input and still be valid.
++	slbFinish(t, w)
++	slbDecode(t, dst.Bytes(), nil, nil)
++}
++
++func TestSLBBufferedCloseErrorIsSticky(t *testing.T) {
++	dst := new(slbSink)
++	w := slbConfigs[0].open(t, dst)
++	slbWrite(t, w, []byte("buffered input"))
++	if dst.calls != 0 {
++		t.Fatal("expected input to be buffered until Close")
++	}
++	slbStickyCloseError(t, w, dst)
++}

@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "typescript",
+  "task_id": "b23_ts_realtime_voice_turn_bargein_director",
+  "origin_date": "2026-11-27",
+  "family": "ts_voice_turn_bargein",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "ts_voice_turn_bargein",
+  "max_wall_seconds": 45.0,
+  "private_anchor": false
+}

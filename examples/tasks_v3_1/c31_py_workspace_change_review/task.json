@@ -1,0 +1,14 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c31_py_workspace_change_review",
+  "language": "python",
+  "origin_date": "2026-12-12",
+  "family": "workspace_change_review",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "program_service_spec": "v31_py_workspace_change_review",
+  "required_profiles": ["functional", "concurrent", "crash_recovery"],
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

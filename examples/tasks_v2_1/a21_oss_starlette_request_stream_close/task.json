@@ -1,0 +1,79 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_starlette_request_stream_close",
+  "origin_date": "2026-10-05",
+  "family": "oss_starlette_request_stream_close",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "private_anchor": false,
+  "base_commit": "7cb2f09c1858ea1400afbd355a900ce14d720533",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "encode/starlette",
+    "upstream_pr": 3628,
+    "upstream_title": "Close `Request.stream()` generators with `aclosing`",
+    "upstream_url": "https://github.com/encode/starlette/pull/3628",
+    "canonical_upstream_url": "https://github.com/Kludex/starlette/pull/3628",
+    "merged_at": "2026-10-05T16:52:32Z",
+    "upstream_issue": 3066,
+    "upstream_issue_url": "https://github.com/encode/starlette/issues/3066",
+    "related_issue_urls": [
+      "https://github.com/MagicStack/uvloop/pull/756",
+      "https://github.com/encode/starlette/pull/3093"
+    ],
+    "base_commit": "7cb2f09c1858ea1400afbd355a900ce14d720533",
+    "merge_commit": "ff5b4df55ac4ac625582ecc446c850200c91ae64",
+    "license": "BSD-3-Clause",
+    "license_path": "LICENSE.md",
+    "production_files": [
+      "starlette/middleware/base.py",
+      "starlette/requests.py"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_request_stream_close.py::test_passthrough_closes_request_stream_after_complete_upload",
+      "tests/test_slb_request_stream_close.py::test_stacked_passthrough_closes_request_stream_after_empty_upload",
+      "tests/test_slb_request_stream_close.py::test_stacked_passthrough_closes_request_stream_after_disconnect",
+      "tests/test_slb_request_stream_close.py::test_early_response_closes_request_stream_without_reading_tail",
+      "tests/test_slb_request_stream_close.py::test_downstream_error_closes_request_stream_without_reading_tail"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_request_stream_close.py::test_cached_body_is_replayed_to_downstream",
+      "tests/test_slb_request_stream_close.py::test_consumed_stream_is_forwarded_as_empty_body",
+      "tests/test_slb_request_stream_close.py::test_disconnect_before_body_is_sticky_without_leaking_streams",
+      "tests/test_slb_request_stream_close.py::test_cancelled_body_read_propagates_cancellation",
+      "tests/test_slb_request_stream_close.py::test_explicitly_closed_stream_leaves_remaining_chunks_available",
+      "tests/test_slb_request_stream_close.py::test_response_without_body_read_does_not_pull_upload",
+      "tests/test_slb_request_stream_close.py::test_direct_body_caches_completed_upload"
+    ],
+    "test_command": [
+      "python",
+      "-m",
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

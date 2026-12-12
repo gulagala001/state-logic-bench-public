@@ -1,0 +1,248 @@
+diff --git a/middleware/slb_wrap_writer_readfrom_test.go b/middleware/slb_wrap_writer_readfrom_test.go
+new file mode 100644
+--- /dev/null
++++ b/middleware/slb_wrap_writer_readfrom_test.go
+@@ -0,0 +1,243 @@
++package middleware_test
++
++import (
++	"bufio"
++	"bytes"
++	"errors"
++	"io"
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"strings"
++	"testing"
++	"testing/iotest"
++	"time"
++
++	"github.com/go-chi/chi/v5/middleware"
++)
++
++// Hide WriterTo so strings.Reader cannot bypass the destination's ReaderFrom.
++func slbCopy(w middleware.WrapResponseWriter, r io.Reader) (int64, error) {
++	return io.Copy(w, struct{ io.Reader }{r})
++}
++
++type slbCopyResult struct {
++	beforeCopy, afterCopy, afterCopyBytes int
++	finalStatus, finalBytes               int
++	n                                     int64
++	err                                   error
++}
++
++func slbHTTP11Copy(t *testing.T, r io.Reader, before, after int, suffix string) (slbCopyResult, int, string) {
++	t.Helper()
++	results := make(chan slbCopyResult, 1)
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
++		ww := middleware.NewWrapResponseWriter(w, req.ProtoMajor)
++		if before != 0 {
++			ww.WriteHeader(before)
++		}
++		result := slbCopyResult{beforeCopy: ww.Status()}
++		result.n, result.err = slbCopy(ww, r)
++		result.afterCopy, result.afterCopyBytes = ww.Status(), ww.BytesWritten()
++		if after != 0 {
++			ww.WriteHeader(after)
++		}
++		if suffix != "" {
++			_, _ = ww.Write([]byte(suffix))
++		}
++		result.finalStatus, result.finalBytes = ww.Status(), ww.BytesWritten()
++		results <- result
++	}))
++	defer server.Close()
++	client := server.Client()
++	client.Timeout = 5 * time.Second
++	resp, err := client.Get(server.URL)
++	if err != nil {
++		t.Fatal(err)
++	}
++	defer resp.Body.Close()
++	body, err := io.ReadAll(resp.Body)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return <-results, resp.StatusCode, string(body)
++}
++
++func slbCheckCopy(t *testing.T, copied int64, err error, wantN int64, wantErr error) {
++	t.Helper()
++	if copied != wantN || !errors.Is(err, wantErr) {
++		t.Fatalf("copy = (%d, %v), want (%d, %v)", copied, err, wantN, wantErr)
++	}
++}
++
++func slbCheckAccounting(t *testing.T, status, size, wantStatus, wantSize int) {
++	t.Helper()
++	if status != wantStatus || size != wantSize {
++		t.Fatalf("wrapper status/bytes = %d/%d, want %d/%d", status, size, wantStatus, wantSize)
++	}
++}
++
++func slbCheckResponse(t *testing.T, status int, body string, wantStatus int, wantBody string) {
++	t.Helper()
++	if status != wantStatus || body != wantBody {
++		t.Fatalf("client status/body = %d/%q, want %d/%q", status, body, wantStatus, wantBody)
++	}
++}
++
++func TestSLBReadFromEmptyLeavesStatusUnset(t *testing.T) {
++	got, status, body := slbHTTP11Copy(t, strings.NewReader(""), 0, 0, "")
++	slbCheckCopy(t, got.n, got.err, 0, nil)
++	slbCheckResponse(t, status, body, http.StatusOK, "")
++	slbCheckAccounting(t, got.afterCopy, got.afterCopyBytes, 0, 0)
++	slbCheckAccounting(t, got.finalStatus, got.finalBytes, 0, 0)
++}
++
++func TestSLBReadFromEmptyAllowsLaterStatus(t *testing.T) {
++	got, status, body := slbHTTP11Copy(t, strings.NewReader(""), 0, http.StatusAccepted, "accepted")
++	slbCheckCopy(t, got.n, got.err, 0, nil)
++	slbCheckResponse(t, status, body, http.StatusAccepted, "accepted")
++	slbCheckAccounting(t, got.afterCopy, got.afterCopyBytes, 0, 0)
++	slbCheckAccounting(t, got.finalStatus, got.finalBytes, http.StatusAccepted, len("accepted"))
++}
++
++func TestSLBReadFromInitialErrorAllowsLaterStatus(t *testing.T) {
++	upstreamErr := errors.New("upstream read failed")
++	got, status, body := slbHTTP11Copy(t, iotest.ErrReader(upstreamErr), 0, http.StatusBadGateway, "failed")
++	slbCheckCopy(t, got.n, got.err, 0, upstreamErr)
++	slbCheckResponse(t, status, body, http.StatusBadGateway, "failed")
++	slbCheckAccounting(t, got.afterCopy, got.afterCopyBytes, 0, 0)
++	slbCheckAccounting(t, got.finalStatus, got.finalBytes, http.StatusBadGateway, len("failed"))
++}
++
++func TestSLBReadFromEmptyPreservesExplicitStatus(t *testing.T) {
++	for _, code := range []int{http.StatusCreated, http.StatusAccepted, http.StatusNotFound} {
++		t.Run(http.StatusText(code), func(t *testing.T) {
++			got, status, body := slbHTTP11Copy(t, strings.NewReader(""), code, http.StatusOK, "suffix")
++			slbCheckCopy(t, got.n, got.err, 0, nil)
++			if got.beforeCopy != code {
++				t.Fatalf("status before copy = %d, want %d", got.beforeCopy, code)
++			}
++			slbCheckAccounting(t, got.afterCopy, got.afterCopyBytes, code, 0)
++			slbCheckAccounting(t, got.finalStatus, got.finalBytes, code, len("suffix"))
++			slbCheckResponse(t, status, body, code, "suffix")
++		})
++	}
++}
++
++// An ordinary ResponseWriter that exposes all optional HTTP/1.1 interfaces.
++// It lets us observe use of the public io.ReaderFrom fast path, not private state.
++type slbReaderFromRecorder struct {
++	*httptest.ResponseRecorder
++	copies int
++}
++
++func (r *slbReaderFromRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
++	return nil, nil, http.ErrNotSupported
++}
++
++func (r *slbReaderFromRecorder) ReadFrom(src io.Reader) (int64, error) {
++	r.copies++
++	return io.Copy(r.ResponseRecorder, src)
++}
++
++func slbNewWriter() (middleware.WrapResponseWriter, *slbReaderFromRecorder) {
++	dst := &slbReaderFromRecorder{ResponseRecorder: httptest.NewRecorder()}
++	return middleware.NewWrapResponseWriter(dst, 1), dst
++}
++
++func TestSLBResponseWriterWriteCommitsDefaultStatus(t *testing.T) {
++	ww, dst := slbNewWriter()
++	slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), 0, 0)
++	n, err := ww.Write([]byte("hello"))
++	slbCheckCopy(t, int64(n), err, 5, nil)
++	ww.WriteHeader(http.StatusAccepted)
++	slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), http.StatusOK, 5)
++	slbCheckResponse(t, dst.Code, dst.Body.String(), http.StatusOK, "hello")
++}
++
++func TestSLBResponseWriterFirstFinalHeaderWins(t *testing.T) {
++	ww, dst := slbNewWriter()
++	ww.WriteHeader(http.StatusNotFound)
++	ww.WriteHeader(http.StatusAccepted)
++	slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), http.StatusNotFound, 0)
++	slbCheckResponse(t, dst.Code, dst.Body.String(), http.StatusNotFound, "")
++}
++
++func TestSLBResponseWriterFlushCommitsDefaultStatus(t *testing.T) {
++	ww, dst := slbNewWriter()
++	flusher, ok := ww.(http.Flusher)
++	if !ok {
++		t.Fatal("wrapped writer no longer supports flushing")
++	}
++	flusher.Flush()
++	slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), http.StatusOK, 0)
++	if !dst.Flushed {
++		t.Fatal("flush was not forwarded to the destination")
++	}
++	ww.WriteHeader(http.StatusAccepted)
++	slbCheckResponse(t, dst.Code, dst.Body.String(), http.StatusOK, "")
++}
++
++func TestSLBReadFromNonemptyUsesUnderlyingReaderFrom(t *testing.T) {
++	for _, tc := range []struct{ before, want int }{
++		{0, http.StatusOK}, {http.StatusCreated, http.StatusCreated},
++	} {
++		t.Run(http.StatusText(tc.want), func(t *testing.T) {
++			ww, dst := slbNewWriter()
++			if tc.before != 0 {
++				ww.WriteHeader(tc.before)
++			}
++			n, err := slbCopy(ww, strings.NewReader("stream"))
++			slbCheckCopy(t, n, err, 6, nil)
++			if dst.copies == 0 {
++				t.Fatal("nonempty copy did not use the destination's io.ReaderFrom")
++			}
++			slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), tc.want, 6)
++			ww.WriteHeader(http.StatusBadGateway)
++			written, err := ww.Write([]byte("!"))
++			slbCheckCopy(t, int64(written), err, 1, nil)
++			slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), tc.want, 7)
++			slbCheckResponse(t, dst.Code, dst.Body.String(), tc.want, "stream!")
++		})
++	}
++}
++
++func TestSLBReadFromPartialErrorCommitsDefaultStatus(t *testing.T) {
++	upstreamErr := errors.New("upstream read failed after data")
++	reader := io.MultiReader(strings.NewReader("prefix"), iotest.ErrReader(upstreamErr))
++	got, status, body := slbHTTP11Copy(t, reader, 0, http.StatusBadGateway, "")
++	slbCheckCopy(t, got.n, got.err, 6, upstreamErr)
++	slbCheckAccounting(t, got.afterCopy, got.afterCopyBytes, http.StatusOK, 6)
++	slbCheckAccounting(t, got.finalStatus, got.finalBytes, http.StatusOK, 6)
++	slbCheckResponse(t, status, body, http.StatusOK, "prefix")
++}
++
++func TestSLBReadFromTeeMirrorsBodyOnce(t *testing.T) {
++	ww, dst := slbNewWriter()
++	var tee bytes.Buffer
++	ww.Tee(&tee)
++	n, err := slbCopy(ww, strings.NewReader(""))
++	slbCheckCopy(t, n, err, 0, nil)
++	slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), 0, 0)
++	n, err = slbCopy(ww, strings.NewReader("tee-body"))
++	slbCheckCopy(t, n, err, 8, nil)
++	slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), http.StatusOK, 8)
++	slbCheckResponse(t, dst.Code, dst.Body.String(), http.StatusOK, "tee-body")
++	if got := tee.String(); got != "tee-body" {
++		t.Fatalf("tee body = %q, want tee-body", got)
++	}
++}
++
++func TestSLBReadFromDiscardDoesNotWriteToClient(t *testing.T) {
++	ww, dst := slbNewWriter()
++	var tee bytes.Buffer
++	ww.Tee(&tee)
++	ww.Discard()
++	ww.WriteHeader(http.StatusCreated)
++	n, err := slbCopy(ww, strings.NewReader("tee-only"))
++	slbCheckCopy(t, n, err, 8, nil)
++	slbCheckAccounting(t, ww.Status(), ww.BytesWritten(), http.StatusCreated, 8)
++	if dst.Body.Len() != 0 || dst.Code != http.StatusOK || tee.String() != "tee-only" {
++		t.Fatalf("destination status/body = %d/%q, tee = %q", dst.Code, dst.Body.String(), tee.String())
++	}
++}

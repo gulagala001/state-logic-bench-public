@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "forward_prefix_then_reply",
+        "forward_last_nonempty",
+        "forward_empty_upload",
+        "stacked_forward_then_error",
+        "replay_cached_body",
+        "forward_after_stream_drained",
+        "disconnect_during_forward",
+        "cancelled_forward",
+        "buffer_body_twice"
+      ],
+      "properties": {
+        "forward_prefix_then_reply": {
+          "$ref": "#/$defs/prediction"
+        },
+        "forward_last_nonempty": {
+          "$ref": "#/$defs/prediction"
+        },
+        "forward_empty_upload": {
+          "$ref": "#/$defs/prediction"
+        },
+        "stacked_forward_then_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "replay_cached_body": {
+          "$ref": "#/$defs/prediction"
+        },
+        "forward_after_stream_drained": {
+          "$ref": "#/$defs/prediction"
+        },
+        "disconnect_during_forward": {
+          "$ref": "#/$defs/prediction"
+        },
+        "cancelled_forward": {
+          "$ref": "#/$defs/prediction"
+        },
+        "buffer_body_twice": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "request_body_reader"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "NOT_STARTED",
+              "AWAITING_INPUT",
+              "YIELDED_PREFIX",
+              "YIELDED_FINAL_DATA",
+              "YIELDED_END_MARKER",
+              "ABANDONED_SUSPENDED",
+              "CLOSED"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "FORWARDED_READERS_CLOSE_ON_EXIT",
+            "DISCONNECT_UNWINDS_ACTIVE_READER",
+            "CANCEL_UNWINDS_ACTIVE_READER",
+            "FULL_ITERATION_EXHAUSTS_READER"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "BODY_CACHED",
+            "CACHED_BODY_REPLAYED",
+            "DISCONNECT_FORWARDED",
+            "EMPTY_END_FORWARDED",
+            "READER_CLOSED",
+            "READER_SUSPENDED",
+            "RECEIVE_CANCELLED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "NOT_STARTED",
+            "AWAITING_INPUT",
+            "YIELDED_PREFIX",
+            "YIELDED_FINAL_DATA",
+            "YIELDED_END_MARKER",
+            "ABANDONED_SUSPENDED",
+            "CLOSED"
+          ]
+        },
+        "event": {
+          "enum": [
+            "begin_uncached_read",
+            "receive_nonfinal_data",
+            "receive_final_data",
+            "receive_empty_final_message",
+            "continue_iteration",
+            "return_forwarded_message",
+            "finalize_abandoned_reader",
+            "receive_disconnect",
+            "cancel_pending_receive"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "NOT_STARTED",
+            "AWAITING_INPUT",
+            "YIELDED_PREFIX",
+            "YIELDED_FINAL_DATA",
+            "YIELDED_END_MARKER",
+            "ABANDONED_SUSPENDED",
+            "CLOSED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

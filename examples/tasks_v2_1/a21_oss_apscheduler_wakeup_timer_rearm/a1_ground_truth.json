@@ -1,0 +1,241 @@
+{
+  "scenarios": {
+    "future_job": {
+      "base_outcome": "RUNNING_ARMED",
+      "fixed_outcome": "RUNNING_ARMED",
+      "violates_contract": false
+    },
+    "last_job": {
+      "base_outcome": "LAST_JOB_RAN_IDLE_ADD_RAN",
+      "fixed_outcome": "LAST_JOB_RAN_IDLE_ADD_RAN",
+      "violates_contract": false
+    },
+    "pause_at_deadline": {
+      "base_outcome": "PAUSE_RETAINS_CALLBACK_THEN_DRAINS",
+      "fixed_outcome": "PAUSE_RETAINS_CALLBACK_THEN_DRAINS",
+      "violates_contract": false
+    },
+    "due_lookup_error": {
+      "base_outcome": "LOOKUP_RETRIED_AND_JOB_RAN",
+      "fixed_outcome": "LOOKUP_RETRIED_AND_JOB_RAN",
+      "violates_contract": false
+    },
+    "update_ack_error": {
+      "base_outcome": "CALLBACK_ERROR_AND_STRANDED",
+      "fixed_outcome": "RETRIED_AND_JOB_RAN",
+      "violates_contract": true
+    },
+    "next_run_query_error": {
+      "base_outcome": "CALLBACK_ERROR_AND_STRANDED",
+      "fixed_outcome": "RETRIED_AND_JOB_RAN",
+      "violates_contract": true
+    },
+    "removal_ack_error": {
+      "base_outcome": "CALLBACK_ERROR_AND_STRANDED",
+      "fixed_outcome": "RETRIED_AND_JOB_RAN",
+      "violates_contract": true
+    },
+    "two_next_run_errors": {
+      "base_outcome": "CALLBACK_ERROR_AND_STRANDED",
+      "fixed_outcome": "TWO_FAILURES_RETRIED_AND_JOB_RAN",
+      "violates_contract": true
+    },
+    "add_after_error": {
+      "base_outcome": "ADDED_JOB_RAN_AND_ARMED",
+      "fixed_outcome": "ADDED_JOB_RAN_AND_ARMED",
+      "violates_contract": false
+    },
+    "shutdown_while_armed": {
+      "base_outcome": "STOPPED_AND_TIMER_CANCELLED",
+      "fixed_outcome": "STOPPED_AND_TIMER_CANCELLED",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "lifecycle": [
+      "BaseScheduler.state",
+      "apscheduler.schedulers.base.BaseScheduler.state",
+      "src.apscheduler.schedulers.base.BaseScheduler.state",
+      "src/apscheduler/schedulers/base.py::BaseScheduler.state",
+      "apscheduler/schedulers/base.py::BaseScheduler.state",
+      "base.py::BaseScheduler.state",
+      "AsyncIOScheduler.state",
+      "self.state",
+      "state"
+    ],
+    "delayed_callback": [
+      "AsyncIOScheduler._timeout",
+      "apscheduler.schedulers.asyncio.AsyncIOScheduler._timeout",
+      "src.apscheduler.schedulers.asyncio.AsyncIOScheduler._timeout",
+      "src/apscheduler/schedulers/asyncio.py::AsyncIOScheduler._timeout",
+      "apscheduler/schedulers/asyncio.py::AsyncIOScheduler._timeout",
+      "asyncio.py::AsyncIOScheduler._timeout",
+      "self._timeout",
+      "_timeout"
+    ]
+  },
+  "affected_entrypoints": {
+    "wakeup": [
+      "AsyncIOScheduler.wakeup",
+      "apscheduler.schedulers.asyncio.AsyncIOScheduler.wakeup",
+      "src.apscheduler.schedulers.asyncio.AsyncIOScheduler.wakeup",
+      "src/apscheduler/schedulers/asyncio.py::AsyncIOScheduler.wakeup",
+      "apscheduler/schedulers/asyncio.py::AsyncIOScheduler.wakeup",
+      "asyncio.py::AsyncIOScheduler.wakeup",
+      "wakeup"
+    ],
+    "job_processing": [
+      "BaseScheduler._process_jobs",
+      "apscheduler.schedulers.base.BaseScheduler._process_jobs",
+      "src.apscheduler.schedulers.base.BaseScheduler._process_jobs",
+      "src/apscheduler/schedulers/base.py::BaseScheduler._process_jobs",
+      "apscheduler/schedulers/base.py::BaseScheduler._process_jobs",
+      "base.py::BaseScheduler._process_jobs",
+      "AsyncIOScheduler._process_jobs",
+      "_process_jobs"
+    ],
+    "install_timer": [
+      "AsyncIOScheduler._start_timer",
+      "apscheduler.schedulers.asyncio.AsyncIOScheduler._start_timer",
+      "src.apscheduler.schedulers.asyncio.AsyncIOScheduler._start_timer",
+      "src/apscheduler/schedulers/asyncio.py::AsyncIOScheduler._start_timer",
+      "apscheduler/schedulers/asyncio.py::AsyncIOScheduler._start_timer",
+      "asyncio.py::AsyncIOScheduler._start_timer",
+      "_start_timer"
+    ],
+    "cancel_timer": [
+      "AsyncIOScheduler._stop_timer",
+      "apscheduler.schedulers.asyncio.AsyncIOScheduler._stop_timer",
+      "src.apscheduler.schedulers.asyncio.AsyncIOScheduler._stop_timer",
+      "src/apscheduler/schedulers/asyncio.py::AsyncIOScheduler._stop_timer",
+      "apscheduler/schedulers/asyncio.py::AsyncIOScheduler._stop_timer",
+      "asyncio.py::AsyncIOScheduler._stop_timer",
+      "_stop_timer"
+    ]
+  },
+  "state_machine": {
+    "entity": "scheduler_wakeup_lifecycle",
+    "required_states": [
+      "STOPPED",
+      "PAUSED_ARMED",
+      "PAUSED_QUIET",
+      "RUNNING_IDLE",
+      "RUNNING_ARMED",
+      "PROCESSING",
+      "RUNNING_STRANDED"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "STOPPED",
+        "event": "START_UNPAUSED",
+        "to_state": "PROCESSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STOPPED",
+        "event": "START_PAUSED",
+        "to_state": "PAUSED_QUIET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RUNNING_ARMED",
+        "event": "ARMED_WAKEUP",
+        "to_state": "PROCESSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PROCESSING",
+        "event": "NEXT_RUN_FOUND",
+        "to_state": "RUNNING_ARMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PROCESSING",
+        "event": "NO_NEXT_RUN",
+        "to_state": "RUNNING_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PROCESSING",
+        "event": "DUE_LOOKUP_FAILURE_RETURNS_DELAY",
+        "to_state": "RUNNING_ARMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PROCESSING",
+        "event": "UNHANDLED_PROCESSING_ERROR",
+        "to_state": "RUNNING_STRANDED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "PROCESSING",
+        "event": "UNHANDLED_PROCESSING_ERROR",
+        "to_state": "RUNNING_ARMED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "RUNNING_IDLE",
+        "event": "ADD_JOB_WHILE_RUNNING",
+        "to_state": "PROCESSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RUNNING_STRANDED",
+        "event": "ADD_JOB_WHILE_RUNNING",
+        "to_state": "PROCESSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RUNNING_ARMED",
+        "event": "PAUSE_WHILE_ARMED",
+        "to_state": "PAUSED_ARMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PAUSED_ARMED",
+        "event": "ARMED_WAKEUP",
+        "to_state": "PAUSED_QUIET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PAUSED_QUIET",
+        "event": "RESUME",
+        "to_state": "PROCESSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RUNNING_ARMED",
+        "event": "SHUTDOWN_WHILE_ARMED",
+        "to_state": "STOPPED",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "PROCESSING",
+        "event": "UNHANDLED_PROCESSING_ERROR",
+        "to_state": "RUNNING_ARMED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RUNNING_STRANDED",
+        "event": "ARMED_WAKEUP",
+        "to_state": "PROCESSING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PROCESSING",
+        "event": "DUE_LOOKUP_FAILURE_RETURNS_DELAY",
+        "to_state": "RUNNING_STRANDED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "RUNNING_ARMED",
+        "event": "PAUSE_WHILE_ARMED",
+        "to_state": "PAUSED_QUIET",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "NO_AUTONOMOUS_STALL_AFTER_TRANSIENT_ERROR"
+  }
+}

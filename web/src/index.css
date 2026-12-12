@@ -1,0 +1,332 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Host Grotesk", "DM Sans", -apple-system, BlinkMacSystemFont, "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-sans: "DM Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "Fragment Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas,
+    "Liberation Mono", "Courier New", monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-brand: var(--brand);
+  --color-pass: var(--pass);
+  --color-fail: var(--fail);
+}
+
+:root {
+  /* DeepSeek.com light palette: serene oceanic sky -> crisp porcelain white */
+  --background: #f5f7fb;
+  --foreground: #122038;
+  --card: #ffffff;
+  --card-foreground: #122038;
+  --popover: #ffffff;
+  --popover-foreground: #122038;
+  --primary: #141c2b;
+  --primary-foreground: #ffffff;
+  --secondary: #edf2f8;
+  --secondary-foreground: #1a2842;
+  --muted: #edf2f8;
+  --muted-foreground: #55647c;
+  --accent: #e5eefb;
+  --accent-foreground: #122038;
+  --border: #dce4f0;
+  --input: #cad6e8;
+  --ring: #4d6bfe;
+
+  /* DeepSeek signature cobalt */
+  --brand: #4d6bfe;
+  --brand-deep: #3657e6;
+  --brand-soft: #e8efff;
+
+  /* Semantic verdict tones */
+  --pass: #11825b;
+  --fail: #cf363c;
+  --warn: #c47614;
+
+  /* Model family palette */
+  --family-openai: #11825b;
+  --family-deepseek: #4d6bfe;
+  --family-qwen: #0284c7;
+  --family-glm: #d6336c;
+  --family-anthropic: #c45d14;
+  --family-google: #3b6ef5;
+  --family-stepfun: #7c3aed;
+  --family-reference: #64748b;
+
+  /* Track palette */
+  --track-b: #4d6bfe;
+  --track-c: #0d8a81;
+  --track-a2: #c77218;
+}
+
+.dark {
+  /* DeepSeek Harness (DSH) dark palette: obsidian #080a0e + deep indigo aurora + crisp graphite windows */
+  --background: #080a0e;
+  --foreground: #f2f5fa;
+  --card: #12151c;
+  --card-foreground: #f2f5fa;
+  --popover: #161a24;
+  --popover-foreground: #f2f5fa;
+  --primary: #ffffff;
+  --primary-foreground: #090c12;
+  --secondary: #191d27;
+  --secondary-foreground: #f2f5fa;
+  --muted: #191d27;
+  --muted-foreground: #8c98ad;
+  --accent: #1e273a;
+  --accent-foreground: #ffffff;
+  --border: #232836;
+  --input: #2d3446;
+  --ring: #6799fe;
+
+  --brand: #6799fe;
+  --brand-deep: #4d6bfe;
+  --brand-soft: #16223d;
+
+  --pass: #2dd49c;
+  --fail: #f87171;
+  --warn: #f5b942;
+
+  --family-openai: #2dd49c;
+  --family-deepseek: #6799fe;
+  --family-qwen: #38bdf8;
+  --family-glm: #fb7185;
+  --family-anthropic: #fb923c;
+  --family-google: #60a5fa;
+  --family-stepfun: #a78bfa;
+  --family-reference: #94a3b8;
+
+  --track-b: #6799fe;
+  --track-c: #2dd4bf;
+  --track-a2: #f5b942;
+}
+
+html {
+  scroll-behavior: smooth;
+  overscroll-behavior: none;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--brand);
+  color: #ffffff;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ============================================================================
+   DeepSeek Light Sky-Grid Canvas & DSH Dark Deep-Sea Aurora Canvas
+   ============================================================================ */
+.ds-hero-sky {
+  position: relative;
+  background:
+    linear-gradient(
+      180deg,
+      #abc7e9 0%,
+      #c4daf2 28%,
+      #ddeaf8 56%,
+      #f5f7fb 86%,
+      #f5f7fb 100%
+    );
+}
+
+.ds-hero-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.22) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.22) 1px, transparent 1px);
+  background-size: 72px 72px;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 85%);
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.9) 0%, rgba(0, 0, 0, 0.35) 55%, transparent 85%);
+}
+
+.dark .ds-hero-sky {
+  background:
+    radial-gradient(58% 68% at 72% 28%, rgba(30, 68, 128, 0.44) 0%, rgba(16, 38, 76, 0.2) 46%, transparent 74%),
+    radial-gradient(46% 56% at 24% 46%, rgba(22, 48, 92, 0.26) 0%, transparent 68%),
+    linear-gradient(180deg, #06080c 0%, #080a0e 82%, #080a0e 100%);
+}
+
+.dark .ds-hero-sky::before {
+  background-image:
+    linear-gradient(to right, rgba(130, 170, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(130, 170, 255, 0.045) 1px, transparent 1px);
+  background-size: 72px 72px;
+}
+
+/* Crisp porcelain (light) & graphite (dark) containers */
+.ds-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(18, 32, 56, 0.04);
+}
+
+.dark .ds-card {
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06), 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.ds-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+}
+
+/* DSH / DeepSeek signature full-rounded pill buttons */
+.ds-btn-primary,
+.ds-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: 9999px;
+  font-weight: 500;
+  line-height: 1.2;
+  cursor: pointer;
+  transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ds-btn-primary {
+  background: #141c2b;
+  color: #ffffff;
+  border: 1px solid #141c2b;
+  box-shadow: 0 2px 8px rgba(18, 32, 56, 0.14);
+}
+
+.ds-btn-primary:hover {
+  background: #253350;
+  border-color: #253350;
+}
+
+.dark .ds-btn-primary {
+  background: #ffffff;
+  color: #090c12;
+  border: 1px solid #ffffff;
+  box-shadow: 0 2px 14px rgba(255, 255, 255, 0.12);
+}
+
+.dark .ds-btn-primary:hover {
+  background: #e6ecf7;
+  border-color: #e6ecf7;
+}
+
+.ds-btn-secondary {
+  background: #ffffff;
+  color: #122038;
+  border: 1px solid rgba(18, 32, 56, 0.16);
+  box-shadow: 0 1px 3px rgba(18, 32, 56, 0.05);
+}
+
+.ds-btn-secondary:hover {
+  background: #f3f7fd;
+  border-color: rgba(77, 107, 254, 0.4);
+}
+
+.dark .ds-btn-secondary {
+  background: #141822;
+  color: #f2f5fa;
+  border: 1px solid #2b3244;
+  box-shadow: none;
+}
+
+.dark .ds-btn-secondary:hover {
+  background: #1c2231;
+  border-color: #424d66;
+}
+
+/* DSH dark atmospheric methodology band */
+.ds-dark-band {
+  background:
+    radial-gradient(60% 80% at 82% 18%, rgba(40, 88, 168, 0.34) 0%, transparent 65%),
+    linear-gradient(180deg, #0d121d 0%, #090c13 100%);
+  border: 1px solid #22293a;
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Editorial prose */
+.article-prose p {
+  font-size: 1rem;
+  line-height: 1.75;
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+  margin-bottom: 1.1rem;
+}
+
+.article-prose p:last-child {
+  margin-bottom: 0;
+}
+
+.article-prose ul {
+  margin: 0.9rem 0 1.25rem;
+  padding-left: 1.25rem;
+  list-style-type: disc;
+  color: color-mix(in srgb, var(--foreground) 80%, transparent);
+}
+
+.article-prose li {
+  font-size: 1rem;
+  line-height: 1.72;
+  margin-top: 0.55rem;
+}
+
+.article-prose strong {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.article-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.85em;
+  color: var(--foreground);
+}
+
+/* Scrollbar polish */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #c5d1e2;
+  border-radius: 999px;
+}
+.dark ::-webkit-scrollbar-thumb {
+  background: #2b3244;
+}

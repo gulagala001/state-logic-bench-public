@@ -1,0 +1,343 @@
+{
+  "scenarios": {
+    "server_explicit_header_option": {
+      "base_outcome": "OPTION_REJECTED",
+      "fixed_outcome": "EOF_BEFORE_LONG_LIMIT",
+      "violates_contract": true
+    },
+    "connection_explicit_idle_option": {
+      "base_outcome": "OPTION_REJECTED",
+      "fixed_outcome": "RESPONSE_SERVED",
+      "violates_contract": true
+    },
+    "first_headers_straddle_idle_limit": {
+      "base_outcome": "EOF_BEFORE_HEADER_END",
+      "fixed_outcome": "RESPONSE_SERVED",
+      "violates_contract": true
+    },
+    "next_headers_straddle_idle_limit": {
+      "base_outcome": "EOF_BEFORE_HEADER_END",
+      "fixed_outcome": "RESPONSE_SERVED",
+      "violates_contract": true
+    },
+    "silent_initial_connection": {
+      "base_outcome": "EOF_WHILE_SILENT",
+      "fixed_outcome": "EOF_WHILE_SILENT",
+      "violates_contract": false
+    },
+    "silent_reused_connection": {
+      "base_outcome": "EOF_WHILE_SILENT",
+      "fixed_outcome": "EOF_WHILE_SILENT",
+      "violates_contract": false
+    },
+    "pipelined_then_close": {
+      "base_outcome": "TWO_RESPONSES_THEN_EOF",
+      "fixed_outcome": "TWO_RESPONSES_THEN_EOF",
+      "violates_contract": false
+    },
+    "delayed_body": {
+      "base_outcome": "RESPONSE_SERVED",
+      "fixed_outcome": "RESPONSE_SERVED",
+      "violates_contract": false
+    },
+    "stalled_body": {
+      "base_outcome": "EOF_DURING_BODY",
+      "fixed_outcome": "EOF_DURING_BODY",
+      "violates_contract": false
+    },
+    "client_header_only_silent_peer": {
+      "base_outcome": "EOF_WHILE_SILENT",
+      "fixed_outcome": "EOF_WHILE_SILENT",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "server_connection_parameters": [
+      "HTTPServer.conn_params",
+      "tornado.httpserver.HTTPServer.conn_params",
+      "httpserver.HTTPServer.conn_params",
+      "tornado/httpserver.py::HTTPServer.conn_params",
+      "httpserver.py::HTTPServer.conn_params",
+      "conn_params",
+      "tornado.httpserver.conn_params",
+      "httpserver.conn_params",
+      "tornado/httpserver.py::conn_params",
+      "httpserver.py::conn_params"
+    ],
+    "header_timeout": [
+      "HTTP1ConnectionParameters.header_timeout",
+      "tornado.http1connection.HTTP1ConnectionParameters.header_timeout",
+      "http1connection.HTTP1ConnectionParameters.header_timeout",
+      "tornado/http1connection.py::HTTP1ConnectionParameters.header_timeout",
+      "http1connection.py::HTTP1ConnectionParameters.header_timeout",
+      "self.params.header_timeout",
+      "tornado.http1connection.self.params.header_timeout",
+      "http1connection.self.params.header_timeout",
+      "tornado/http1connection.py::self.params.header_timeout",
+      "http1connection.py::self.params.header_timeout",
+      "params.header_timeout",
+      "tornado.http1connection.params.header_timeout",
+      "http1connection.params.header_timeout",
+      "tornado/http1connection.py::params.header_timeout",
+      "http1connection.py::params.header_timeout",
+      "header_timeout",
+      "tornado.http1connection.header_timeout",
+      "http1connection.header_timeout",
+      "tornado/http1connection.py::header_timeout",
+      "http1connection.py::header_timeout"
+    ],
+    "pending_header_read": [
+      "HTTP1Connection._read_message_inner.header_future",
+      "tornado.http1connection.HTTP1Connection._read_message_inner.header_future",
+      "http1connection.HTTP1Connection._read_message_inner.header_future",
+      "tornado/http1connection.py::HTTP1Connection._read_message_inner.header_future",
+      "http1connection.py::HTTP1Connection._read_message_inner.header_future",
+      "header_future",
+      "tornado.http1connection.header_future",
+      "http1connection.header_future",
+      "tornado/http1connection.py::header_future",
+      "http1connection.py::header_future"
+    ],
+    "incoming_byte_buffer": [
+      "BaseIOStream._read_buffer",
+      "tornado.iostream.BaseIOStream._read_buffer",
+      "iostream.BaseIOStream._read_buffer",
+      "tornado/iostream.py::BaseIOStream._read_buffer",
+      "iostream.py::BaseIOStream._read_buffer",
+      "IOStream._read_buffer",
+      "tornado.iostream.IOStream._read_buffer",
+      "iostream.IOStream._read_buffer",
+      "tornado/iostream.py::IOStream._read_buffer",
+      "iostream.py::IOStream._read_buffer",
+      "stream._read_buffer",
+      "tornado.iostream.stream._read_buffer",
+      "iostream.stream._read_buffer",
+      "tornado/iostream.py::stream._read_buffer",
+      "iostream.py::stream._read_buffer",
+      "_read_buffer",
+      "tornado.iostream._read_buffer",
+      "iostream._read_buffer",
+      "tornado/iostream.py::_read_buffer",
+      "iostream.py::_read_buffer"
+    ],
+    "body_timeout": [
+      "HTTP1Connection._body_timeout",
+      "tornado.http1connection.HTTP1Connection._body_timeout",
+      "http1connection.HTTP1Connection._body_timeout",
+      "tornado/http1connection.py::HTTP1Connection._body_timeout",
+      "http1connection.py::HTTP1Connection._body_timeout",
+      "_body_timeout",
+      "tornado.http1connection._body_timeout",
+      "http1connection._body_timeout",
+      "tornado/http1connection.py::_body_timeout",
+      "http1connection.py::_body_timeout"
+    ],
+    "disconnect_on_finish": [
+      "HTTP1Connection._disconnect_on_finish",
+      "tornado.http1connection.HTTP1Connection._disconnect_on_finish",
+      "http1connection.HTTP1Connection._disconnect_on_finish",
+      "tornado/http1connection.py::HTTP1Connection._disconnect_on_finish",
+      "http1connection.py::HTTP1Connection._disconnect_on_finish",
+      "_disconnect_on_finish",
+      "tornado.http1connection._disconnect_on_finish",
+      "http1connection._disconnect_on_finish",
+      "tornado/http1connection.py::_disconnect_on_finish",
+      "http1connection.py::_disconnect_on_finish"
+    ],
+    "response_write_completion": [
+      "HTTP1Connection._finish_future",
+      "tornado.http1connection.HTTP1Connection._finish_future",
+      "http1connection.HTTP1Connection._finish_future",
+      "tornado/http1connection.py::HTTP1Connection._finish_future",
+      "http1connection.py::HTTP1Connection._finish_future",
+      "_finish_future",
+      "tornado.http1connection._finish_future",
+      "http1connection._finish_future",
+      "tornado/http1connection.py::_finish_future",
+      "http1connection.py::_finish_future"
+    ]
+  },
+  "affected_entrypoints": {
+    "server_configuration": [
+      "HTTPServer.initialize",
+      "tornado.httpserver.HTTPServer.initialize",
+      "httpserver.HTTPServer.initialize",
+      "tornado/httpserver.py::HTTPServer.initialize",
+      "httpserver.py::HTTPServer.initialize"
+    ],
+    "incoming_stream": [
+      "HTTPServer.handle_stream",
+      "tornado.httpserver.HTTPServer.handle_stream",
+      "httpserver.HTTPServer.handle_stream",
+      "tornado/httpserver.py::HTTPServer.handle_stream",
+      "httpserver.py::HTTPServer.handle_stream"
+    ],
+    "connection_parameters_constructor": [
+      "HTTP1ConnectionParameters.__init__",
+      "tornado.http1connection.HTTP1ConnectionParameters.__init__",
+      "http1connection.HTTP1ConnectionParameters.__init__",
+      "tornado/http1connection.py::HTTP1ConnectionParameters.__init__",
+      "http1connection.py::HTTP1ConnectionParameters.__init__",
+      "HTTP1ConnectionParameters",
+      "tornado.http1connection.HTTP1ConnectionParameters",
+      "http1connection.HTTP1ConnectionParameters",
+      "tornado/http1connection.py::HTTP1ConnectionParameters",
+      "http1connection.py::HTTP1ConnectionParameters"
+    ],
+    "server_request_loop": [
+      "HTTP1ServerConnection._server_request_loop",
+      "tornado.http1connection.HTTP1ServerConnection._server_request_loop",
+      "http1connection.HTTP1ServerConnection._server_request_loop",
+      "tornado/http1connection.py::HTTP1ServerConnection._server_request_loop",
+      "http1connection.py::HTTP1ServerConnection._server_request_loop",
+      "_server_request_loop",
+      "tornado.http1connection._server_request_loop",
+      "http1connection._server_request_loop",
+      "tornado/http1connection.py::_server_request_loop",
+      "http1connection.py::_server_request_loop"
+    ],
+    "message_read_entrypoint": [
+      "HTTP1Connection.read_response",
+      "tornado.http1connection.HTTP1Connection.read_response",
+      "http1connection.HTTP1Connection.read_response",
+      "tornado/http1connection.py::HTTP1Connection.read_response",
+      "http1connection.py::HTTP1Connection.read_response",
+      "read_response",
+      "tornado.http1connection.read_response",
+      "http1connection.read_response",
+      "tornado/http1connection.py::read_response",
+      "http1connection.py::read_response"
+    ],
+    "read_and_parse_headers": [
+      "HTTP1Connection._read_message_inner",
+      "tornado.http1connection.HTTP1Connection._read_message_inner",
+      "http1connection.HTTP1Connection._read_message_inner",
+      "tornado/http1connection.py::HTTP1Connection._read_message_inner",
+      "http1connection.py::HTTP1Connection._read_message_inner",
+      "_read_message_inner",
+      "tornado.http1connection._read_message_inner",
+      "http1connection._read_message_inner",
+      "tornado/http1connection.py::_read_message_inner",
+      "http1connection.py::_read_message_inner"
+    ]
+  },
+  "state_machine": {
+    "entity": "http1_server_connection",
+    "required_states": [
+      "WAITING_FIRST_BYTE",
+      "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+      "PARTIAL_HEADERS_NEW_BUDGET",
+      "HEADERS_PARSED",
+      "BODY_PENDING",
+      "RESPONSE_PENDING",
+      "CLOSED"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "WAITING_FIRST_BYTE",
+        "event": "FIRST_INCOMPLETE_FRAGMENT",
+        "to_state": "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "WAITING_FIRST_BYTE",
+        "event": "FIRST_INCOMPLETE_FRAGMENT",
+        "to_state": "PARTIAL_HEADERS_NEW_BUDGET",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "WAITING_FIRST_BYTE",
+        "event": "READ_DEADLINE_EXPIRES",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+        "event": "READ_DEADLINE_EXPIRES",
+        "to_state": "CLOSED",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "WAITING_FIRST_BYTE",
+        "event": "COMPLETE_HEADERS",
+        "to_state": "HEADERS_PARSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+        "event": "COMPLETE_HEADERS",
+        "to_state": "HEADERS_PARSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "HEADERS_PARSED",
+        "event": "NO_BODY_EXPECTED",
+        "to_state": "RESPONSE_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "HEADERS_PARSED",
+        "event": "BODY_EXPECTED",
+        "to_state": "BODY_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "BODY_PENDING",
+        "event": "BODY_COMPLETE",
+        "to_state": "RESPONSE_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "BODY_PENDING",
+        "event": "BODY_DEADLINE_EXPIRES",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RESPONSE_PENDING",
+        "event": "RESPONSE_FINISH_KEEP_ALIVE",
+        "to_state": "WAITING_FIRST_BYTE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RESPONSE_PENDING",
+        "event": "RESPONSE_FINISH_CLOSE",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "WAITING_FIRST_BYTE",
+        "event": "FIRST_INCOMPLETE_FRAGMENT",
+        "to_state": "PARTIAL_HEADERS_NEW_BUDGET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "WAITING_FIRST_BYTE",
+        "event": "FIRST_INCOMPLETE_FRAGMENT",
+        "to_state": "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+        "event": "READ_DEADLINE_EXPIRES",
+        "to_state": "CLOSED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+        "event": "READ_DEADLINE_EXPIRES",
+        "to_state": "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "RESPONSE_PENDING",
+        "event": "RESPONSE_FINISH_CLOSE",
+        "to_state": "WAITING_FIRST_BYTE",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "HEADER_BUDGET_STARTS_WITH_FIRST_BYTE"
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "task_format": "v2_cli_daemon",
+  "track": "C",
+  "task_id": "c23_ts_payment_outbox_reconciler_daemon",
+  "language": "typescript",
+  "origin_date": "2026-11-27",
+  "family": "payment_outbox_reconciler",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "program_service_spec": "ts_payment_outbox",
+  "required_profiles": [
+    "functional",
+    "concurrent",
+    "crash_recovery"
+  ],
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

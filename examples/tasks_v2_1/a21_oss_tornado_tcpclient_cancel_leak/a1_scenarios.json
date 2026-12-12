@@ -1,0 +1,86 @@
+{
+  "outcome_tokens": [
+    "CANCELLED_STREAM_CLOSED",
+    "CANCELLED_STREAM_OPEN",
+    "CONNECTION_REFUSED",
+    "TLS_TIMEOUT_STREAM_CLOSED",
+    "USABLE_STREAM_RETURNED"
+  ],
+  "scenarios": [
+    {
+      "id": "tcp_cancel_at_completion",
+      "description": "Connect to an IPv4 loopback listener without TLS or a deadline. Let TCP establish successfully. Cancel the awaiting task after successful completion is published but before it consumes the result. Observe cancellation and the accepted connection before fixture teardown."
+    },
+    {
+      "id": "tcp_cancel_at_completion_with_deadline",
+      "description": "Repeat the plaintext loopback completion/cancellation ordering with a deadline set well in the future. Cancel the caller; do not expire the deadline. Observe cancellation and the accepted connection."
+    },
+    {
+      "id": "tls_cancel_at_completion",
+      "description": "Connect to a loopback TLS peer with no deadline. Let the TLS handshake complete successfully. Cancel the awaiting task after handshake success is published but before it consumes that result. Observe cancellation and the accepted TLS connection."
+    },
+    {
+      "id": "tls_cancel_at_completion_with_deadline",
+      "description": "Repeat the TLS completion/cancellation ordering with a deadline set well in the future. Cancel after the handshake completes, before the waiting call can take its result; do not expire the deadline. Observe cancellation and the accepted TLS connection."
+    },
+    {
+      "id": "tcp_cancel_before_completion",
+      "description": "Start a TCP connection to a loopback listener. Cancel the caller while the overall TCP connection result is still pending, before the client processes readiness for that socket. Observe the cancellation and whether the in-progress stream is closed."
+    },
+    {
+      "id": "tcp_round_trip",
+      "description": "Connect normally to a loopback listener without TLS. Exchange one byte in each direction using the returned stream before closing it."
+    },
+    {
+      "id": "tls_round_trip",
+      "description": "Complete a TLS handshake with a local TLS listener and exchange one byte in each direction using the returned stream before closing it."
+    },
+    {
+      "id": "tcp_refused",
+      "description": "Resolve to an IPv4 loopback address with no listener and no other addresses available. Observe the error returned to the caller, including its underlying socket error if wrapped."
+    },
+    {
+      "id": "tcp_fallback",
+      "description": "Resolve to two IPv4 loopback addresses in order: one with no listener, then one with a live listener. Leave the task running and check whether the returned stream exchanges one byte each way with the live peer."
+    },
+    {
+      "id": "tls_handshake_deadline",
+      "description": "Connect with a deadline to a plain loopback peer that accepts and reads the first byte of ClientHello but never replies. Advance the test clock beyond the deadline while the handshake is pending. Observe the error and whether the peer sees EOF after draining the remaining handshake bytes."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "tcp_connect_attempt",
+    "state_vocabulary": [
+      "not_started",
+      "resolving",
+      "tcp_pending",
+      "tcp_ready",
+      "tls_pending",
+      "tls_ready",
+      "delivered",
+      "cancelled_closed",
+      "cancelled_open",
+      "failed"
+    ],
+    "event_vocabulary": [
+      "call_connect",
+      "resolution_succeeds",
+      "resolution_fails",
+      "address_retry",
+      "alternate_family_starts",
+      "tcp_succeeds",
+      "address_list_exhausted",
+      "caller_cancels",
+      "deadline_expires",
+      "begin_tls",
+      "tls_succeeds",
+      "tls_fails",
+      "return_stream"
+    ],
+    "invariant_vocabulary": [
+      "no_open_stream_after_cancel_without_handoff",
+      "only_one_stream_delivered_per_call",
+      "deadline_limits_all_connection_phases"
+    ]
+  }
+}

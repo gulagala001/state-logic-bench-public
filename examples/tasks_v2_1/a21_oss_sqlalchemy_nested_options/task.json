@@ -1,0 +1,78 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_sqlalchemy_nested_options",
+  "origin_date": "2026-11-01",
+  "family": "oss_sqlalchemy_nested_options",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "private_anchor": false,
+  "base_commit": "1b20ec2056c1bde92c618c5b5507f213b8527483",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_issue",
+    "upstream_repo": "sqlalchemy/sqlalchemy",
+    "upstream_repo_url": "https://github.com/sqlalchemy/sqlalchemy",
+    "upstream_issue": 13745,
+    "upstream_issue_url": "https://github.com/sqlalchemy/sqlalchemy/issues/13745",
+    "related_issue_urls": [
+      "https://github.com/sqlalchemy/sqlalchemy/issues/13744"
+    ],
+    "base_commit": "1b20ec2056c1bde92c618c5b5507f213b8527483",
+    "base_commit_url": "https://github.com/sqlalchemy/sqlalchemy/commit/1b20ec2056c1bde92c618c5b5507f213b8527483",
+    "fix_commit": "4766e1e1e62da74c1574f0df95f6cac88a571e8f",
+    "upstream_url": "https://github.com/sqlalchemy/sqlalchemy/commit/4766e1e1e62da74c1574f0df95f6cac88a571e8f",
+    "code_path": "lib/sqlalchemy/orm/session.py",
+    "base_code_git_blob": "3c1183f8fbab1712ddde7484af4d3e13062018b4",
+    "fix_code_git_blob": "f546152a4fe84891351299032a7b127b7c2bae2b",
+    "base_repo_tree_sha": "524e6863a0eff51b50cea69742d81d165b42b4b0",
+    "fix_repo_tree_sha": "e34fd0f8e3f0c4ec9d358833215ee991eb87eca9",
+    "base_runtime_tree_sha": "011a0dc6a46ee05771d8866ce3afdf0b254b5703",
+    "fix_runtime_tree_sha": "6581d3f6b75f0951b2b4fce922d364fe2fd207a1",
+    "license": "MIT",
+    "license_git_blob": "903d67495fc6c2017713c754cf16b8f179122ed2",
+    "license_url": "https://github.com/sqlalchemy/sqlalchemy/blob/1b20ec2056c1bde92c618c5b5507f213b8527483/LICENSE"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_sqlalchemy_nested_options.py::test_first_connection_under_single_savepoint_applies_once",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_first_connection_under_two_savepoints_applies_once",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_first_connection_under_savepoint_sets_actual_isolation",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_established_enclosing_connection_warns_and_retains_its_token",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_same_savepoint_repeat_does_not_reapply_options"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_sqlalchemy_nested_options.py::test_ordinary_first_connection",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_ordinary_first_connection_nondefault_isolation",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_ordinary_connection_repeat_ignores_new_token",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_direct_connection_options_are_not_disabled",
+      "tests/test_slb_sqlalchemy_nested_options.py::test_rolling_back_savepoint_leaves_enclosing_work"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload",
+      "-o",
+      "pythonpath=lib"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 180.0
+    }
+  }
+}

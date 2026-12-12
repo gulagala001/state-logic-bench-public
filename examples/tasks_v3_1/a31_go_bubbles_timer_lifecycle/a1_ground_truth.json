@@ -1,0 +1,54 @@
+{
+  "scenarios": {
+    "redundant": {
+      "base_outcome": "TICK",
+      "fixed_outcome": "NO_WORK",
+      "violates_contract": true
+    },
+    "pause": {
+      "base_outcome": "TICK",
+      "fixed_outcome": "NO_WORK",
+      "violates_contract": true
+    },
+    "while_paused": {
+      "base_outcome": "NO_WORK",
+      "fixed_outcome": "NO_WORK",
+      "violates_contract": false
+    },
+    "resume": {
+      "base_outcome": "TICK",
+      "fixed_outcome": "TICK",
+      "violates_contract": false
+    },
+    "repeat_resume": {
+      "base_outcome": "TICK",
+      "fixed_outcome": "NO_WORK",
+      "violates_contract": true
+    },
+    "foreign_stop": {
+      "base_outcome": "NO_WORK",
+      "fixed_outcome": "NO_WORK",
+      "violates_contract": false
+    },
+    "alarm": {
+      "base_outcome": "ALARM_EARLY",
+      "fixed_outcome": "ONE_LEFT",
+      "violates_contract": true
+    },
+    "normal_expiry": {
+      "base_outcome": "BATCH",
+      "fixed_outcome": "BATCH",
+      "violates_contract": false
+    },
+    "expired_start": {
+      "base_outcome": "CONTROL",
+      "fixed_outcome": "NO_WORK",
+      "violates_contract": true
+    },
+    "lag": {
+      "base_outcome": "TWO_LEFT",
+      "fixed_outcome": "THREE_LEFT",
+      "violates_contract": true
+    }
+  }
+}

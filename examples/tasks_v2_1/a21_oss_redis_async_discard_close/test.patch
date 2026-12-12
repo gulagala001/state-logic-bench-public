@@ -1,0 +1,490 @@
+diff --git a/slb_test_redis_async_discard_close.py b/slb_test_redis_async_discard_close.py
+new file mode 100644
+index 0000000..34e3464
+--- /dev/null
++++ b/slb_test_redis_async_discard_close.py
+@@ -0,0 +1,484 @@
++"""Public async Redis behavior with a scripted asyncio stream in place of TCP."""
++
++import asyncio
++from collections import Counter
++from functools import wraps
++from io import BytesIO
++from unittest import TestCase
++from unittest.mock import patch
++
++from redis.asyncio import Connection, ConnectionPool, Redis, RedisCluster
++from redis.asyncio.cluster import ClusterNode
++from redis.asyncio.retry import Retry
++from redis.backoff import NoBackoff
++from redis.exceptions import (
++    AuthenticationError,
++    ConnectionError,
++    ResponseError,
++    TimeoutError,
++    WatchError,
++)
++
++
++HOST = "redis.invalid"
++SEED, PRIMARY, PEER = 7100, 7101, 7102
++
++
++def resp(value):
++    if isinstance(value, int):
++        return b":%d\r\n" % value
++    if isinstance(value, bytes):
++        return b"$%d\r\n%s\r\n" % (len(value), value)
++    return b"*%d\r\n" % len(value) + b"".join(map(resp, value))
++
++
++def requests(data):
++    """Decode the RESP request array(s) written by the real Redis client."""
++    stream = BytesIO(data)
++    while header := stream.readline():
++        assert header.startswith(b"*"), header
++        args = []
++        for _ in range(int(header[1:])):
++            length = stream.readline()
++            assert length.startswith(b"$"), length
++            args.append(stream.read(int(length[1:])))
++            assert stream.read(2) == b"\r\n"
++        yield args
++
++
++class Socket:
++    def __init__(self, server, port):
++        self.server = server
++        self.port = port
++        self.reader = asyncio.StreamReader()
++        self.transport = self
++        self.closed = False
++        self.settled = False
++        self.close_entered = asyncio.Event()
++        self.close_error = None
++        self.write_error = None
++        self.release_close = None
++        self.commands = []
++        self.failed_transaction = False
++
++    def get_extra_info(self, name, default=None):
++        return default
++
++    def write(self, data):
++        if self.write_error is not None:
++            raise self.write_error
++        assert not self.closed
++        for args in requests(data):
++            self.commands.append(tuple(args))
++            reply = self.server.reply(self, args)
++            if isinstance(reply, OSError):
++                self.reader.set_exception(reply)
++            elif reply is not None:
++                self.reader.feed_data(reply)
++
++    def writelines(self, lines):
++        self.write(b"".join(lines))
++
++    async def drain(self):
++        pass
++
++    def stall_shutdown(self):
++        self.release_close = asyncio.Event()
++
++    def is_closing(self):
++        return self.closed
++
++    def close(self):
++        if not self.closed:
++            self.closed = True
++            self.reader.feed_eof()
++
++    async def wait_closed(self):
++        self.close_entered.set()
++        if self.release_close is not None:
++            await self.release_close.wait()
++        self.settled = True
++        if self.close_error is not None:
++            raise self.close_error
++
++
++class Server:
++    def __init__(self):
++        self.sockets = []
++        self.counts = Counter()
++        self.second_primary = False
++        self.fail_command_table = False
++        self.auth_reply = b"+OK\r\n"
++        self.ping_reply = b"+PONG\r\n"
++        self.post_increment = None
++        self.transient_multi = False
++        self.lose_watch = False
++        self.on_open = lambda sock: None
++        self.value = 0
++
++    async def open_connection(self, host, port, **kwargs):
++        assert host == HOST, host
++        sock = Socket(self, port)
++        self.sockets.append(sock)
++        self.on_open(sock)
++        return sock.reader, sock
++
++    def socket(self, port):
++        (sock,) = [sock for sock in self.sockets if sock.port == port]
++        return sock
++
++    def reply(self, sock, args):
++        cmd = args[0]
++        self.counts[cmd] += 1
++        if cmd == b"AUTH":
++            return self.auth_reply
++        if cmd == b"PING":
++            return self.ping_reply
++        if cmd == b"CLUSTER" and args[1:] == [b"SLOTS"]:
++            if self.second_primary:
++                return resp(
++                    [
++                        [0, 8191, [HOST.encode(), PRIMARY]],
++                        [8192, 16383, [HOST.encode(), PEER]],
++                    ]
++                )
++            return resp([[0, 16383, [HOST.encode(), PRIMARY]]])
++        if cmd == b"COMMAND" and len(args) == 1:
++            if self.fail_command_table:
++                return b"-ERR command table unavailable\r\n"
++            return resp(
++                [
++                    [b"get", 2, [b"readonly"], 1, 1, 1],
++                    [b"incrby", 3, [b"write"], 1, 1, 1],
++                    [b"watch", -2, [], 1, -1, 1],
++                ]
++            )
++        if cmd == b"INCRBY":
++            self.value += int(args[2])
++            if self.post_increment is not None:
++                hook, self.post_increment = self.post_increment, None
++                sock.reader.feed_data(resp(self.value))
++                hook()
++                return None
++            return resp(self.value)
++        if cmd == b"WATCH":
++            return b"+OK\r\n"
++        if cmd == b"MULTI":
++            sock.failed_transaction = self.lose_watch or (
++                self.transient_multi and self.counts[cmd] == 1
++            )
++            if sock.failed_transaction:
++                return b"-CLUSTERDOWN transaction rejected\r\n"
++            return b"+OK\r\n"
++        if cmd == b"GET":
++            return resp(b"stored value") if sock.port == SEED else b"+QUEUED\r\n"
++        if cmd == b"EXEC":
++            return (
++                b"-EXECABORT transaction discarded\r\n"
++                if sock.failed_transaction
++                else resp([b"from-retry"])
++            )
++        if cmd == b"UNWATCH":
++            return b"+OK\r\n"
++        raise AssertionError(f"unexpected Redis request {args!r}")
++
++
++def socket_case(method):
++    @wraps(method)
++    def test(self):
++        async def run():
++            self.server = Server()
++            with patch("asyncio.open_connection", self.server.open_connection):
++                try:
++                    await method(self)
++                finally:
++                    for stream in self.server.sockets:
++                        stream.close()
++                        if stream.release_close is not None:
++                            stream.release_close.set()
++
++        asyncio.run(run())
++
++    return test
++
++
++class TestDiscardedSocketLifecycle(TestCase):
++    async def cluster(self, **kwargs):
++        client = self.new_cluster(**kwargs)
++        await client.initialize()
++        return client
++
++    def new_cluster(self, *, retries=0, close_deadline=0):
++        return RedisCluster(
++            host=HOST,
++            port=SEED,
++            protocol=2,
++            driver_info=None,
++            dynamic_startup_nodes=False,
++            reinitialize_steps=0,
++            topology_refresh_min_interval=60,
++            max_connections=1,
++            retry=Retry(NoBackoff(), retries),
++            socket_timeout=None,
++            socket_connect_timeout=close_deadline,
++        )
++
++    def assert_shutdown_started_without_peer_ack(self, sock):
++        self.assertTrue(sock.closed)
++        self.assertFalse(sock.release_close.is_set())
++
++    @socket_case
++    async def test_rejected_auth_preserves_cause(self):
++        async def handshake(connection):
++            # User-supplied handshake owns the connection until connect returns.
++            await connection.on_connect()
++            await connection.send_command("AUTH", "test", check_health=False)
++            await connection.read_response(disconnect_on_error=False)
++
++        self.server.auth_reply = b"-WRONGPASS authentication backend rejected login\r\n"
++        self.server.on_open = Socket.stall_shutdown
++        connection = Connection(
++            host=HOST,
++            port=SEED,
++            protocol=2,
++            driver_info=None,
++            retry=Retry(NoBackoff(), 0),
++            redis_connect_func=handshake,
++            socket_timeout=None,
++            socket_connect_timeout=0,
++        )
++        with self.assertRaisesRegex(
++            AuthenticationError,
++            "authentication backend rejected login",
++        ):
++            await asyncio.wait_for(connection.connect(), timeout=2)
++        sock = self.server.socket(SEED)
++        self.assertEqual(sock.commands, [(b"AUTH", b"test")])
++        self.assertFalse(connection.is_connected)
++        self.assert_shutdown_started_without_peer_ack(sock)
++
++    @socket_case
++    async def test_reconnect_before_send_opens_fresh_socket(self):
++        client = await self.cluster()
++        try:
++            node = client.get_default_node()
++            sock = self.server.socket(PRIMARY)
++            connection = node.acquire_connection()
++            node.release(connection)
++            connection.mark_for_reconnect()
++            sock.stall_shutdown()
++            self.assertTrue(
++                await asyncio.wait_for(client.ping(target_nodes=node), timeout=2)
++            )
++            self.assert_shutdown_started_without_peer_ack(sock)
++            self.assertNotIn((b"PING",), sock.commands)
++            self.assertEqual(self.server.sockets[-1].commands, [(b"PING",)])
++        finally:
++            await client.aclose()
++
++    @socket_case
++    async def test_completed_increment_is_not_replayed(self):
++        client = await self.cluster(retries=1)
++        try:
++            sock = self.server.socket(PRIMARY)
++            sock.stall_shutdown()
++            node = client.get_default_node()
++            self.server.post_increment = node.update_active_connections_for_reconnect
++            self.assertEqual(
++                await asyncio.wait_for(client.incrby("counter", 3), timeout=2), 3
++            )
++            self.assertEqual(self.server.counts[b"INCRBY"], 1)
++            self.assert_shutdown_started_without_peer_ack(sock)
++            self.assertEqual(await client.ping(target_nodes=node), True)
++        finally:
++            await client.aclose()
++
++    @socket_case
++    async def test_transaction_retries_after_discard(self):
++        self.server.transient_multi = True
++        client = await self.cluster(retries=1)
++        try:
++            sock = self.server.socket(PRIMARY)
++            sock.stall_shutdown()
++            async with client.pipeline(transaction=True) as pipeline:
++                pipeline.get("key")
++                self.assertEqual(
++                    await asyncio.wait_for(pipeline.execute(), timeout=2),
++                    [b"from-retry"],
++                )
++            self.assertEqual(self.server.counts[b"MULTI"], 2)
++            self.assert_shutdown_started_without_peer_ack(sock)
++            # max_connections=1: a leaked checkout would fail this request.
++            self.assertEqual(
++                await client.ping(target_nodes=client.get_default_node()), True
++            )
++        finally:
++            await client.aclose()
++
++    @socket_case
++    async def test_close_failure_does_not_skip_startup(self):
++        client = await self.cluster()
++        seed, primary = self.server.socket(SEED), self.server.socket(PRIMARY)
++        primary.stall_shutdown()
++        seed.close_error = RuntimeError("startup close failed as well")
++        with self.assertRaisesRegex(TimeoutError, "Timed out closing connection"):
++            await client.aclose()
++        self.assertTrue(primary.closed)
++        self.assertTrue(primary.close_entered.is_set())
++        self.assertTrue(seed.closed and seed.settled)
++
++    @socket_case
++    async def test_close_waits_for_other_topology_sockets(self):
++        self.server.second_primary = True
++        client = await self.cluster(close_deadline=None)
++        await client.ping(target_nodes=client.get_node(HOST, PEER))
++        primary = self.server.socket(PRIMARY)
++        peer = self.server.socket(PEER)
++        primary.close_error = RuntimeError("topology close failed")
++        peer.release_close = asyncio.Event()
++        closing = asyncio.create_task(client.aclose())
++        try:
++            await asyncio.wait_for(peer.close_entered.wait(), timeout=2)
++            # Pending until the peer is released. Use the deadline only to
++            # detect an early return; no timing assumptions about a slow network.
++            done, _ = await asyncio.wait({closing}, timeout=0.1)
++            self.assertEqual(
++                done, set(), "aclose returned while its peer was still closing"
++            )
++        finally:
++            peer.release_close.set()
++            with self.assertRaisesRegex(RuntimeError, "topology close failed"):
++                await closing
++        self.assertTrue(peer.settled)
++
++    @socket_case
++    async def test_close_cancellation_remains_visible(self):
++        client = await self.cluster()
++        seed, primary = self.server.socket(SEED), self.server.socket(PRIMARY)
++        primary.close_error = asyncio.CancelledError()
++        seed.close_error = RuntimeError("startup close failed after cancellation")
++        with self.assertRaises(asyncio.CancelledError):
++            await client.aclose()
++        self.assertTrue(primary.closed and primary.settled)
++        self.assertTrue(seed.closed and seed.settled)
++
++    @socket_case
++    async def test_initialize_reports_original_failure(self):
++        self.server.fail_command_table = True
++        self.server.on_open = Socket.stall_shutdown
++        client = self.new_cluster()
++        with self.assertRaisesRegex(ResponseError, "command table unavailable"):
++            await client.initialize()
++        for port in SEED, PRIMARY:
++            self.assertTrue(self.server.socket(port).closed)
++            self.assertTrue(self.server.socket(port).close_entered.is_set())
++
++    @socket_case
++    async def test_healthy_close_waits_for_both_pools(self):
++        client = await self.cluster()
++        await client.aclose()
++        for port in SEED, PRIMARY:
++            self.assertTrue(self.server.socket(port).closed)
++            self.assertTrue(self.server.socket(port).settled)
++        await client.aclose()
++        self.assertEqual(len(self.server.sockets), 2)
++
++    @socket_case
++    async def test_successful_auth_still_runs_ping(self):
++        async with Redis(
++            host=HOST, port=SEED, protocol=2, password="test", driver_info=None
++        ) as client:
++            self.assertTrue(await client.ping())
++        sock = self.server.socket(SEED)
++        self.assertEqual(sock.commands, [(b"AUTH", b"test"), (b"PING",)])
++        self.assertTrue(sock.closed)
++        self.assertTrue(sock.settled)
++
++    @socket_case
++    async def test_watch_loss_is_not_retried(self):
++        self.server.lose_watch = True
++        client = await self.cluster(retries=1)
++        try:
++            async with client.pipeline(transaction=True) as pipeline:
++                await pipeline.watch("key")
++                pipeline.multi()
++                pipeline.get("key")
++                with self.assertRaises(WatchError):
++                    await pipeline.execute()
++            self.assertEqual(self.server.counts[b"WATCH"], 1)
++            self.assertEqual(self.server.counts[b"MULTI"], 1)
++        finally:
++            await client.aclose()
++
++    @socket_case
++    async def test_healthy_pool_reuses_connection_for_writes_and_reads(self):
++        pool = ConnectionPool(
++            host=HOST, port=SEED, protocol=2, driver_info=None, max_connections=1
++        )
++        try:
++            first = await pool.get_connection()
++            try:
++                await first.send_command("PING")
++                self.assertEqual(await first.read_response(), b"PONG")
++            finally:
++                await pool.release(first)
++            second = await pool.get_connection()
++            try:
++                await second.send_command("GET", "key")
++                self.assertEqual(await second.read_response(), b"stored value")
++            finally:
++                await pool.release(second)
++            sock = self.server.socket(SEED)
++            self.assertFalse(sock.closed)
++            self.assertEqual(sock.commands, [(b"PING",), (b"GET", b"key")])
++        finally:
++            await pool.aclose()
++        self.assertTrue(sock.closed and sock.settled)
++
++    @socket_case
++    async def test_healthy_cluster_node_reuses_checked_out_socket(self):
++        node = ClusterNode(
++            HOST, PRIMARY, protocol=2, driver_info=None, max_connections=1
++        )
++        try:
++            self.assertEqual(await node.execute_command("PING"), b"PONG")
++            connection = node.acquire_connection()
++            try:
++                self.assertTrue(connection.is_connected)
++                await connection.send_command("PING")
++                self.assertEqual(await connection.read_response(), b"PONG")
++            finally:
++                node.release(connection)
++            self.assertEqual(await node.execute_command("PING"), b"PONG")
++            sock = self.server.socket(PRIMARY)
++            self.assertEqual(sock.commands, [(b"PING",)] * 3)
++            self.assertFalse(sock.closed)
++        finally:
++            await node.disconnect()
++        self.assertTrue(sock.closed and sock.settled)
++
++    @socket_case
++    async def test_socket_read_and_write_errors_reach_caller(self):
++        for stage in ("read", "write"):
++            connection = Connection(
++                host=HOST, port=SEED, protocol=2, driver_info=None
++            )
++            await connection.connect()
++            sock = self.server.sockets[-1]
++            sock.stall_shutdown()
++            fault = OSError(f"peer failed during {stage}")
++            if stage == "read":
++                self.server.ping_reply = fault
++            else:
++                sock.write_error = fault
++            with self.assertRaisesRegex(
++                ConnectionError, f"peer failed during {stage}"
++            ):
++                await asyncio.wait_for(self.send_ping(connection), timeout=2)
++            self.assert_shutdown_started_without_peer_ack(sock)
++            self.assertFalse(connection.is_connected)
++
++    @staticmethod
++    async def send_ping(connection):
++        await connection.send_command("PING")
++        return await connection.read_response()

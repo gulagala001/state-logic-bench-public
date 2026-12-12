@@ -1,0 +1,89 @@
+{
+  "outcome_tokens": [
+    "BROKEN_RESOURCE",
+    "CLOSED_RECEIVE_GOT_ITEM",
+    "CLOSED_RESOURCE",
+    "CLOSED_SEND_DELIVERED_ITEM",
+    "CLOSED_SEND_WITHDREW_ITEM",
+    "COMMITTED_TRANSFER_SUCCEEDED",
+    "END_OF_STREAM",
+    "LIVE_RECEIVE_GOT_ITEM",
+    "PEER_STAYED_USABLE",
+    "STILL_BLOCKED"
+  ],
+  "scenarios": [
+    {
+      "id": "sole_receive_local_close",
+      "description": "On an unbuffered stream, a task is blocked receiving on the only receive handle. Another task asynchronously closes that handle, keeps the send end open, and does not send anything. Does the receive finish, and with what result?"
+    },
+    {
+      "id": "sole_send_local_close",
+      "description": "On a capacity-one stream with its buffer already full, a task blocks sending another item on the only send handle. Another task synchronously closes that handle and leaves the receive end open without draining any items. Does the send finish, and with what result?"
+    },
+    {
+      "id": "receive_clone_close_then_send",
+      "description": "On an empty capacity-one stream with two receive handles, one task is blocked on the original handle. Close that handle, then immediately send an item without yielding. After runnable tasks settle, check whether the blocked receive got that item or the still-open sibling can receive it."
+    },
+    {
+      "id": "send_clone_close_then_receive",
+      "description": "On an unbuffered stream with two send handles, a task is blocked sending on the original handle. Close that handle, then immediately attempt a nonblocking receive without yielding. Check whether the item is delivered or withdrawn and how the blocked send resolves."
+    },
+    {
+      "id": "last_send_close",
+      "description": "On an empty unbuffered stream, block a receive and then close the only send handle. Leave the receive handle itself open and observe the pending receive."
+    },
+    {
+      "id": "last_receive_close",
+      "description": "On an unbuffered stream, block a send and then asynchronously close the only receive handle. Leave the send handle itself open and observe the pending send."
+    },
+    {
+      "id": "nonfinal_send_close",
+      "description": "On an empty unbuffered stream with two send handles, block a receive and then close just one send handle. Let runnable tasks settle, then use the open send sibling to send an item without blocking. Observe the pending receive before and after the send."
+    },
+    {
+      "id": "nonfinal_receive_close",
+      "description": "On an unbuffered stream with two receive handles, block a send and then close just one receive handle. Let runnable tasks settle, then use the open receive sibling to receive without blocking. Observe the pending send before and after the receive."
+    },
+    {
+      "id": "send_committed_before_local_close",
+      "description": "On an unbuffered stream, block a send, then have the peer take its item in a nonblocking receive. Close the sending handle before the blocked sender gets another turn. Observe the result of that send when its task resumes."
+    },
+    {
+      "id": "receive_committed_before_local_close",
+      "description": "On an unbuffered stream, block a receive, then have the peer hand it an item in a nonblocking send. Close the receiving handle before the blocked receiver gets another turn. Observe the result of that receive when its task resumes."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "memory_object_stream",
+    "state_vocabulary": [
+      "CALL_STARTED",
+      "SEND_WAITING",
+      "RECEIVE_WAITING",
+      "SEND_WAITING_ON_CLOSED_HANDLE",
+      "RECEIVE_WAITING_ON_CLOSED_HANDLE",
+      "TRANSFER_COMMITTED",
+      "COMPLETED",
+      "CLOSED_RESOURCE",
+      "BROKEN_RESOURCE",
+      "END_OF_STREAM"
+    ],
+    "event_vocabulary": [
+      "send_would_block",
+      "receive_would_block",
+      "close_own_handle",
+      "close_nonfinal_peer_handle",
+      "close_last_send_handle",
+      "close_last_receive_handle",
+      "peer_takes_item",
+      "peer_offers_item",
+      "resume_after_transfer",
+      "call_on_closed_handle"
+    ],
+    "invariant_vocabulary": [
+      "OWN_HANDLE_CLOSE_RESOLVES_UNCOMMITTED_WAITERS",
+      "NONFINAL_PEER_CLOSE_PRESERVES_WAITERS",
+      "LAST_PEER_CLOSE_ENDS_WAIT",
+      "COMMITTED_TRANSFER_SURVIVES_CLOSE"
+    ]
+  }
+}

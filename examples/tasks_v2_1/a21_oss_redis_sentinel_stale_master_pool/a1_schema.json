@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "late_return_next_checkout",
+        "old_returned_first",
+        "two_old_checkouts_return",
+        "return_after_two_switches",
+        "unchanged_master",
+        "unobserved_switch",
+        "fresh_pool_after_switch",
+        "observed_switch_idle_socket",
+        "observed_switch_held_socket",
+        "reelect_original_before_return"
+      ],
+      "properties": {
+        "late_return_next_checkout": {
+          "$ref": "#/$defs/prediction"
+        },
+        "old_returned_first": {
+          "$ref": "#/$defs/prediction"
+        },
+        "two_old_checkouts_return": {
+          "$ref": "#/$defs/prediction"
+        },
+        "return_after_two_switches": {
+          "$ref": "#/$defs/prediction"
+        },
+        "unchanged_master": {
+          "$ref": "#/$defs/prediction"
+        },
+        "unobserved_switch": {
+          "$ref": "#/$defs/prediction"
+        },
+        "fresh_pool_after_switch": {
+          "$ref": "#/$defs/prediction"
+        },
+        "observed_switch_idle_socket": {
+          "$ref": "#/$defs/prediction"
+        },
+        "observed_switch_held_socket": {
+          "$ref": "#/$defs/prediction"
+        },
+        "reelect_original_before_return": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "async_sentinel_master_pool_connection"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "OFFLINE",
+              "CURRENT_CHECKED_OUT",
+              "CURRENT_IDLE",
+              "OLD_CHECKED_OUT",
+              "OLD_IDLE"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "CHECKOUT_AFTER_DISCOVERY_USES_LATEST_MASTER",
+            "DISCOVERY_PRESERVES_CHECKED_OUT_SOCKET",
+            "STABLE_MASTER_PERMITS_REUSE"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "FRESH_AT_B",
+            "NEXT_AT_A",
+            "NEXT_AT_B",
+            "NEXT_AT_C",
+            "PAIR_AT_A_A",
+            "PAIR_AT_B_A",
+            "PAIR_AT_B_B",
+            "SAME_A_SESSION"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "OFFLINE",
+            "CURRENT_CHECKED_OUT",
+            "CURRENT_IDLE",
+            "OLD_CHECKED_OUT",
+            "OLD_IDLE"
+          ]
+        },
+        "event": {
+          "enum": [
+            "checkout_without_socket",
+            "return_current",
+            "checkout_live_idle",
+            "learn_different_master",
+            "learn_held_endpoint_is_master",
+            "return_old"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "OFFLINE",
+            "CURRENT_CHECKED_OUT",
+            "CURRENT_IDLE",
+            "OLD_CHECKED_OUT",
+            "OLD_IDLE"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

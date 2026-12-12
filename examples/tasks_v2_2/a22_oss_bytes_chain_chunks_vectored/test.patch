@@ -1,0 +1,167 @@
+diff --git a/tests/test_slb_chain_vectored.rs b/tests/test_slb_chain_vectored.rs
+new file mode 100644
+index 0000000000000000000000000000000000000000..d9975355edb6a318a15918561d107d89a80ead46
+--- /dev/null
++++ b/tests/test_slb_chain_vectored.rs
+@@ -0,0 +1,161 @@
++use bytes::Buf;
++use std::io::IoSlice;
++
++// Use Buf's default vectored view: just the current chunk.
++struct Window<'a>(&'a [u8], usize);
++
++impl Buf for Window<'_> {
++    fn remaining(&self) -> usize {
++        self.0.len()
++    }
++
++    fn chunk(&self) -> &[u8] {
++        &self.0[..self.1.min(self.0.len())]
++    }
++
++    fn advance(&mut self, count: usize) {
++        self.0 = &self.0[count..];
++    }
++}
++
++// A custom implementation that can return two disjoint pieces in one call,
++// yet can still leave unread data beyond the reported pieces.
++struct TwoPieces<'a>(&'a [&'a [u8]]);
++
++impl Buf for TwoPieces<'_> {
++    fn remaining(&self) -> usize {
++        self.0.iter().map(|piece| piece.len()).sum()
++    }
++
++    fn chunk(&self) -> &[u8] {
++        self.0.first().copied().unwrap_or(&[])
++    }
++
++    fn advance(&mut self, mut count: usize) {
++        // These test fixtures use single-byte pieces, so every byte position
++        // lies on a piece boundary.
++        while count != 0 {
++            assert_eq!(self.chunk().len(), 1);
++            self.0 = &self.0[1..];
++            count -= 1;
++        }
++    }
++
++    fn chunks_vectored<'a>(&'a self, dst: &mut [IoSlice<'a>]) -> usize {
++        let n = 2.min(self.0.len()).min(dst.len());
++        for (slot, piece) in dst[..n].iter_mut().zip(self.0) {
++            *slot = IoSlice::new(piece);
++        }
++        n
++    }
++}
++
++fn view<const N: usize>(buf: &impl Buf) -> Vec<Vec<u8>> {
++    let before = buf.remaining();
++    let chunk = buf.chunk().to_vec();
++    let mut dst = [IoSlice::new(b"unused"); N];
++    let n = buf.chunks_vectored(&mut dst);
++    assert_eq!(buf.remaining(), before, "view consumed data");
++    assert_eq!(buf.chunk(), chunk, "view moved the cursor");
++    assert!(dst[n..].iter().all(|slot| &**slot == b"unused"));
++    dst[..n].iter().map(|slice| slice.to_vec()).collect()
++}
++
++fn assert_prefix<const N: usize>(buf: &impl Buf, expected: &[u8]) {
++    let bytes = view::<N>(buf).concat();
++    assert!(!bytes.is_empty(), "nonempty buffer must report progress");
++    assert!(expected.starts_with(&bytes), "not an unread prefix: {bytes:?}");
++}
++
++#[test]
++fn partial_first_view_is_an_ordered_prefix() {
++    let buf = Window(b"header", 2).chain(&b"BODY"[..]);
++    assert_eq!(buf.remaining(), 10);
++    assert_prefix::<4>(&buf, b"headerBODY");
++}
++
++#[test]
++fn multi_slice_partial_first_view_is_an_ordered_prefix() {
++    let buf = TwoPieces(&[b"a", b"b", b"c"]).chain(&b"DE"[..]);
++    assert_prefix::<4>(&buf, b"abcDE");
++}
++
++#[test]
++fn nested_views_do_not_jump_over_unread_bytes() {
++    let partial_on_left = (&b"ab"[..])
++        .chain((&b"c"[..]).chain(Window(b"defg", 2)))
++        .chain(&b"HI"[..])
++        .chain(&b"JK"[..]);
++    assert_prefix::<8>(&partial_on_left, b"abcdefgHIJK");
++
++    let partial_on_right = (&b"ab"[..]).chain(Window(b"cde", 1).chain(&b"FG"[..]));
++    assert_prefix::<4>(&partial_on_right, b"abcdeFG");
++}
++
++#[test]
++fn advancing_by_reported_bytes_round_trips_stream() {
++    let mut buf = Window(b"abcde", 2).chain(&b"XYZ"[..]);
++    let mut wire = Vec::new();
++    while buf.has_remaining() {
++        let before = buf.remaining();
++        let written = view::<3>(&buf).concat();
++        assert!(!written.is_empty() && written.len() <= before);
++        buf.advance(written.len());
++        assert_eq!(buf.remaining(), before - written.len());
++        wire.extend(written);
++    }
++    assert_eq!(wire, b"abcdeXYZ");
++}
++
++#[test]
++fn contiguous_views_survive_advancing_across_boundary() {
++    let mut buf = (&b"abc"[..]).chain(&b"DEFG"[..]);
++    assert_eq!(view::<3>(&buf), [b"abc".to_vec(), b"DEFG".to_vec()]);
++    buf.advance(1);
++    assert_eq!(buf.remaining(), 6);
++    assert_eq!(view::<3>(&buf), [b"bc".to_vec(), b"DEFG".to_vec()]);
++    buf.advance(3);
++    assert_eq!(buf.remaining(), 3);
++    assert_eq!(buf.chunk(), b"EFG");
++    assert_eq!(view::<3>(&buf), [b"EFG".to_vec()]);
++}
++
++#[test]
++fn multi_slice_first_view_can_cover_all_its_bytes() {
++    let buf = TwoPieces(&[b"a", b"b"]).chain(&b"CD"[..]);
++    assert_eq!(view::<3>(&buf), [b"a".to_vec(), b"b".to_vec(), b"CD".to_vec()]);
++}
++
++#[test]
++fn one_slot_returns_only_the_first_slice() {
++    let mut buf = Window(b"abc", 1).chain(&b"DE"[..]);
++    assert_eq!(view::<1>(&buf), [b"a".to_vec()]);
++    buf.advance(1);
++    assert_eq!(view::<1>(&buf), [b"b".to_vec()]);
++    buf.advance(2);
++    assert_eq!(view::<1>(&buf), [b"DE".to_vec()]);
++}
++
++#[test]
++fn empty_first_buffer_exposes_the_second() {
++    let buf = Window(b"", 1).chain(&b"DE"[..]);
++    assert_eq!(buf.remaining(), 2);
++    assert_eq!(view::<3>(&buf), [b"DE".to_vec()]);
++}
++
++#[test]
++fn zero_slots_leave_cursor_untouched() {
++    let buf = Window(b"abc", 2).chain(&b"DE"[..]);
++    assert_eq!(buf.remaining(), 5);
++    assert_eq!(buf.chunk(), b"ab");
++    assert!(view::<0>(&buf).is_empty());
++}
++
++#[test]
++fn exhausted_chain_leaves_slots_untouched() {
++    let mut buf = (&b"abc"[..]).chain(&b"DE"[..]);
++    buf.advance(5);
++    assert_eq!(buf.remaining(), 0);
++    assert!(buf.chunk().is_empty());
++    assert!(view::<3>(&buf).is_empty());
++}

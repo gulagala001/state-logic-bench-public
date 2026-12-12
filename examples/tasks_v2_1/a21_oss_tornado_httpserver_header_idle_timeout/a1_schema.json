@@ -1,0 +1,202 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "server_explicit_header_option",
+        "connection_explicit_idle_option",
+        "first_headers_straddle_idle_limit",
+        "next_headers_straddle_idle_limit",
+        "silent_initial_connection",
+        "silent_reused_connection",
+        "pipelined_then_close",
+        "delayed_body",
+        "stalled_body",
+        "client_header_only_silent_peer"
+      ],
+      "properties": {
+        "server_explicit_header_option": {
+          "$ref": "#/$defs/prediction"
+        },
+        "connection_explicit_idle_option": {
+          "$ref": "#/$defs/prediction"
+        },
+        "first_headers_straddle_idle_limit": {
+          "$ref": "#/$defs/prediction"
+        },
+        "next_headers_straddle_idle_limit": {
+          "$ref": "#/$defs/prediction"
+        },
+        "silent_initial_connection": {
+          "$ref": "#/$defs/prediction"
+        },
+        "silent_reused_connection": {
+          "$ref": "#/$defs/prediction"
+        },
+        "pipelined_then_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "delayed_body": {
+          "$ref": "#/$defs/prediction"
+        },
+        "stalled_body": {
+          "$ref": "#/$defs/prediction"
+        },
+        "client_header_only_silent_peer": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "http1_server_connection"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "WAITING_FIRST_BYTE",
+              "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+              "PARTIAL_HEADERS_NEW_BUDGET",
+              "HEADERS_PARSED",
+              "BODY_PENDING",
+              "RESPONSE_PENDING",
+              "CLOSED"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "HEADER_BUDGET_STARTS_WITH_FIRST_BYTE",
+            "IDLE_WAIT_IS_BOUNDED",
+            "BODY_HAS_SEPARATE_BUDGET",
+            "KEEP_ALIVE_PROCESSES_NEXT_REQUEST",
+            "CLOSE_AFTER_RESPONSE_TERMINATES_REUSE"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "EOF_BEFORE_HEADER_END",
+            "EOF_BEFORE_LONG_LIMIT",
+            "EOF_DURING_BODY",
+            "EOF_WHILE_SILENT",
+            "OPTION_REJECTED",
+            "RESPONSE_SERVED",
+            "TWO_RESPONSES_THEN_EOF"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "WAITING_FIRST_BYTE",
+            "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+            "PARTIAL_HEADERS_NEW_BUDGET",
+            "HEADERS_PARSED",
+            "BODY_PENDING",
+            "RESPONSE_PENDING",
+            "CLOSED"
+          ]
+        },
+        "event": {
+          "enum": [
+            "FIRST_INCOMPLETE_FRAGMENT",
+            "COMPLETE_HEADERS",
+            "READ_DEADLINE_EXPIRES",
+            "NO_BODY_EXPECTED",
+            "BODY_EXPECTED",
+            "BODY_COMPLETE",
+            "BODY_DEADLINE_EXPIRES",
+            "RESPONSE_FINISH_KEEP_ALIVE",
+            "RESPONSE_FINISH_CLOSE"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "WAITING_FIRST_BYTE",
+            "PARTIAL_HEADERS_ORIGINAL_BUDGET",
+            "PARTIAL_HEADERS_NEW_BUDGET",
+            "HEADERS_PARSED",
+            "BODY_PENDING",
+            "RESPONSE_PENDING",
+            "CLOSED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

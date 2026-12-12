@@ -1,0 +1,141 @@
+diff --git a/proof/clock_test.go b/proof/clock_test.go
+new file mode 100644
+index 0000000..24ca551
+--- /dev/null
++++ b/proof/clock_test.go
+@@ -0,0 +1,135 @@
++package timer_test
++
++import (
++	"charm.land/bubbles/v2/timer"
++	tea "charm.land/bubbletea/v2"
++	"testing"
++	"time"
++)
++
++func clock(n int) timer.Model {
++	return timer.New(time.Duration(n), timer.WithInterval(time.Nanosecond))
++}
++func check(t *testing.T, m timer.Model, left int, active bool, cmd tea.Cmd, wantWork bool) {
++	t.Helper()
++	if m.Timeout != time.Duration(left) || m.Running() != active || (cmd != nil) != wantWork {
++		t.Fatalf("got left=%v running=%v command=%v, want %d ns, %v, %v",
++			m.Timeout, m.Running(), cmd != nil, left, active, wantWork)
++	}
++}
++func TestAlreadyActive(t *testing.T) {
++	m := clock(5)
++	if start := m.Start(); start != nil {
++		after, work := m.Update(start())
++		check(t, after, 5, true, work, false)
++	}
++}
++func TestPause(t *testing.T) {
++	m := clock(4)
++	old := m.Init()()
++	paused, work := m.Update(m.Toggle()())
++	check(t, paused, 4, false, work, false)
++	same, work := paused.Update(old)
++	check(t, same, 4, false, work, false)
++}
++func TestRepeatResume(t *testing.T) {
++	m := clock(3)
++	paused, _ := m.Update(m.Stop()())
++	start := paused.Start()()
++	active, next := paused.Update(start)
++	check(t, active, 3, true, next, true)
++	same, work := active.Update(start)
++	check(t, same, 3, true, work, false)
++	newer, work := same.Update(next())
++	check(t, newer, 2, true, work, true)
++}
++func TestLateReplay(t *testing.T) {
++	m := clock(8)
++	m, next := m.Update(m.Init()())
++	earlier := next()
++	m, next = m.Update(earlier)
++	m, next = m.Update(next())
++	same, work := m.Update(earlier)
++	check(t, same, 5, true, work, false)
++	later, work := same.Update(next())
++	check(t, later, 4, true, work, true)
++}
++func TestPrematureAlarm(t *testing.T) {
++	m := clock(3)
++	m, next := m.Update(m.Init()())
++	event := next()
++	m, next = m.Update(event)
++	same, extra := m.Update(event)
++	check(t, same, 1, true, extra, false)
++	done, alarm := same.Update(next())
++	check(t, done, 0, false, alarm, true)
++	assertAlarm(t, done, alarm)
++}
++func TestExpiredStart(t *testing.T) {
++	m := clock(1)
++	done, _ := m.Update(m.Init()())
++	if done.Start() != nil {
++		t.Fatal("expired timer issued a start command")
++	}
++}
++func TestOtherTimer(t *testing.T) {
++	a, b := clock(3), clock(4)
++	for _, event := range []tea.Msg{a.Init()(), a.Stop()()} {
++		same, work := b.Update(event)
++		check(t, same, 4, true, work, false)
++	}
++}
++func TestResumeProgress(t *testing.T) {
++	m := clock(4)
++	m, _ = m.Update(m.Init()())
++	m, _ = m.Update(m.Stop()())
++	m, next := m.Update(m.Toggle()())
++	check(t, m, 3, true, next, true)
++	m, next = m.Update(next())
++	check(t, m, 2, true, next, true)
++}
++func assertAlarm(t *testing.T, m timer.Model, cmd tea.Cmd) {
++	t.Helper()
++	alarms := 0
++	var visit func(tea.Msg)
++	visit = func(msg tea.Msg) {
++		switch x := msg.(type) {
++		case tea.BatchMsg:
++			for _, c := range x {
++				visit(c())
++			}
++		case timer.TimeoutMsg:
++			if x.ID != m.ID() {
++				t.Fatal("wrong timer")
++			}
++			alarms++
++		case timer.TickMsg:
++			same, next := m.Update(x)
++			check(t, same, 0, false, next, false)
++		default:
++			t.Fatalf("unexpected message %T", msg)
++		}
++	}
++	visit(cmd())
++	if alarms != 1 {
++		t.Fatalf("got %d timeout notifications", alarms)
++	}
++}
++func TestAlarm(t *testing.T) {
++	m := clock(2)
++	m, next := m.Update(m.Init()())
++	check(t, m, 1, true, next, true)
++	last := next()
++	m, alarm := m.Update(last)
++	check(t, m, 0, false, alarm, true)
++	assertAlarm(t, m, alarm)
++	m, work := m.Update(last)
++	check(t, m, 0, false, work, false)
++}
++func TestPausedInput(t *testing.T) {
++	m := clock(6)
++	m, next := m.Update(m.Init()())
++	m, _ = m.Update(m.Stop()())
++	m, work := m.Update(next())
++	check(t, m, 5, false, work, false)
++}

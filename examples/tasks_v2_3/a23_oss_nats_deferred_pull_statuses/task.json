@@ -1,0 +1,67 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a23_oss_nats_deferred_pull_statuses",
+  "origin_date": "2026-11-24",
+  "family": "oss_nats_deferred_pull_statuses",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "e3ebd6dc3af0710ef24a486adfe12ce9f98ef67b",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "nats-io/nats-server",
+    "upstream_pr": 8935,
+    "upstream_title": "[FIXED] Deferred pull statuses lost on a shared reply subject",
+    "upstream_url": "https://github.com/nats-io/nats-server/pull/8935",
+    "merged_at": "2026-11-24T15:50:28Z",
+    "base_commit": "c09451583a3c029581e07c261aec87f08070b016",
+    "pr_head_commit": "fb1ae0f0448b10e0e941a0b87b3af23a14ba00b4",
+    "merge_commit": "44f6fc4d1f5aa6d11854fbfe12927dbf3878e363",
+    "merge_first_parent": "abd525da7678ed112821d79a6a041d57d661edd2",
+    "license": "Apache-2.0",
+    "license_path": "LICENSE",
+    "production_files": [
+      "server/consumer.go",
+      "server/jetstream_cluster.go"
+    ],
+    "freeze_recipe": "Parentless commit from the complete upstream PR-base tree plus unmodified go mod vendor output (Go 1.26.11). The reference patch contains the two production hunks from the PR; upstream tests are kept at base in the frozen tree."
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "server/slbprobe/slb_deferred_pull_statuses_test.go::TestSLBSharedCompletionAndTimeout",
+      "server/slbprobe/slb_deferred_pull_statuses_test.go::TestSLBSharedDuplicateCompletion",
+      "server/slbprobe/slb_deferred_pull_statuses_test.go::TestSLBSharedCompletionAndByteLimit"
+    ],
+    "p2p_tests": [
+      "server/slbprobe/slb_deferred_pull_statuses_test.go::TestSLBSeparateInboxes",
+      "server/slbprobe/slb_deferred_pull_statuses_test.go::TestSLBReuseAfterDrain",
+      "server/slbprobe/slb_deferred_pull_statuses_test.go::TestSLBNoWaitOnEmptyStream"
+    ],
+    "test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-timeout=36s"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 55.0,
+      "max_wall_seconds": 115.0
+    }
+  }
+}

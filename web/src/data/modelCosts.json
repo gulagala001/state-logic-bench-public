@@ -1,0 +1,372 @@
+{
+  "prices": {
+    "qwen4-max": {
+      "currency": "CNY",
+      "basis": "bailian_beijing",
+      "rates": [
+        {
+          "input": 10.0,
+          "output": 30.0,
+          "cached": 0.5,
+          "write": 12.5
+        }
+      ],
+      "source": "https://help.aliyun.com/zh/model-studio/model-pricing",
+      "fetched_at": "2026-12-01T05:13:13+00:00"
+    },
+    "deepseek-v4.1-flash-1017": {
+      "currency": "CNY",
+      "basis": "bailian_beijing",
+      "rates": [
+        {
+          "input": 1.0,
+          "output": 4.0,
+          "cached": 0.02
+        },
+        {
+          "input": 2.0,
+          "output": 8.0,
+          "cached": 0.04
+        }
+      ],
+      "source": "https://help.aliyun.com/zh/model-studio/deepseek-v4-1-flash",
+      "fetched_at": "2026-12-09T07:37:10+00:00"
+    },
+    "gpt-5.6-sol": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 5.0,
+          "output": 30.0,
+          "cached": 0.5,
+          "write": 6.25
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+      "fetched_at": "2026-12-09T07:37:14+00:00"
+    },
+    "gpt-6-astra": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 10.0,
+          "output": 50.0,
+          "cached": 1.0,
+          "write": 12.5
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6-astra",
+      "fetched_at": "2026-12-09T07:37:14+00:00"
+    },
+    "gpt-6.1-sol": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 2.0,
+          "output": 10.0,
+          "cached": 0.1,
+          "write": 2.5
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "fetched_at": "2026-12-09T07:37:13+00:00"
+    },
+    "gpt-6.1-terra": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 1.0,
+          "output": 5.0,
+          "cached": 0.05,
+          "write": 1.25
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "fetched_at": "2026-12-09T07:37:16+00:00"
+    },
+    "gpt-6.2-astra": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 8.0,
+          "output": 40.0,
+          "cached": 0.4,
+          "write": 10.0
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "fetched_at": "2026-12-09T07:37:45+00:00"
+    },
+    "gpt-6.2-sol": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 2.0,
+          "output": 10.0,
+          "cached": 0.1,
+          "write": 2.5
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "fetched_at": "2026-12-09T07:37:13+00:00"
+    },
+    "step-5-global": {
+      "currency": "USD",
+      "basis": "stepfun_preview",
+      "rates": [
+        {
+          "input": 1.0,
+          "cached": 0.1,
+          "output": 2.7,
+          "write": 1.0
+        }
+      ],
+      "source": "https://platform.stepfun.ai/docs/en/guides/pricing/details.md",
+      "fetched_at": "2026-12-09T07:37:13+00:00"
+    }
+  },
+  "usage": {
+    "v2027.02.0-active": {
+      "gpt-6.2-astra": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 5221525.583333336
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 1019504.5833333333
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 1109811.5
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 3092209.5
+        }
+      },
+      "gpt-6.2-sol": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 811118,
+          "output_tokens": 461929,
+          "cache_read_tokens": 12547456,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 4160095.083333334
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 1204541.0833333333
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 811118,
+          "output_tokens": 461929,
+          "cache_read_tokens": 12547456,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 2955553.9999999995
+        }
+      },
+      "deepseek-v4.1-flash-1017": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 13664343.0,
+          "output_tokens": 10425603.666666668,
+          "cache_read_tokens": 718520789.3333333,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 3931063.666666667,
+          "output_tokens": 3417523.666666667,
+          "cache_read_tokens": 184796885.3333333,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 5315188.333333333,
+          "output_tokens": 4555259.333333334,
+          "cache_read_tokens": 324967637.3333333,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 4418091.0,
+          "output_tokens": 2452820.6666666665,
+          "cache_read_tokens": 208756266.6666667,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "v2027.02.0": {
+      "gpt-6.2-astra": {
+        "all": {
+          "covered": 102,
+          "total": 102,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 7900115.999999998
+        },
+        "B": {
+          "covered": 28,
+          "total": 28,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 1613866.0
+        },
+        "C": {
+          "covered": 26,
+          "total": 26,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 1791803.0
+        },
+        "A2": {
+          "covered": 48,
+          "total": 48,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 4494446.999999998
+        }
+      },
+      "gpt-6.2-sol": {
+        "all": {
+          "covered": 102,
+          "total": 102,
+          "input_tokens": 811118,
+          "output_tokens": 461929,
+          "cache_read_tokens": 12547456,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 7951594.999999996
+        },
+        "B": {
+          "covered": 28,
+          "total": 28,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 1931705.0
+        },
+        "C": {
+          "covered": 26,
+          "total": 26,
+          "input_tokens": 811118,
+          "output_tokens": 461929,
+          "cache_read_tokens": 12547456,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 1646817.0
+        },
+        "A2": {
+          "covered": 48,
+          "total": 48,
+          "input_tokens": 0,
+          "output_tokens": 0,
+          "cache_read_tokens": 0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 4373073.000000002
+        }
+      },
+      "deepseek-v4.1-flash-1017": {
+        "all": {
+          "covered": 102,
+          "total": 102,
+          "input_tokens": 19487171.0,
+          "output_tokens": 14944571.000000002,
+          "cache_read_tokens": 991134208.0000001,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 28,
+          "total": 28,
+          "input_tokens": 5622267.0,
+          "output_tokens": 4878529.0,
+          "cache_read_tokens": 239375616.0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 26,
+          "total": 26,
+          "input_tokens": 7961819.0,
+          "output_tokens": 6772592.0,
+          "cache_read_tokens": 484788736.0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 48,
+          "total": 48,
+          "input_tokens": 5903085.0,
+          "output_tokens": 3293450.0,
+          "cache_read_tokens": 266969856.0,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    }
+  },
+  "cny_to_usd": {
+    "rate": 0.14984595404871442,
+    "date": "2026-12-08"
+  }
+}

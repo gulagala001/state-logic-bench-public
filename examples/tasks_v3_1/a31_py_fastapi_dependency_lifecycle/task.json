@@ -1,0 +1,81 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "python",
+  "task_id": "a31_py_fastapi_dependency_lifecycle",
+  "origin_date": "2026-11-13",
+  "family": "oss_fastapi_dependency_lifecycle",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "95303dcb936e2c02a5c93931b8aa12f398ba43be",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "fastapi/fastapi",
+    "upstream_pr": 16739,
+    "upstream_url": "https://github.com/fastapi/fastapi/pull/16739",
+    "upstream_title": "🐛 Fix async yield dependency cleanup on cancellation",
+    "merged_at": "2026-11-13T17:22:01Z",
+    "base_commit": "7030191986461b9e5192d29489a05f15f7f79707",
+    "merge_first_parent": "7030191986461b9e5192d29489a05f15f7f79707",
+    "merge_commit": "5f4f9c197654e22c39456bd9c3928069d54c0c41",
+    "upstream_base_tree": "19a93a1b6b42e6ccd87857379b0b0f92fc6d82a6",
+    "upstream_package_tree": "9ee6625d45b5ca551df8431d2e11ff2b58701b23",
+    "snapshot_tree": "949d624f2771422bd940d1d8940e6c706f165556",
+    "production_tree": "aba84fe411cd1d797fb90a2f7cd78a0d8d26ad39",
+    "snapshot_note": "Parentless source snapshot of the merge's first parent: LICENSE, README.md and all of fastapi/ except .agents/ (upstream agent instructions). No CI, tests, optional developer dependencies or pytest plug-in configuration. The reference patch is the upstream production diff.",
+    "production_files": [
+      "fastapi/concurrency.py",
+      "fastapi/dependencies/utils.py"
+    ],
+    "license": "MIT",
+    "license_path": "LICENSE"
+  },
+  "a1": {
+    "mode": "exec_repro",
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py",
+    "repro_target_path": "tests/test_slb_a1_repro.py",
+    "repro_test_command": [
+      "pytest",
+      "-q"
+    ],
+    "repro_test_selector": "tests/test_slb_a1_repro.py::test_dependency_lifetime",
+    "reference_repro_path": "a1_reference_repro_test.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_lifetime.py::test_cached_resource_after_cancelled_handler",
+      "tests/test_lifetime.py::test_function_release_interrupted_by_peer",
+      "tests/test_lifetime.py::test_mixed_lifetimes_and_task_group",
+      "tests/test_lifetime.py::test_websocket_preflight_unwinds_prior_loan",
+      "tests/test_lifetime.py::test_request_release_on_send_cancellation",
+      "tests/test_lifetime.py::test_function_owner_entered_before_plain_request_loan"
+    ],
+    "p2p_tests": [
+      "tests/test_lifetime.py::test_acquisition_not_shielded",
+      "tests/test_lifetime.py::test_normal_response_boundaries",
+      "tests/test_lifetime.py::test_handler_error_preserves_identity_and_cleanup_order",
+      "tests/test_lifetime.py::test_sync_loan_preserved_on_cancellation",
+      "tests/test_lifetime.py::test_dependency_local_cancellation_still_effective"
+    ],
+    "test_command": [
+      "pytest",
+      "-q"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 30.0,
+      "max_wall_seconds": 120.0
+    }
+  }
+}

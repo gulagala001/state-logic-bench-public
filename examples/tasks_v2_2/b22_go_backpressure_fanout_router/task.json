@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "go",
+  "task_id": "b22_go_backpressure_fanout_router",
+  "origin_date": "2026-11-26",
+  "family": "go_backpressure_fanout",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "design_kernel_spec": "go_backpressure_fanout",
+  "max_wall_seconds": 90.0,
+  "private_anchor": false
+}

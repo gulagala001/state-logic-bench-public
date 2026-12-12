@@ -1,0 +1,278 @@
+{
+  "scenarios": {
+    "zero_idle_control": {
+      "base_outcome": "PING",
+      "fixed_outcome": "PING",
+      "violates_contract": false
+    },
+    "zero_fin_only": {
+      "base_outcome": "FIN",
+      "fixed_outcome": "FIN",
+      "violates_contract": false
+    },
+    "zero_no_stream_room": {
+      "base_outcome": "READY",
+      "fixed_outcome": "READY",
+      "violates_contract": false
+    },
+    "zero_unbuffered_try_write": {
+      "base_outcome": "NONE",
+      "fixed_outcome": "NONE",
+      "violates_contract": false
+    },
+    "zero_pending_repeated_pass": {
+      "base_outcome": "NONE_THEN_NONE",
+      "fixed_outcome": "CONN0_THEN_NONE",
+      "violates_contract": true
+    },
+    "both_limits_zero": {
+      "base_outcome": "STREAM0_THEN_NONE_THEN_DATA3",
+      "fixed_outcome": "STREAM0_AND_CONN0_THEN_NONE_THEN_DATA3",
+      "violates_contract": true
+    },
+    "max_data_recovery": {
+      "base_outcome": "NONE_THEN_NONE_THEN_DATA2_AND_CONN2_THEN_NONE_THEN_DATA3",
+      "fixed_outcome": "CONN0_THEN_NONE_THEN_DATA2_AND_CONN2_THEN_NONE_THEN_DATA3",
+      "violates_contract": true
+    },
+    "positive_limit_baseline": {
+      "base_outcome": "DATA2_AND_CONN2_THEN_NONE_THEN_DATA1",
+      "fixed_outcome": "DATA2_AND_CONN2_THEN_NONE_THEN_DATA1",
+      "violates_contract": false
+    },
+    "zero_after_rejection": {
+      "base_outcome": "DATA1_AND_CONN1_THEN_NONE_THEN_NONE",
+      "fixed_outcome": "DATA1_AND_CONN1_THEN_NONE_THEN_CONN0",
+      "violates_contract": true
+    }
+  },
+  "state_carriers": {
+    "aggregate_sent": [
+      "connectionFlowController.bytesSent",
+      "bytesSent",
+      "c.bytesSent"
+    ],
+    "aggregate_limit": [
+      "connectionFlowController.sendWindow",
+      "sendWindow",
+      "c.sendWindow"
+    ],
+    "last_reported_aggregate_limit": [
+      "connectionFlowController.lastBlockedAt",
+      "lastBlockedAt",
+      "c.lastBlockedAt"
+    ],
+    "runnable_streams": [
+      "framer.activeStreams",
+      "activeStreams",
+      "f.activeStreams",
+      "framer.incrementalStreams",
+      "incrementalStreams",
+      "framer.nonIncrementalStreams",
+      "nonIncrementalStreams"
+    ],
+    "parked_streams": [
+      "framer.connBlockedStreams",
+      "connBlockedStreams",
+      "f.connBlockedStreams"
+    ]
+  },
+  "affected_entrypoints": {
+    "new_connection_accounting": [
+      "newConnectionFlowController"
+    ],
+    "reset_connection_accounting": [
+      "connectionFlowController.Reset",
+      "Reset"
+    ],
+    "first_report_at_limit": [
+      "connectionFlowController.IsNewlyBlocked",
+      "IsNewlyBlocked"
+    ],
+    "assemble_stream_frames": [
+      "framer.AppendStreamFrames",
+      "AppendStreamFrames"
+    ],
+    "classify_stream_and_park": [
+      "framer.popStreamFrame",
+      "SendStream.popStreamFrame",
+      "SendStream.sendState",
+      "popStreamFrame",
+      "sendState"
+    ],
+    "react_to_max_data": [
+      "framer.UpdateSendWindow",
+      "UpdateSendWindow"
+    ]
+  },
+  "state_machine": {
+    "entity": "ConnectionSendFlowControl",
+    "required_states": [
+      "ZERO_IDLE",
+      "ZERO_READY",
+      "ZERO_CONN_WAIT_SILENT",
+      "ZERO_CONN_WAIT_NOTIFIED",
+      "ZERO_STREAM_WAIT_SILENT",
+      "ZERO_STREAM_WAIT_NOTIFIED",
+      "STREAM_WAIT_WITH_CONN_CREDIT",
+      "READY_WITH_CREDIT",
+      "POSITIVE_CONN_WAIT_NOTIFIED",
+      "IDLE_WITH_CREDIT"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "ZERO_IDLE",
+        "event": "pack_control_only",
+        "to_state": "ZERO_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_IDLE",
+        "event": "close_and_pack_fin_only",
+        "to_state": "ZERO_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_IDLE",
+        "event": "try_write_all",
+        "to_state": "ZERO_IDLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_IDLE",
+        "event": "buffer_write",
+        "to_state": "ZERO_READY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_READY",
+        "event": "pack_below_stream_minimum",
+        "to_state": "ZERO_READY",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_READY",
+        "event": "pack_with_stream_credit",
+        "to_state": "ZERO_CONN_WAIT_SILENT",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "ZERO_READY",
+        "event": "pack_with_stream_credit",
+        "to_state": "ZERO_CONN_WAIT_NOTIFIED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "ZERO_READY",
+        "event": "pack_without_stream_credit",
+        "to_state": "ZERO_STREAM_WAIT_SILENT",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "ZERO_READY",
+        "event": "pack_without_stream_credit",
+        "to_state": "ZERO_STREAM_WAIT_NOTIFIED",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "ZERO_CONN_WAIT_SILENT",
+        "event": "repeat_pack",
+        "to_state": "ZERO_CONN_WAIT_SILENT",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "ZERO_CONN_WAIT_SILENT",
+        "event": "unchanged_or_smaller_max_data",
+        "to_state": "ZERO_CONN_WAIT_SILENT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_CONN_WAIT_SILENT",
+        "event": "increasing_max_data",
+        "to_state": "READY_WITH_CREDIT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_STREAM_WAIT_SILENT",
+        "event": "increasing_max_data",
+        "to_state": "STREAM_WAIT_WITH_CONN_CREDIT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STREAM_WAIT_WITH_CONN_CREDIT",
+        "event": "increasing_max_stream_data",
+        "to_state": "READY_WITH_CREDIT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "READY_WITH_CREDIT",
+        "event": "pack_exhausting_credit",
+        "to_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "event": "repeat_pack",
+        "to_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "event": "unchanged_or_smaller_max_data",
+        "to_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "event": "increasing_max_data",
+        "to_state": "READY_WITH_CREDIT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "READY_WITH_CREDIT",
+        "event": "pack_draining_write_with_credit_left",
+        "to_state": "IDLE_WITH_CREDIT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "event": "reject_zero_rtt",
+        "to_state": "ZERO_IDLE",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "ZERO_READY",
+        "event": "pack_with_stream_credit",
+        "to_state": "ZERO_CONN_WAIT_NOTIFIED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_READY",
+        "event": "pack_without_stream_credit",
+        "to_state": "ZERO_STREAM_WAIT_NOTIFIED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_CONN_WAIT_SILENT",
+        "event": "unchanged_or_smaller_max_data",
+        "to_state": "READY_WITH_CREDIT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ZERO_STREAM_WAIT_SILENT",
+        "event": "increasing_max_data",
+        "to_state": "READY_WITH_CREDIT",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "POSITIVE_CONN_WAIT_NOTIFIED",
+        "event": "unchanged_or_smaller_max_data",
+        "to_state": "READY_WITH_CREDIT",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "first_blocked_notice_exists_at_each_limit_with_eligible_demand"
+  }
+}

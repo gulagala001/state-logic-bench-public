@@ -1,0 +1,65 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_apscheduler_wakeup_timer_rearm",
+  "origin_date": "2026-08-31",
+  "family": "oss_apscheduler_wakeup_timer_rearm",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "base_commit": "4308ec95b94069f5dbdddb6c60fb792dfc8c40a4",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "agronholm/apscheduler",
+    "upstream_repo_url": "https://github.com/agronholm/apscheduler",
+    "upstream_pr": 1132,
+    "upstream_url": "https://github.com/agronholm/apscheduler/pull/1132",
+    "upstream_pr_title": "Keep the wakeup timer rearmed if _process_jobs raises exception.",
+    "base_ref": "3.x",
+    "base_commit": "4308ec95b94069f5dbdddb6c60fb792dfc8c40a4",
+    "merge_commit": "a4cd4d7808d6c3c85bcbd3e3939b60c01098ff25",
+    "merged_at": "2026-08-31T21:30:50Z",
+    "production_paths": [
+      "src/apscheduler/schedulers/asyncio.py"
+    ],
+    "license": "MIT",
+    "license_path": "LICENSE.txt"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_wakeup_timer_rearm.py::test_recurring_job_survives_failed_update",
+      "tests/test_slb_wakeup_timer_rearm.py::test_automatic_recovery_through_repeated_store_errors",
+      "tests/test_slb_wakeup_timer_rearm.py::test_one_shot_store_failure_does_not_stall_other_jobs"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_wakeup_timer_rearm.py::test_normal_recurring_and_one_shot_jobs",
+      "tests/test_slb_wakeup_timer_rearm.py::test_due_job_lookup_error_already_recovers",
+      "tests/test_slb_wakeup_timer_rearm.py::test_paused_scheduler_runs_jobs_after_resume"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  },
+  "private_anchor": false
+}

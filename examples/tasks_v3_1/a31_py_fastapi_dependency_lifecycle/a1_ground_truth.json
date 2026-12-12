@@ -1,0 +1,64 @@
+{
+  "scenarios": {
+    "browser_aborts": {
+      "base_outcome": "UNRELEASED",
+      "fixed_outcome": "RELEASED",
+      "violates_contract": true
+    },
+    "entry_interrupted": {
+      "base_outcome": "NOT_ACQUIRED",
+      "fixed_outcome": "NOT_ACQUIRED",
+      "violates_contract": false
+    },
+    "short_lifetime": {
+      "base_outcome": "UNRELEASED",
+      "fixed_outcome": "RELEASED",
+      "violates_contract": true
+    },
+    "serial_release": {
+      "base_outcome": "RELEASED",
+      "fixed_outcome": "RELEASED",
+      "violates_contract": false
+    },
+    "channel_preflight": {
+      "base_outcome": "UNRELEASED",
+      "fixed_outcome": "RELEASED",
+      "violates_contract": true
+    },
+    "owner_shields": {
+      "base_outcome": "RELEASED",
+      "fixed_outcome": "RELEASED",
+      "violates_contract": false
+    },
+    "partial_send": {
+      "base_outcome": "FUNCTION_ONLY",
+      "fixed_outcome": "BOTH_RELEASED",
+      "violates_contract": true
+    },
+    "handler_recovers": {
+      "base_outcome": "BOTH_RELEASED",
+      "fixed_outcome": "BOTH_RELEASED",
+      "violates_contract": false
+    },
+    "late_withdrawal": {
+      "base_outcome": "FUNCTION_ONLY",
+      "fixed_outcome": "BOTH_RELEASED",
+      "violates_contract": true
+    },
+    "early_withdrawal": {
+      "base_outcome": "NEITHER_RELEASED",
+      "fixed_outcome": "BOTH_RELEASED",
+      "violates_contract": true
+    },
+    "handler_raises": {
+      "base_outcome": "BOTH_RELEASED",
+      "fixed_outcome": "BOTH_RELEASED",
+      "violates_contract": false
+    },
+    "reverse_registration": {
+      "base_outcome": "BOTH_RELEASED",
+      "fixed_outcome": "BOTH_RELEASED",
+      "violates_contract": false
+    }
+  }
+}

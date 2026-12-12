@@ -1,0 +1,205 @@
+diff --git a/slb_test_urllib3_stream_decoder_eof.py b/slb_test_urllib3_stream_decoder_eof.py
+new file mode 100644
+index 0000000..2e6739c
+--- /dev/null
++++ b/slb_test_urllib3_stream_decoder_eof.py
+@@ -0,0 +1,199 @@
++"""Read complete bodies from public HTTPResponse APIs without a network."""
++
++import gzip
++import sys
++import zlib
++from functools import partial
++from http.client import HTTPResponse as WireResponse
++from io import BytesIO
++from itertools import islice
++from types import ModuleType
++
++import pytest
++
++try:
++    from urllib3.response import HTTPResponse
++except ModuleNotFoundError as exc:
++    if exc.name != "urllib3._version":
++        raise
++    # The pinned source tree omits this wheel-generated packaging metadata.
++    # Leave all urllib3 response code and its dependencies unmodified.
++    version = ModuleType("urllib3._version")
++    version.__version__ = "0+slb"
++    sys.modules[version.__name__] = version
++    from urllib3.response import HTTPResponse
++
++
++BODY = b"abc" * 2000
++SMALL_CHUNK_BODY = b"abc" * 1000
++CHUNK_SIZES = (16, 32, 64, 128)
++READ_METHODS = ("read", "stream")
++
++
++class InMemorySocket:
++    def __init__(self, wire):
++        self.wire = wire
++
++    def makefile(self, mode):
++        assert mode == "rb"
++        return BytesIO(self.wire)
++
++
++def make_response(encoded, encoding=None):
++    headers = {"Content-Length": str(len(encoded))}
++    if encoding is not None:
++        headers["Content-Encoding"] = encoding
++    wire = b"HTTP/1.1 200 OK\r\n" + b"".join(
++        f"{name}: {value}\r\n".encode("ascii") for name, value in headers.items()
++    ) + b"\r\n" + encoded
++    # The real stdlib reader closes its input when Content-Length is exhausted,
++    # just as it would for a response received from a server.
++    body = WireResponse(InMemorySocket(wire))
++    body.begin()
++    return HTTPResponse(body, headers=headers, preload_content=False)
++
++
++def raw_deflate(body):
++    compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
++    return compressor.compress(body) + compressor.flush()
++
++
++def gzip_encode(body):
++    return gzip.compress(body, mtime=0)
++
++
++ENCODERS = (
++    pytest.param(gzip_encode, "gzip", id="gzip"),
++    pytest.param(zlib.compress, "deflate", id="zlib"),
++    pytest.param(raw_deflate, "deflate", id="raw-deflate"),
++)
++
++
++def assert_incremental_body(response, method, size, expected, *, decode_content=True):
++    consume = partial(getattr(response, method), size, decode_content=decode_content)
++    chunks = consume() if method == "stream" else iter(consume, b"")
++    # At most len(expected) non-empty chunks are possible, even if each is one byte.
++    received = list(islice(chunks, len(expected) + 1))
++    assert all(0 < len(chunk) <= size for chunk in received)
++    actual = b"".join(received)
++    actual_size, expected_size = len(actual), len(expected)
++    assert actual_size == expected_size, (
++        f"{method}({size}) returned {actual_size} of {expected_size} expected bytes"
++    )
++    assert actual == expected
++    if method != "stream":
++        assert consume() == b""
++
++
++@pytest.mark.parametrize("method", READ_METHODS)
++def test_raw_deflate_64_byte_reads(method):
++    with make_response(raw_deflate(BODY), "deflate") as response:
++        assert_incremental_body(response, method, 64, BODY)
++
++
++@pytest.mark.parametrize("method", READ_METHODS)
++def test_stacked_raw_deflate_in_gzip(method):
++    body = b"abc" * 10
++    encoded = gzip_encode(raw_deflate(body))
++    with make_response(encoded, "deflate, gzip") as response:
++        assert_incremental_body(response, method, 1, body)
++
++
++@pytest.mark.parametrize("size", CHUNK_SIZES)
++@pytest.mark.parametrize("method", READ_METHODS)
++def test_small_chunk_sizes_preserve_tail(method, size):
++    with make_response(raw_deflate(SMALL_CHUNK_BODY), "deflate") as response:
++        assert_incremental_body(response, method, size, SMALL_CHUNK_BODY)
++
++
++@pytest.mark.parametrize("size", CHUNK_SIZES)
++def test_stream_after_read1_preserves_tail(size):
++    with make_response(raw_deflate(SMALL_CHUNK_BODY), "deflate") as response:
++        first = response.read1(size)
++        assert 0 < len(first) <= size
++        assert first == SMALL_CHUNK_BODY[: len(first)]
++        assert_incremental_body(
++            response, "stream", size, SMALL_CHUNK_BODY[len(first) :]
++        )
++
++
++def test_full_read_after_partial_deflate_read():
++    with make_response(raw_deflate(BODY), "deflate") as response:
++        # Stop the first read near the end so a full read must finish decoding.
++        prefix_size = (len(BODY) // 64) * 64
++        assert response.read(prefix_size) == BODY[:prefix_size]
++        assert response.read() == BODY[prefix_size:]
++        assert response.read() == b""
++
++
++@pytest.mark.parametrize(
++    "args",
++    (
++        pytest.param((), id="omitted"),
++        pytest.param((None,), id="none"),
++        pytest.param((-1,), id="negative-one"),
++    ),
++)
++@pytest.mark.parametrize(
++    "encode,encoding", (pytest.param(bytes, None, id="plain"), *ENCODERS)
++)
++def test_repeated_full_read_keeps_cached_body(args, encode, encoding):
++    with make_response(encode(BODY), encoding) as response:
++        assert response.read(*args, cache_content=True) == BODY
++        assert response.data == BODY
++        for _ in range(2):
++            assert response.read(*args, cache_content=True) == b""
++            assert response.data == BODY
++
++
++@pytest.mark.parametrize("size", CHUNK_SIZES)
++def test_read1_preserves_body(size):
++    with make_response(raw_deflate(SMALL_CHUNK_BODY), "deflate") as response:
++        assert_incremental_body(response, "read1", size, SMALL_CHUNK_BODY)
++
++
++@pytest.mark.parametrize("encode,encoding", ENCODERS)
++def test_full_read_decodes_compressed_body(encode, encoding):
++    with make_response(encode(BODY), encoding) as response:
++        assert response.read() == BODY
++        assert response.read() == b""
++
++
++@pytest.mark.parametrize("method", READ_METHODS)
++@pytest.mark.parametrize(
++    "encode,encoding",
++    (
++        pytest.param(bytes, "deflate", id="zero-wire-deflate"),
++        pytest.param(bytes, "gzip", id="zero-wire-gzip"),
++        *ENCODERS,
++    ),
++)
++def test_empty_encoded_body_reaches_eof(method, encode, encoding):
++    with make_response(encode(b""), encoding) as response:
++        assert_incremental_body(response, method, 64, b"")
++
++
++@pytest.mark.parametrize("encode,encoding", ENCODERS)
++def test_read_zero_does_not_consume_body(encode, encoding):
++    with make_response(encode(BODY), encoding) as response:
++        assert response.read(0) == b""
++        assert response.read() == BODY
++
++
++@pytest.mark.parametrize("method", READ_METHODS)
++def test_decoding_bypass_returns_wire_bytes(method):
++    encoded = raw_deflate(BODY)
++    with make_response(encoded, "deflate") as response:
++        assert_incremental_body(response, method, 7, encoded, decode_content=False)
++
++
++@pytest.mark.parametrize("method", READ_METHODS)
++def test_plain_body_can_be_read_incrementally(method):
++    with make_response(BODY) as response:
++        assert_incremental_body(response, method, 64, BODY)
++
++
++def test_full_read_decodes_stacked_deflate():
++    encoded = zlib.compress(raw_deflate(BODY))
++    with make_response(encoded, "deflate, deflate") as response:
++        assert response.read() == BODY

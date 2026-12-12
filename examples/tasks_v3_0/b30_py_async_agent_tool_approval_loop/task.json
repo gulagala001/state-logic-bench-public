@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "python",
+  "task_id": "b30_py_async_agent_tool_approval_loop",
+  "origin_date": "2026-12-09",
+  "family": "async_agent_tool_approval_loop",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "v3_py_async_agent_loop",
+  "max_wall_seconds": 45.0,
+  "private_anchor": false
+}

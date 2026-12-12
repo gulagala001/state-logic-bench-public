@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "rust",
+  "task_id": "b22_rs_incremental_artifact_graph",
+  "origin_date": "2026-11-26",
+  "family": "rs_incremental_artifact_graph",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "design_kernel_spec": "rs_incremental_artifact_graph",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

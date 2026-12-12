@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "modern_inline",
+        "legacy_inline",
+        "one_slot_inline",
+        "pending_boundary",
+        "deferred_retry",
+        "normal_ack",
+        "concurrent_cleanup",
+        "timeout_only"
+      ],
+      "properties": {
+        "modern_inline": {
+          "$ref": "#/$defs/prediction"
+        },
+        "legacy_inline": {
+          "$ref": "#/$defs/prediction"
+        },
+        "one_slot_inline": {
+          "$ref": "#/$defs/prediction"
+        },
+        "pending_boundary": {
+          "$ref": "#/$defs/prediction"
+        },
+        "deferred_retry": {
+          "$ref": "#/$defs/prediction"
+        },
+        "normal_ack": {
+          "$ref": "#/$defs/prediction"
+        },
+        "concurrent_cleanup": {
+          "$ref": "#/$defs/prediction"
+        },
+        "timeout_only": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "jetstream/slb_a1_repro_test.go"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "TIMEOUT_RETRY_BLOCKED",
+            "TIMEOUT_RETRY_ACKED",
+            "LIMIT_THEN_SEND_AFTER_RELEASE",
+            "LIMIT_THEN_SEND_DURING_HANDLER",
+            "ACK_COMPLETE_NO_ERROR",
+            "ACK_AND_CLOSED_THEN_ACK",
+            "TIMEOUT_COMPLETE_THEN_ACK",
+            "TIMEOUT_RETRY_REJECTED",
+            "ACK_THEN_TIMEOUT_ERROR",
+            "LIMIT_THEN_NO_SEND",
+            "TIMEOUT_STILL_PENDING",
+            "BOTH_CLOSED_THEN_ACK"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

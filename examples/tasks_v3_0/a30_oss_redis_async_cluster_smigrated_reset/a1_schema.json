@@ -1,0 +1,98 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_keeps_slots",
+        "bystander_reads_finish",
+        "late_copy_on_bystander",
+        "start_without_finish",
+        "finish_seen_elsewhere",
+        "close_during_migration",
+        "xread_after_retirement",
+        "xread_after_partial_move",
+        "get_after_retirement"
+      ],
+      "properties": {
+        "source_keeps_slots": {
+          "$ref": "#/$defs/prediction"
+        },
+        "bystander_reads_finish": {
+          "$ref": "#/$defs/prediction"
+        },
+        "late_copy_on_bystander": {
+          "$ref": "#/$defs/prediction"
+        },
+        "start_without_finish": {
+          "$ref": "#/$defs/prediction"
+        },
+        "finish_seen_elsewhere": {
+          "$ref": "#/$defs/prediction"
+        },
+        "close_during_migration": {
+          "$ref": "#/$defs/prediction"
+        },
+        "xread_after_retirement": {
+          "$ref": "#/$defs/prediction"
+        },
+        "xread_after_partial_move": {
+          "$ref": "#/$defs/prediction"
+        },
+        "get_after_retirement": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "tests/test_slb_a1_repro.py"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "CONFIGURED_TIMEOUT",
+            "MAINTENANCE_TIMEOUT",
+            "READ_OK",
+            "READ_FAILED_RETIRED_ENDPOINT"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

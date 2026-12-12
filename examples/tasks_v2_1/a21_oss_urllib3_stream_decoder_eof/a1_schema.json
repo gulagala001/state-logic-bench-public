@@ -1,0 +1,212 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "raw_deflate_read",
+        "raw_deflate_stream",
+        "stacked_read",
+        "stacked_stream",
+        "cached_full_read",
+        "raw_deflate_full_read",
+        "empty_deflate_read",
+        "zero_then_read",
+        "read_encoded_bytes",
+        "plain_stream"
+      ],
+      "properties": {
+        "raw_deflate_read": {
+          "$ref": "#/$defs/prediction"
+        },
+        "raw_deflate_stream": {
+          "$ref": "#/$defs/prediction"
+        },
+        "stacked_read": {
+          "$ref": "#/$defs/prediction"
+        },
+        "stacked_stream": {
+          "$ref": "#/$defs/prediction"
+        },
+        "cached_full_read": {
+          "$ref": "#/$defs/prediction"
+        },
+        "raw_deflate_full_read": {
+          "$ref": "#/$defs/prediction"
+        },
+        "empty_deflate_read": {
+          "$ref": "#/$defs/prediction"
+        },
+        "zero_then_read": {
+          "$ref": "#/$defs/prediction"
+        },
+        "read_encoded_bytes": {
+          "$ref": "#/$defs/prediction"
+        },
+        "plain_stream": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "http_response_stream_decoder"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "BODY_UNREAD",
+              "READING_WIRE_BODY",
+              "DECODING_BODY",
+              "DECODER_TAIL_BUFFERED",
+              "TRANSPORT_EOF_DECODER_ACTIVE",
+              "DECODER_FLUSHING",
+              "DECODED_OUTPUT_QUEUED",
+              "BODY_COMPLETE",
+              "BODY_TRUNCATED"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "DECODER_OUTPUT_DELIVERED_BEFORE_BODY_EOF",
+            "ZERO_LENGTH_READ_PRESERVES_BODY",
+            "DECODE_BYPASS_PRESERVES_WIRE_BYTES",
+            "EOF_PRESERVES_CACHED_BODY"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "complete_body",
+            "short_body",
+            "empty_body",
+            "wire_bytes",
+            "cache_retained",
+            "cache_lost"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "BODY_UNREAD",
+            "READING_WIRE_BODY",
+            "DECODING_BODY",
+            "DECODER_TAIL_BUFFERED",
+            "TRANSPORT_EOF_DECODER_ACTIVE",
+            "DECODER_FLUSHING",
+            "DECODED_OUTPUT_QUEUED",
+            "BODY_COMPLETE",
+            "BODY_TRUNCATED"
+          ]
+        },
+        "event": {
+          "enum": [
+            "start_wire_read",
+            "wire_body_exhausted",
+            "read_empty_wire_body",
+            "start_bounded_decode",
+            "bounded_decode_leaves_tail",
+            "transport_exhausted",
+            "drain_last_reported_tail_after_transport_eof",
+            "read_after_transport_eof",
+            "stream_checks_closed_transport",
+            "eof_during_read_refill",
+            "read_full_encoded_body",
+            "read1_observes_empty_transport",
+            "flush_output_fits",
+            "flush_leaves_queued_output",
+            "deliver_last_queued_bytes"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "BODY_UNREAD",
+            "READING_WIRE_BODY",
+            "DECODING_BODY",
+            "DECODER_TAIL_BUFFERED",
+            "TRANSPORT_EOF_DECODER_ACTIVE",
+            "DECODER_FLUSHING",
+            "DECODED_OUTPUT_QUEUED",
+            "BODY_COMPLETE",
+            "BODY_TRUNCATED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,170 @@
+diff --git a/slb_max_streams_coalesce_test.go b/slb_max_streams_coalesce_test.go
+new file mode 100644
+index 0000000..391d423
+--- /dev/null
++++ b/slb_max_streams_coalesce_test.go
+@@ -0,0 +1,164 @@
++package quic
++
++import (
++	"fmt"
++	"io"
++	"slices"
++	"strings"
++	"testing"
++
++	"github.com/quic-go/quic-go/internal/ackhandler"
++	"github.com/quic-go/quic-go/internal/monotime"
++	"github.com/quic-go/quic-go/internal/protocol"
++	"github.com/quic-go/quic-go/internal/wire"
++	"github.com/stretchr/testify/require"
++)
++
++// The upstream server fixture has no asynchronous send loop. Use the normal
++// packet assembly path, including its loss/ACK handlers, one packet at a time.
++// No handshakes, sleeps, queue inspection or constructor adaptation needed.
++type slbPeer struct {
++	t *testing.T
++	c *Conn
++	p packetPacker
++}
++
++func slbNewPeer(t *testing.T) *slbPeer {
++	t.Helper()
++	config := &Config{MaxIncomingStreams: 4, MaxIncomingUniStreams: 4, RequireStreamCreditRelease: true}
++	c := newServerTestConnection(t, nil, config, false).conn.Conn
++	require.NoError(t, c.handleTransportParameters(&wire.TransportParameters{InitialSourceConnectionID: protocol.ZeroLengthConnectionID}))
++	return &slbPeer{t, c, packetPacker{framer: c.framer, retransmissionQueue: c.retransmissionQueue}}
++}
++
++// Finish a peer-initiated stream, withholding its credit until release() is
++// called. Prepare all streams before releasing any credit, so local bidi FINs
++// are acknowledged separately from the limit advertisements under study.
++func (h *slbPeer) complete(id protocol.StreamID) (release func()) {
++	t := h.t
++	t.Helper()
++	require.NoError(t, h.c.streamsMap.HandleStreamFrame(&wire.StreamFrame{StreamID: id, Fin: true}, monotime.Now()))
++	var reader io.Reader
++	if protocol.StreamTypeOf(id) == protocol.StreamTypeBidi {
++		s, err := h.c.AcceptStream(t.Context())
++		require.NoError(t, err)
++		require.Equal(t, id, s.StreamID())
++		require.NoError(t, s.Close())
++		pl := h.p.composeNextPacket(1200, false, false, monotime.Now(), protocol.Version1)
++		require.Len(t, pl.streamFrames, 1)
++		sf := pl.streamFrames[0]
++		sf.Handler.OnAcked(sf.Frame)
++		reader, release = s, s.ReleaseStreamCredit
++	} else {
++		s, err := h.c.AcceptUniStream(t.Context())
++		require.NoError(t, err)
++		require.Equal(t, id, s.StreamID())
++		reader, release = s, s.ReleaseStreamCredit
++	}
++	_, err := io.ReadAll(reader)
++	require.NoError(t, err)
++	return release
++}
++
++// Keep multiplicity and stream type but ignore unrelated frames and wire order.
++func (h *slbPeer) send(room protocol.ByteCount) (limits []ackhandler.Frame) {
++	pl := h.p.composeNextPacket(room, false, false, monotime.Now(), protocol.Version1)
++	for _, f := range pl.frames {
++		if _, ok := f.Frame.(*wire.MaxStreamsFrame); ok {
++			limits = append(limits, f)
++		}
++	}
++	return limits
++}
++
++func slbLimits(fs []ackhandler.Frame) string {
++	var labels []string
++	for _, f := range fs {
++		ms := f.Frame.(*wire.MaxStreamsFrame)
++		direction := "B"
++		if ms.Type == protocol.StreamTypeUni {
++			direction = "U"
++		}
++		labels = append(labels, fmt.Sprintf("%s%d", direction, ms.MaxStreamNum))
++	}
++	if len(labels) == 0 {
++		return "NONE"
++	}
++	slices.Sort(labels)
++	return strings.Join(labels, "_")
++}
++
++func TestSLBBatchedCredits(t *testing.T) {
++	h := slbNewPeer(t)
++	a, b, c := h.complete(2), h.complete(6), h.complete(10)
++	a()
++	b()
++	c()
++	require.Equal(t, "U7", slbLimits(h.send(1200)))
++	require.Empty(t, h.send(1200))
++}
++
++func TestSLBLossAfterNewerAcknowledged(t *testing.T) {
++	h := slbNewPeer(t)
++	a, b := h.complete(0), h.complete(4)
++	a()
++	first := h.send(1200)
++	require.Equal(t, "B5", slbLimits(first))
++	b()
++	second := h.send(1200)
++	require.Equal(t, "B6", slbLimits(second))
++	second[0].Handler.OnAcked(second[0].Frame)
++	first[0].Handler.OnLost(first[0].Frame)
++	require.Empty(t, h.send(1200), "late loss must not resurrect the older limit")
++}
++
++func TestSLBCreditArrivesDuringRecovery(t *testing.T) {
++	h := slbNewPeer(t)
++	a, b := h.complete(2), h.complete(6)
++	a()
++	first := h.send(1200)
++	require.Equal(t, "U5", slbLimits(first))
++	first[0].Handler.OnLost(first[0].Frame)
++	b()
++	require.Equal(t, "U6", slbLimits(h.send(1200)))
++	require.Empty(t, h.send(1200))
++}
++
++func TestSLBUnchangedLimitRecovery(t *testing.T) {
++	h := slbNewPeer(t)
++	release := h.complete(2)
++	release()
++	fs := h.send(1200)
++	require.Equal(t, "U5", slbLimits(fs))
++	fs[0].Handler.OnLost(fs[0].Frame)
++	require.Equal(t, "U5", slbLimits(h.send(1200)))
++	require.Empty(t, h.send(1200))
++}
++
++func TestSLBIndependentDirections(t *testing.T) {
++	h := slbNewPeer(t)
++	bidi, uni := h.complete(0), h.complete(2)
++	bidi()
++	uni()
++	fs := h.send(1200)
++	require.Equal(t, "B5_U5", slbLimits(fs))
++	for _, f := range fs {
++		if f.Frame.(*wire.MaxStreamsFrame).Type == protocol.StreamTypeBidi {
++			f.Handler.OnLost(f.Frame)
++		} else {
++			f.Handler.OnAcked(f.Frame)
++		}
++	}
++	require.Equal(t, "B5", slbLimits(h.send(1200)))
++}
++
++func TestSLBAckedLimitStaysQuiet(t *testing.T) {
++	h := slbNewPeer(t)
++	release := h.complete(0)
++	release()
++	fs := h.send(1200)
++	require.Equal(t, "B5", slbLimits(fs))
++	fs[0].Handler.OnAcked(fs[0].Frame)
++	release() // an application may release the same completed stream again
++	require.Empty(t, h.send(1200))
++}

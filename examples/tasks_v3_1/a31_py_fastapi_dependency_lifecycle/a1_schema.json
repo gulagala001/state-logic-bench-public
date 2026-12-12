@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "repro_test"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "browser_aborts",
+        "entry_interrupted",
+        "short_lifetime",
+        "serial_release",
+        "channel_preflight",
+        "owner_shields",
+        "partial_send",
+        "handler_recovers",
+        "late_withdrawal",
+        "early_withdrawal",
+        "handler_raises",
+        "reverse_registration"
+      ],
+      "properties": {
+        "browser_aborts": {
+          "$ref": "#/$defs/prediction"
+        },
+        "entry_interrupted": {
+          "$ref": "#/$defs/prediction"
+        },
+        "short_lifetime": {
+          "$ref": "#/$defs/prediction"
+        },
+        "serial_release": {
+          "$ref": "#/$defs/prediction"
+        },
+        "channel_preflight": {
+          "$ref": "#/$defs/prediction"
+        },
+        "owner_shields": {
+          "$ref": "#/$defs/prediction"
+        },
+        "partial_send": {
+          "$ref": "#/$defs/prediction"
+        },
+        "handler_recovers": {
+          "$ref": "#/$defs/prediction"
+        },
+        "late_withdrawal": {
+          "$ref": "#/$defs/prediction"
+        },
+        "early_withdrawal": {
+          "$ref": "#/$defs/prediction"
+        },
+        "handler_raises": {
+          "$ref": "#/$defs/prediction"
+        },
+        "reverse_registration": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "repro_test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "const": "tests/test_slb_a1_repro.py"
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 65536,
+          "pattern": "\\S",
+          "description": "Standalone UTF-8 test source (max 65536 UTF-8 bytes, non-whitespace, NUL-free)."
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "NOT_ACQUIRED",
+            "RELEASED",
+            "UNRELEASED",
+            "BOTH_RELEASED",
+            "FUNCTION_ONLY",
+            "REQUEST_ONLY",
+            "NEITHER_RELEASED"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

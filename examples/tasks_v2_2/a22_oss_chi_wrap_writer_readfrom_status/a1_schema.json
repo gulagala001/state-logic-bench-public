@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "empty_copy",
+        "empty_then_explicit",
+        "error_then_explicit",
+        "explicit_then_empty_then_write",
+        "nonempty_copy",
+        "partial_error",
+        "flush_then_empty",
+        "tee_empty_then_nonempty"
+      ],
+      "properties": {
+        "empty_copy": {
+          "$ref": "#/$defs/prediction"
+        },
+        "empty_then_explicit": {
+          "$ref": "#/$defs/prediction"
+        },
+        "error_then_explicit": {
+          "$ref": "#/$defs/prediction"
+        },
+        "explicit_then_empty_then_write": {
+          "$ref": "#/$defs/prediction"
+        },
+        "nonempty_copy": {
+          "$ref": "#/$defs/prediction"
+        },
+        "partial_error": {
+          "$ref": "#/$defs/prediction"
+        },
+        "flush_then_empty": {
+          "$ref": "#/$defs/prediction"
+        },
+        "tee_empty_then_nonempty": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "WrapResponseWriter"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "UNCOMMITTED",
+              "DEFAULT_NO_BODY",
+              "EXPLICIT_NO_BODY",
+              "DEFAULT_WITH_BODY",
+              "EXPLICIT_WITH_BODY"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "first_final_status_is_retained",
+            "zero_byte_copy_does_not_commit_final_status",
+            "copied_body_bytes_are_counted_once",
+            "empty_tee_copy_has_no_body_output"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "UNSET_ZERO",
+            "OK_200_ZERO",
+            "OK_200_TWO",
+            "ACCEPTED_202_ZERO",
+            "BAD_GATEWAY_502_ZERO",
+            "CREATED_201_TWO",
+            "UNSET_ZERO_THEN_OK_200_TWO"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "UNCOMMITTED",
+            "DEFAULT_NO_BODY",
+            "EXPLICIT_NO_BODY",
+            "DEFAULT_WITH_BODY",
+            "EXPLICIT_WITH_BODY"
+          ]
+        },
+        "event": {
+          "enum": [
+            "readfrom_empty",
+            "readfrom_initial_error",
+            "readfrom_body",
+            "readfrom_partial_error",
+            "write_explicit_header",
+            "write_body",
+            "flush",
+            "tee_readfrom_empty",
+            "tee_readfrom_body"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "UNCOMMITTED",
+            "DEFAULT_NO_BODY",
+            "EXPLICIT_NO_BODY",
+            "DEFAULT_WITH_BODY",
+            "EXPLICIT_WITH_BODY"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

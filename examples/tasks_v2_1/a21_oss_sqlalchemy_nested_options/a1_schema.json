@@ -1,0 +1,197 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "root_first",
+        "nested_first",
+        "double_nested_first",
+        "nested_first_isolation",
+        "root_first_isolation",
+        "existing_enclosing",
+        "same_savepoint_repeat",
+        "root_repeat",
+        "direct_connection",
+        "savepoint_rollback"
+      ],
+      "properties": {
+        "root_first": {
+          "$ref": "#/$defs/prediction"
+        },
+        "nested_first": {
+          "$ref": "#/$defs/prediction"
+        },
+        "double_nested_first": {
+          "$ref": "#/$defs/prediction"
+        },
+        "nested_first_isolation": {
+          "$ref": "#/$defs/prediction"
+        },
+        "root_first_isolation": {
+          "$ref": "#/$defs/prediction"
+        },
+        "existing_enclosing": {
+          "$ref": "#/$defs/prediction"
+        },
+        "same_savepoint_repeat": {
+          "$ref": "#/$defs/prediction"
+        },
+        "root_repeat": {
+          "$ref": "#/$defs/prediction"
+        },
+        "direct_connection": {
+          "$ref": "#/$defs/prediction"
+        },
+        "savepoint_rollback": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "session_bind"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "ROOT_UNBOUND",
+              "ROOT_BOUND",
+              "NESTED_UNBOUND",
+              "NESTED_UNBOUND_ENCLOSING_BOUND",
+              "NESTED_BOUND"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "SESSION_OPTIONS_APPLY_ONLY_ON_FIRST_BIND_BEFORE_ROOT_BEGIN",
+            "CLEAN_LOGICAL_SAVEPOINT_DOES_NOT_IMMEDIATELY_ACQUIRE_BIND",
+            "SAVEPOINT_ROLLBACK_PRESERVES_ENCLOSING_BIND",
+            "DIRECT_CONNECTION_CAN_CHANGE_LOGGING_TOKEN"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "CHANGED_TOKEN_TWO_EVENTS",
+            "FRESH_TOKEN_ONE_EVENT",
+            "FRESH_TOKEN_THREE_EVENTS",
+            "FRESH_TOKEN_TWO_EVENTS",
+            "ISOLATION_REJECTED_TWO_EVENTS",
+            "NONDEFAULT_ISOLATION_ONE_EVENT",
+            "OUTER_WORK_ONLY",
+            "WARN_CHANGED_TOKEN_TWO_EVENTS",
+            "WARN_ORIGINAL_TOKEN_ONE_EVENT",
+            "WARN_ORIGINAL_TOKEN_TWO_EVENTS"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "ROOT_UNBOUND",
+            "ROOT_BOUND",
+            "NESTED_UNBOUND",
+            "NESTED_UNBOUND_ENCLOSING_BOUND",
+            "NESTED_BOUND"
+          ]
+        },
+        "event": {
+          "enum": [
+            "begin_nested",
+            "request_token",
+            "request_isolation",
+            "request_connection_no_options",
+            "repeat_token_request",
+            "direct_change_token",
+            "rollback_savepoint",
+            "commit_root"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "ROOT_UNBOUND",
+            "ROOT_BOUND",
+            "NESTED_UNBOUND",
+            "NESTED_UNBOUND_ENCLOSING_BOUND",
+            "NESTED_BOUND"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

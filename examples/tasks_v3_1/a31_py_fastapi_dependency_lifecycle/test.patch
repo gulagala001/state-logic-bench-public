@@ -1,0 +1,357 @@
+diff --git a/tests/test_lifetime.py b/tests/test_lifetime.py
+new file mode 100644
+index 0000000..dc498a8
+--- /dev/null
++++ b/tests/test_lifetime.py
+@@ -0,0 +1,351 @@
++"""Drive ASGI at dependency entry, handler, response and teardown boundaries."""
++from contextvars import ContextVar
++
++import anyio
++import pytest
++from fastapi import Depends, FastAPI
++from fastapi.responses import Response
++
++
++async def call(app, transport="http", on_send=None):
++    async def receive():
++        raise AssertionError("no body needed")
++
++    async def send(message):
++        if on_send is not None:
++            await on_send(message)
++
++    await app({"type": transport, "asgi": {"version": "3.0"}, "method": "GET",
++               "path": "/", "root_path": "", "scheme": "http", "http_version": "1.1",
++               "headers": [], "query_string": b""}, receive, send)
++
++
++def test_cached_resource_after_cancelled_handler():
++    async def run():
++        app, cancel = FastAPI(), anyio.CancelScope()
++        held = []
++        state = ContextVar("state", default="free")
++
++        async def session():
++            token = state.set("lent")
++            held.append("open")
++            try:
++                yield object()
++            except anyio.get_cancelled_exc_class():
++                held.append("cancel")
++                raise
++            finally:
++                await anyio.sleep(0)
++                state.reset(token)
++                held.append("closed")
++
++        @app.get("/")
++        async def route(left=Depends(session), right=Depends(session)):
++            assert left is right and state.get() == "lent"
++            cancel.cancel()
++            await anyio.sleep(0)
++            pytest.fail("handler did not stop")
++
++        with cancel:
++            await call(app)
++        assert cancel.cancelled_caught
++        assert held == ["open", "cancel", "closed"]
++        assert state.get() == "free"
++    anyio.run(run)
++
++
++def test_function_release_interrupted_by_peer():
++    async def run():
++        app, server = FastAPI(), anyio.CancelScope()
++        started, resume = anyio.Event(), anyio.Event()
++        trace = []
++
++        async def lease():
++            try:
++                yield
++            finally:
++                trace.append("closing")
++                started.set()
++                await resume.wait()
++                await anyio.sleep(0)
++                trace.append("released")
++
++        @app.get("/", dependencies=[Depends(lease, scope="function")])
++        async def route():
++            return Response()
++
++        async def request():
++            with server:
++                await call(app)
++            trace.append("done")
++
++        async with anyio.create_task_group() as peers:
++            peers.start_soon(request)
++            await started.wait()
++            server.cancel()
++            await anyio.wait_all_tasks_blocked()
++            resume.set()
++        assert trace == ["closing", "released", "done"]
++        assert server.cancelled_caught
++    anyio.run(run)
++
++
++def test_mixed_lifetimes_and_task_group():
++    async def run():
++        app, server = FastAPI(), anyio.CancelScope()
++        events = []
++
++        async def child(ready):
++            try:
++                ready.set()
++                await anyio.sleep_forever()
++            finally:
++                events.append("child exited")
++
++        async def parent():
++            original = anyio.get_current_task().id
++            try:
++                async with anyio.create_task_group() as workers:
++                    ready = anyio.Event()
++                    workers.start_soon(child, ready)
++                    await ready.wait()
++                    try:
++                        yield
++                    finally:
++                        workers.cancel_scope.cancel()
++            finally:
++                await anyio.sleep(0)
++                assert anyio.get_current_task().id == original
++                events.append("parent released")
++
++        async def db():
++            with anyio.CancelScope():
++                try:
++                    yield
++                finally:
++                    await anyio.sleep(0)
++                    events.append("db released")
++
++        @app.get("/", dependencies=[Depends(db), Depends(parent, scope="function")])
++        async def route():
++            server.cancel()
++            await anyio.sleep(0)
++
++        with server:
++            await call(app)
++        assert server.cancelled_caught
++        assert events.count("child exited") == 1
++        assert [e for e in events if e != "child exited"] == ["parent released", "db released"]
++        assert events[-1] == "db released"
++    anyio.run(run)
++
++
++def test_websocket_preflight_unwinds_prior_loan():
++    async def run():
++        app, server = FastAPI(), anyio.CancelScope()
++        events = []
++
++        async def loan():
++            with anyio.CancelScope():
++                try:
++                    yield
++                finally:
++                    await anyio.sleep(0)
++                    events.append("returned")
++
++        async def preflight():
++            server.cancel()
++            await anyio.sleep(0)
++            pytest.fail("preflight was not interrupted")
++
++        @app.websocket("/", dependencies=[Depends(loan), Depends(preflight)])
++        async def socket():
++            pytest.fail("handler should not start")
++
++        with server:
++            await call(app, "websocket")
++        assert server.cancelled_caught
++        assert events == ["returned"]
++    anyio.run(run)
++
++
++def test_request_release_on_send_cancellation():
++    async def run():
++        app, server = FastAPI(), anyio.CancelScope()
++        trace = []
++
++        async def loan():
++            try:
++                yield
++            finally:
++                await anyio.sleep(0)
++                trace.append("returned")
++
++        @app.get("/", dependencies=[Depends(loan)])
++        async def route():
++            return Response()
++
++        async def send(message):
++            if message["type"] == "http.response.body":
++                trace.append("body")
++                server.cancel()
++                await anyio.sleep(0)
++                pytest.fail("response transmission was shielded")
++
++        with server:
++            await call(app, on_send=send)
++        assert server.cancelled_caught
++        assert trace == ["body", "returned"]
++    anyio.run(run)
++
++
++def test_function_owner_entered_before_plain_request_loan():
++    async def run():
++        app, server = FastAPI(), anyio.CancelScope()
++        trace = []
++
++        async def owner():
++            with anyio.CancelScope():
++                try:
++                    yield
++                finally:
++                    await anyio.sleep(0)
++                    trace.append("owner")
++
++        async def plain():
++            try:
++                yield
++            finally:
++                await anyio.sleep(0)
++                trace.append("plain")
++
++        @app.get("/", dependencies=[Depends(owner, scope="function"), Depends(plain)])
++        async def route():
++            server.cancel()
++            await anyio.sleep(0)
++
++        with server:
++            await call(app)
++        assert server.cancelled_caught
++        assert trace == ["owner", "plain"]
++    anyio.run(run)
++
++
++def test_acquisition_not_shielded():
++    async def run():
++        app, server = FastAPI(), anyio.CancelScope()
++        events = []
++
++        async def acquiring():
++            events.append("started")
++            server.cancel()
++            await anyio.sleep(0)
++            events.append("acquired")
++            yield
++
++        @app.get("/", dependencies=[Depends(acquiring)])
++        async def route():
++            pytest.fail("no handler after cancelled entry")
++
++        with server:
++            await call(app)
++        assert server.cancelled_caught and events == ["started"]
++    anyio.run(run)
++
++
++def test_normal_response_boundaries():
++    async def run():
++        app, events = FastAPI(), []
++
++        def resource(name):
++            async def dependency():
++                with anyio.CancelScope():
++                    events.append("enter " + name)
++                    yield
++                    await anyio.sleep(0)
++                    events.append("exit " + name)
++            return Depends(dependency, scope=name)
++
++        @app.get("/", dependencies=[resource("request"), resource("function")])
++        async def route():
++            events.append("work")
++            return Response()
++
++        async def send(message):
++            events.append(message["type"])
++
++        await call(app, on_send=send)
++        assert events == ["enter request", "enter function", "work", "exit function",
++                          "http.response.start", "http.response.body", "exit request"]
++    anyio.run(run)
++
++
++def test_handler_error_preserves_identity_and_cleanup_order():
++    async def run():
++        app, problem = FastAPI(), LookupError("not available")
++        seen = []
++
++        def loan(name):
++            async def resource():
++                try:
++                    yield
++                except LookupError as exc:
++                    assert exc is problem
++                    await anyio.sleep(0)
++                    seen.append(name)
++                    raise
++            return Depends(resource)
++
++        @app.get("/", dependencies=[loan("first"), loan("second")])
++        async def route():
++            raise problem
++
++        with pytest.raises(LookupError) as caught:
++            await call(app)
++        assert caught.value is problem
++        assert seen == ["second", "first"]
++    anyio.run(run)
++
++
++def test_sync_loan_preserved_on_cancellation():
++    async def run():
++        app, server = FastAPI(), anyio.CancelScope()
++        seen = []
++
++        def sync_loan():
++            try:
++                yield
++            finally:
++                seen.append("released")
++
++        @app.get("/", dependencies=[Depends(sync_loan)])
++        async def route():
++            server.cancel()
++            await anyio.sleep(0)
++
++        with server:
++            await call(app)
++        assert server.cancelled_caught and seen == ["released"]
++    anyio.run(run)
++
++
++def test_dependency_local_cancellation_still_effective():
++    async def run():
++        app, events = FastAPI(), []
++
++        async def resource():
++            with anyio.CancelScope() as budget:
++                yield
++                budget.cancel()
++                await anyio.sleep(0)
++                pytest.fail("the loan's own budget no longer applies")
++            assert budget.cancelled_caught
++            events.append("expired")
++
++        @app.get("/", dependencies=[Depends(resource)])
++        async def route():
++            return Response()
++
++        await call(app)
++        assert events == ["expired"]
++    anyio.run(run)

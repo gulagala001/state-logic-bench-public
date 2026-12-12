@@ -1,0 +1,70 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_websockets_sync_interrupt_close",
+  "origin_date": "2026-10-14",
+  "family": "oss_websockets_sync_interrupt_close",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "base_commit": "ec074d2c50022dd897fd49f6973fcce474ce72ff",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "python-websockets/websockets",
+    "upstream_pr": 1778,
+    "upstream_url": "https://github.com/python-websockets/websockets/pull/1778",
+    "upstream_issue": 1777,
+    "upstream_issue_url": "https://github.com/python-websockets/websockets/issues/1777",
+    "related_issue_urls": [
+      "https://github.com/python-websockets/websockets/issues/1596",
+      "https://github.com/python/cpython/issues/154224"
+    ],
+    "merge_commit": "3d79257df903487ce33f875b5c03c41f8ec70464",
+    "license": "BSD-3-Clause",
+    "fix_commit": "0f5efb7c5a7ff02368057454d9aff0c14d621515"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_sync_interrupt_close.py::test_opening_timeout_returns_without_peer_eof",
+      "tests/test_slb_sync_interrupt_close.py::test_concurrent_close_releases_receive_without_peer_reply",
+      "tests/test_slb_sync_interrupt_close.py::test_peer_close_without_tcp_eof_does_not_stall_shutdown",
+      "tests/test_slb_sync_interrupt_close.py::test_write_failure_returns_without_peer_eof"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_sync_interrupt_close.py::test_text_round_trip",
+      "tests/test_slb_sync_interrupt_close.py::test_binary_round_trip",
+      "tests/test_slb_sync_interrupt_close.py::test_ping_pong",
+      "tests/test_slb_sync_interrupt_close.py::test_clean_close_handshake",
+      "tests/test_slb_sync_interrupt_close.py::test_receive_timeout_leaves_connection_usable",
+      "tests/test_slb_sync_interrupt_close.py::test_http_rejection_on_keepalive",
+      "tests/test_slb_sync_interrupt_close.py::test_unexpected_peer_eof_is_reported"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload",
+      "--import-mode=importlib",
+      "-p",
+      "no:cacheprovider"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 30.0,
+      "max_wall_seconds": 90.0
+    }
+  }
+}

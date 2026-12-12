@@ -1,0 +1,43 @@
+# Official isolated contestant harness container for StateLogic-Bench (`official_eligible: true`).
+#
+# Built directly on top of `slb-multilang:2027` so contestants have the exact same
+# Python 3.12, Node 24, Go 1.26, and Rust stable toolchains inside a clean Linux rootfs,
+# with ZERO access to host tasks, ground-truth answers, private anchors, or user rules.
+#
+# Build:
+#   docker build -f docker/Dockerfile.multilang -t slb-multilang:2027 .
+#   docker build -f docker/Dockerfile.contestant -t slb-contestant:2027 .
+#
+# Optional CLI installation at build time:
+#   docker build --build-arg INSTALL_CODEX=1 -f docker/Dockerfile.contestant -t slb-contestant:2027 .
+#   docker build --build-arg INSTALL_CLAUDE=1 -f docker/Dockerfile.contestant -t slb-contestant:2027 .
+ARG BASE_IMAGE=slb-multilang:2027
+FROM ${BASE_IMAGE}
+
+USER 0:0
+
+ARG INSTALL_CODEX=0
+ARG INSTALL_CLAUDE=0
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git ca-certificates curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && python3 -m pip install --no-cache-dir "pyyaml>=6.0.2"
+
+RUN if [ "$INSTALL_CODEX" = "1" ]; then \
+      npm install -g --no-audit --no-fund @openai/codex; \
+    fi \
+    && if [ "$INSTALL_CLAUDE" = "1" ]; then \
+      npm install -g --no-audit --no-fund @anthropic-ai/claude-code; \
+    fi
+
+COPY examples/harnesses/ /opt/slb-harnesses/
+RUN chmod -R a+rX /opt/slb-harnesses \
+    && chmod a+rx /opt/slb-harnesses/*.py
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    HOME=/tmp \
+    TMPDIR=/tmp
+
+WORKDIR /workspace/export
+USER 65534:65534

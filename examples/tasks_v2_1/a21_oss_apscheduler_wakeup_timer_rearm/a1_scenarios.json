@@ -1,0 +1,85 @@
+{
+  "outcome_tokens": [
+    "RUNNING_ARMED",
+    "LAST_JOB_RAN_IDLE_ADD_RAN",
+    "PAUSE_RETAINS_CALLBACK_THEN_DRAINS",
+    "LOOKUP_RETRIED_AND_JOB_RAN",
+    "CALLBACK_ERROR_AND_STRANDED",
+    "RETRIED_AND_JOB_RAN",
+    "TWO_FAILURES_RETRIED_AND_JOB_RAN",
+    "ADDED_JOB_RAN_AND_ARMED",
+    "STOPPED_AND_TIMER_CANCELLED"
+  ],
+  "scenarios": [
+    {
+      "id": "future_job",
+      "description": "Start unpaused with one date job due far in the future. After the startup pass returns (well before the job is due), observe whether it has arranged a delayed callback while running."
+    },
+    {
+      "id": "last_job",
+      "description": "Start unpaused with a single already-due date job in the memory store. After it runs, check whether the scheduler is still running with no delayed callback. Then add another due date job and observe whether it runs."
+    },
+    {
+      "id": "pause_at_deadline",
+      "description": "Start unpaused with a near-future date job and another far-future job. Pause after the first pass has arranged a delayed callback but before the near-future job is due. Check whether the callback is still outstanding immediately after pausing. Give that callback time to be serviced, then resume. Observe job execution before and after resume and whether the later job has a delayed callback."
+    },
+    {
+      "id": "due_lookup_error",
+      "description": "Start paused with an already-due date job waiting, then resume. On the first processing pass the only job store raises an ordinary exception once when asked for due jobs, then becomes healthy. Observe whether the job runs without any further user call."
+    },
+    {
+      "id": "update_ack_error",
+      "description": "A recurring job has already fired. During a later timer-driven pass, the store saves the job's next run time but raises an ordinary exception instead of acknowledging the update. The store is healthy from then on. Observe whether the scheduler runs the job on a later pass without a user call, or the callback fails and the scheduler stays running without a delayed callback."
+    },
+    {
+      "id": "next_run_query_error",
+      "description": "A recurring job has already fired. During a later timer-driven pass, the store raises once when asked for the earliest next run (not when asked for due jobs). It is healthy from then on. Observe whether the scheduler reaches a later pass and runs the recurring job again without a user call, or the callback fails and the scheduler is stranded."
+    },
+    {
+      "id": "removal_ack_error",
+      "description": "A recurring job is firing on its normal schedule. A separate date job becomes due; the store removes it but raises an ordinary exception instead of acknowledging removal. The store is healthy from then on. Observe whether the recurring job runs on a later pass without a user call, or the callback fails and the scheduler is stranded."
+    },
+    {
+      "id": "two_next_run_errors",
+      "description": "After a recurring job first fires, the store will fail its next two earliest-next-run queries, then remain healthy. Observe whether the chain stops at the first failed query or survives both and reaches a later pass that executes the recurring job, with no user calls."
+    },
+    {
+      "id": "add_after_error",
+      "description": "The startup pass for a far-future date job fails once when the store is asked for the earliest next run. The store immediately becomes healthy. Add an already-due date job before any delayed retry could occur. Score only the result after that add: does the new job run and is a delayed callback pending for the original job?"
+    },
+    {
+      "id": "shutdown_while_armed",
+      "description": "Start unpaused with one far-future date job and let the startup pass arrange a delayed callback. Request shutdown and let it finish. Observe the scheduler lifecycle and whether the old delayed callback was cancelled."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "scheduler_wakeup_lifecycle",
+    "state_vocabulary": [
+      "STOPPED",
+      "PAUSED_ARMED",
+      "PAUSED_QUIET",
+      "RUNNING_IDLE",
+      "RUNNING_ARMED",
+      "PROCESSING",
+      "RUNNING_STRANDED"
+    ],
+    "event_vocabulary": [
+      "START_UNPAUSED",
+      "START_PAUSED",
+      "ARMED_WAKEUP",
+      "NEXT_RUN_FOUND",
+      "NO_NEXT_RUN",
+      "DUE_LOOKUP_FAILURE_RETURNS_DELAY",
+      "UNHANDLED_PROCESSING_ERROR",
+      "ADD_JOB_WHILE_RUNNING",
+      "PAUSE_WHILE_ARMED",
+      "RESUME",
+      "SHUTDOWN_WHILE_ARMED"
+    ],
+    "invariant_vocabulary": [
+      "NO_AUTONOMOUS_STALL_AFTER_TRANSIENT_ERROR",
+      "EVERY_RUNNING_SCHEDULER_ALWAYS_HAS_TIMER",
+      "PAUSE_PREVENTS_NEW_JOB_SUBMISSIONS"
+    ]
+  }
+}

@@ -1,0 +1,22 @@
+diff --git a/src/buf/chain.rs b/src/buf/chain.rs
+index c8bc36de96d21f1d8911fb95f6d8a2c8b5f8863e..b05fbc2661b96dc12a5ca1d9ac22659050e2d3f0 100644
+--- a/src/buf/chain.rs
++++ b/src/buf/chain.rs
+@@ -165,7 +165,16 @@ where
+     #[cfg(feature = "std")]
+     fn chunks_vectored<'a>(&'a self, dst: &mut [IoSlice<'a>]) -> usize {
+         let mut n = self.a.chunks_vectored(dst);
+-        n += self.b.chunks_vectored(&mut dst[n..]);
++        if n == dst.len() {
++            return n;
++        }
++
++        // Only add b's chunks once a's chunks cover all of a,
++        // otherwise bytes would come out of order.
++        let a_len = dst[..n].iter().map(|slice| slice.len()).sum::<usize>();
++        if a_len == self.a.remaining() {
++            n += self.b.chunks_vectored(&mut dst[n..]);
++        }
+         n
+     }
+ 

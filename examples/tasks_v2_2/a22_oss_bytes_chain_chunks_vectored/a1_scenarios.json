@@ -1,0 +1,75 @@
+{
+  "outcome_tokens": [
+    "AB_ONLY",
+    "AB_THEN_EF",
+    "AB_C_DE",
+    "AB_C_DE_GH_IJ",
+    "TRANSCRIPT_ABCDXYZ",
+    "TRANSCRIPT_ABXYZYZ",
+    "ONE_SLOT_AB_THEN_CD",
+    "ZERO_SLOTS_NO_MOVEMENT",
+    "EMPTY_FIRST_XYZ_THEN_YZ",
+    "CONTIGUOUS_VIEWS_THEN_EMPTY",
+    "SKIP_FIVE_LEAVES_YZ"
+  ],
+  "scenarios": [
+    {
+      "id": "partial_first_snapshot",
+      "description": "Chain Window(\"abcd\", 2) with \"EF\". Request three slots without advancing. Compare the reported slices with the unread stream; check the cursor length before and after."
+    },
+    {
+      "id": "nested_partial_snapshot",
+      "description": "Build ((\"ab\".chain(\"c\".chain(Window(\"def\", 2)))).chain(\"GH\")).chain(\"IJ\"). Request six slots once without advancing. Observe which slices are present across the nesting levels."
+    },
+    {
+      "id": "drain_after_writes",
+      "description": "Chain Window(\"abcd\", 2) with \"XYZ\". Repeatedly request three slots, append the reported bytes as if a writer accepted all of them, and advance by that count until remaining() is zero. Compare the complete transcript."
+    },
+    {
+      "id": "one_slot_partial_first",
+      "description": "Chain Window(\"abcd\", 2) with \"EF\". Request one slot, advance by the first view's reported byte count, then request one slot again. Observe the views and remaining counts."
+    },
+    {
+      "id": "zero_slots",
+      "description": "Chain \"abc\" with \"de\". Call chunks_vectored with an empty destination. Observe the reported count and check remaining() and chunk() again without advancing."
+    },
+    {
+      "id": "empty_first",
+      "description": "Chain Window(\"\", 2) with \"XYZ\". Request three slots, then advance by one byte and request three more slots. Observe both views and the cursor lengths."
+    },
+    {
+      "id": "contiguous_to_exact_boundary",
+      "description": "Chain \"abc\" with \"de\". Observe a three-slot view initially, after advance(1), and after advance(2) reaches the exact boundary. Advance the remaining two bytes, then query again with three slots."
+    },
+    {
+      "id": "advance_across_boundary",
+      "description": "Chain Window(\"abcd\", 2) with \"XYZ\". Without taking a view first, call advance(5), then request three slots and check remaining() and chunk()."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "chain_read_cursor",
+    "state_vocabulary": [
+      "first_unread",
+      "last_unread",
+      "exhausted"
+    ],
+    "event_vocabulary": [
+      "view_without_slots",
+      "view_full_slots",
+      "view_spare_slots_first_fully_exposed",
+      "view_spare_slots_first_partly_exposed",
+      "advance_inside_first",
+      "advance_to_first_boundary",
+      "advance_across_first_boundary",
+      "advance_to_end",
+      "view_with_slots",
+      "advance_inside_last"
+    ],
+    "invariant_vocabulary": [
+      "view_does_not_consume",
+      "vectored_bytes_are_unread_prefix",
+      "advance_consumes_children_in_order",
+      "remaining_counts_unread_bytes"
+    ]
+  }
+}

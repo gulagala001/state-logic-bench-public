@@ -1,0 +1,72 @@
+{
+  "outcome_tokens": [
+    "SAME_IN_BOTH_DIRECTIONS",
+    "DIFFERENT_IN_BOTH_DIRECTIONS",
+    "ONE_DEFERRED_RUN_THEN_VALUE",
+    "PENDING_THEN_NONE_AFTER_CLEANUP"
+  ],
+  "scenarios": [
+    {
+      "id": "context_clone",
+      "description": "On the initial poll, clone the waker supplied to the future and compare the supplied waker and its owned clone with will_wake in both directions. The future returns Pending."
+    },
+    {
+      "id": "next_context",
+      "description": "Save a clone from the first poll, which returns Pending without self-waking. The executor wakes the task once and runs it again. Compare the saved clone with the second poll context’s waker in both directions before returning a value."
+    },
+    {
+      "id": "executor_context",
+      "description": "Obtain an owned waker from the initial Runnable. Enter the first poll and compare this waker with the poll context’s waker in both directions."
+    },
+    {
+      "id": "owned_wakers",
+      "description": "During the first poll, compare the owned waker obtained from the initial Runnable with an owned clone of the poll context’s waker in both directions."
+    },
+    {
+      "id": "double_wake",
+      "description": "On the first poll, issue two wakes through the context waker and return Pending. Observe when and how many times the scheduler receives a runnable. The next poll returns a value; observe the join result."
+    },
+    {
+      "id": "cancel_parked",
+      "description": "Poll a future to Pending without issuing any wake. Start cancelling via the task handle and poll the cancellation future; then run any item sent to the scheduler and poll cancellation again. Track when the original future is dropped."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "executor_task",
+    "state_vocabulary": [
+      "queued",
+      "running",
+      "running_with_wake",
+      "parked",
+      "completed_unjoined",
+      "cancel_queued",
+      "cancel_running",
+      "closed",
+      "released"
+    ],
+    "event_vocabulary": [
+      "run_open",
+      "wake",
+      "request_cancel",
+      "discard_runnable",
+      "pending",
+      "ready_with_join_handle",
+      "ready_without_join_handle",
+      "compare_context_to_owned",
+      "compare_two_owned",
+      "detached_last_waker_drop",
+      "take_output",
+      "discard_output",
+      "poll_join",
+      "run_closed",
+      "release_terminal_storage"
+    ],
+    "invariant_vocabulary": [
+      "one_outstanding_runnable",
+      "same_task_wakers_compare_equal",
+      "closed_work_is_not_repolled",
+      "join_output_is_taken_at_most_once",
+      "references_guard_storage"
+    ]
+  }
+}

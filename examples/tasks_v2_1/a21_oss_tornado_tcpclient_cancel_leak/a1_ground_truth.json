@@ -1,0 +1,440 @@
+{
+  "scenarios": {
+    "tcp_cancel_at_completion": {
+      "base_outcome": "CANCELLED_STREAM_OPEN",
+      "fixed_outcome": "CANCELLED_STREAM_CLOSED",
+      "violates_contract": true
+    },
+    "tcp_cancel_at_completion_with_deadline": {
+      "base_outcome": "CANCELLED_STREAM_OPEN",
+      "fixed_outcome": "CANCELLED_STREAM_CLOSED",
+      "violates_contract": true
+    },
+    "tls_cancel_at_completion": {
+      "base_outcome": "CANCELLED_STREAM_OPEN",
+      "fixed_outcome": "CANCELLED_STREAM_CLOSED",
+      "violates_contract": true
+    },
+    "tls_cancel_at_completion_with_deadline": {
+      "base_outcome": "CANCELLED_STREAM_OPEN",
+      "fixed_outcome": "CANCELLED_STREAM_CLOSED",
+      "violates_contract": true
+    },
+    "tcp_cancel_before_completion": {
+      "base_outcome": "CANCELLED_STREAM_CLOSED",
+      "fixed_outcome": "CANCELLED_STREAM_CLOSED",
+      "violates_contract": false
+    },
+    "tcp_round_trip": {
+      "base_outcome": "USABLE_STREAM_RETURNED",
+      "fixed_outcome": "USABLE_STREAM_RETURNED",
+      "violates_contract": false
+    },
+    "tls_round_trip": {
+      "base_outcome": "USABLE_STREAM_RETURNED",
+      "fixed_outcome": "USABLE_STREAM_RETURNED",
+      "violates_contract": false
+    },
+    "tcp_refused": {
+      "base_outcome": "CONNECTION_REFUSED",
+      "fixed_outcome": "CONNECTION_REFUSED",
+      "violates_contract": false
+    },
+    "tcp_fallback": {
+      "base_outcome": "USABLE_STREAM_RETURNED",
+      "fixed_outcome": "USABLE_STREAM_RETURNED",
+      "violates_contract": false
+    },
+    "tls_handshake_deadline": {
+      "base_outcome": "TLS_TIMEOUT_STREAM_CLOSED",
+      "fixed_outcome": "TLS_TIMEOUT_STREAM_CLOSED",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "tcp_attempt_result": [
+      "tornado.tcpclient._Connector.future",
+      "_Connector.future",
+      "connector.future",
+      "self.future",
+      "future",
+      "connect_future",
+      "tornado._Connector.future",
+      "tornado.connector.future",
+      "tornado.self.future",
+      "tornado.tcpclient.connector.future",
+      "tornado.tcpclient.future",
+      "tornado.tcpclient.connect_future",
+      "tcpclient._Connector.future",
+      "tcpclient.connector.future",
+      "tcpclient.future",
+      "tcpclient.connect_future",
+      "src.tornado.tcpclient._Connector.future",
+      "src.tornado.tcpclient.connector.future",
+      "src.tornado.tcpclient.future",
+      "src.tornado.tcpclient.connect_future",
+      "tornado/tcpclient.py._Connector.future",
+      "tornado/tcpclient.py.connector.future",
+      "tornado/tcpclient.py.future",
+      "tornado/tcpclient.py.connect_future",
+      "tcpclient.py._Connector.future",
+      "tcpclient.py.connector.future",
+      "tcpclient.py.future",
+      "tcpclient.py.connect_future"
+    ],
+    "inflight_streams": [
+      "tornado.tcpclient._Connector.streams",
+      "_Connector.streams",
+      "connector.streams",
+      "self.streams",
+      "streams",
+      "tornado._Connector.streams",
+      "tornado.connector.streams",
+      "tornado.self.streams",
+      "tornado.tcpclient.connector.streams",
+      "tornado.tcpclient.streams",
+      "tcpclient._Connector.streams",
+      "tcpclient.connector.streams",
+      "tcpclient.streams",
+      "src.tornado.tcpclient._Connector.streams",
+      "src.tornado.tcpclient.connector.streams",
+      "src.tornado.tcpclient.streams",
+      "tornado/tcpclient.py._Connector.streams",
+      "tornado/tcpclient.py.connector.streams",
+      "tornado/tcpclient.py.streams",
+      "tcpclient.py._Connector.streams",
+      "tcpclient.py.connector.streams",
+      "tcpclient.py.streams"
+    ],
+    "tls_handshake_result": [
+      "tornado.tcpclient.TCPClient.connect.tls_future",
+      "TCPClient.connect.tls_future",
+      "tls_future",
+      "connect.tls_future",
+      "TCPClient.tls_future",
+      "tornado.TCPClient.connect.tls_future",
+      "tornado.connect.tls_future",
+      "tornado.TCPClient.tls_future",
+      "tornado.tcpclient.tls_future",
+      "tornado.tcpclient.connect.tls_future",
+      "tornado.tcpclient.TCPClient.tls_future",
+      "tcpclient.TCPClient.connect.tls_future",
+      "tcpclient.tls_future",
+      "tcpclient.connect.tls_future",
+      "tcpclient.TCPClient.tls_future",
+      "src.tornado.tcpclient.TCPClient.connect.tls_future",
+      "src.tornado.tcpclient.tls_future",
+      "src.tornado.tcpclient.connect.tls_future",
+      "src.tornado.tcpclient.TCPClient.tls_future",
+      "tornado/tcpclient.py.TCPClient.connect.tls_future",
+      "tornado/tcpclient.py.tls_future",
+      "tornado/tcpclient.py.connect.tls_future",
+      "tornado/tcpclient.py.TCPClient.tls_future",
+      "tcpclient.py.TCPClient.connect.tls_future",
+      "tcpclient.py.tls_future",
+      "tcpclient.py.connect.tls_future",
+      "tcpclient.py.TCPClient.tls_future",
+      "tornado.iostream.SSLIOStream._ssl_connect_future",
+      "SSLIOStream._ssl_connect_future",
+      "ssl_stream._ssl_connect_future",
+      "_ssl_connect_future",
+      "tornado.SSLIOStream._ssl_connect_future",
+      "tornado.ssl_stream._ssl_connect_future",
+      "tornado.iostream.ssl_stream._ssl_connect_future",
+      "tornado.iostream._ssl_connect_future",
+      "iostream.SSLIOStream._ssl_connect_future",
+      "iostream.ssl_stream._ssl_connect_future",
+      "iostream._ssl_connect_future",
+      "src.tornado.iostream.SSLIOStream._ssl_connect_future",
+      "src.tornado.iostream.ssl_stream._ssl_connect_future",
+      "src.tornado.iostream._ssl_connect_future",
+      "tornado/iostream.py.SSLIOStream._ssl_connect_future",
+      "tornado/iostream.py.ssl_stream._ssl_connect_future",
+      "tornado/iostream.py._ssl_connect_future",
+      "iostream.py.SSLIOStream._ssl_connect_future",
+      "iostream.py.ssl_stream._ssl_connect_future",
+      "iostream.py._ssl_connect_future"
+    ]
+  },
+  "affected_entrypoints": {
+    "connection_api": [
+      "tornado.tcpclient.TCPClient.connect",
+      "TCPClient.connect",
+      "client.connect",
+      "connect",
+      "tornado.TCPClient.connect",
+      "tornado.client.connect",
+      "tornado.tcpclient.client.connect",
+      "tornado.tcpclient.connect",
+      "tcpclient.TCPClient.connect",
+      "tcpclient.client.connect",
+      "tcpclient.connect",
+      "src.tornado.tcpclient.TCPClient.connect",
+      "src.tornado.tcpclient.client.connect",
+      "src.tornado.tcpclient.connect",
+      "tornado/tcpclient.py.TCPClient.connect",
+      "tornado/tcpclient.py.client.connect",
+      "tornado/tcpclient.py.connect",
+      "tcpclient.py.TCPClient.connect",
+      "tcpclient.py.client.connect",
+      "tcpclient.py.connect"
+    ],
+    "candidate_completion": [
+      "tornado.tcpclient._Connector.on_connect_done",
+      "_Connector.on_connect_done",
+      "connector.on_connect_done",
+      "on_connect_done",
+      "tornado._Connector.on_connect_done",
+      "tornado.connector.on_connect_done",
+      "tornado.tcpclient.connector.on_connect_done",
+      "tornado.tcpclient.on_connect_done",
+      "tcpclient._Connector.on_connect_done",
+      "tcpclient.connector.on_connect_done",
+      "tcpclient.on_connect_done",
+      "src.tornado.tcpclient._Connector.on_connect_done",
+      "src.tornado.tcpclient.connector.on_connect_done",
+      "src.tornado.tcpclient.on_connect_done",
+      "tornado/tcpclient.py._Connector.on_connect_done",
+      "tornado/tcpclient.py.connector.on_connect_done",
+      "tornado/tcpclient.py.on_connect_done",
+      "tcpclient.py._Connector.on_connect_done",
+      "tcpclient.py.connector.on_connect_done",
+      "tcpclient.py.on_connect_done"
+    ],
+    "pending_cancel_cleanup": [
+      "tornado.tcpclient._Connector.on_future_done",
+      "_Connector.on_future_done",
+      "connector.on_future_done",
+      "on_future_done",
+      "_Connector.close_streams",
+      "connector.close_streams",
+      "close_streams",
+      "tornado._Connector.on_future_done",
+      "tornado.connector.on_future_done",
+      "tornado._Connector.close_streams",
+      "tornado.connector.close_streams",
+      "tornado.tcpclient.connector.on_future_done",
+      "tornado.tcpclient.on_future_done",
+      "tornado.tcpclient._Connector.close_streams",
+      "tornado.tcpclient.connector.close_streams",
+      "tornado.tcpclient.close_streams",
+      "tcpclient._Connector.on_future_done",
+      "tcpclient.connector.on_future_done",
+      "tcpclient.on_future_done",
+      "tcpclient._Connector.close_streams",
+      "tcpclient.connector.close_streams",
+      "tcpclient.close_streams",
+      "src.tornado.tcpclient._Connector.on_future_done",
+      "src.tornado.tcpclient.connector.on_future_done",
+      "src.tornado.tcpclient.on_future_done",
+      "src.tornado.tcpclient._Connector.close_streams",
+      "src.tornado.tcpclient.connector.close_streams",
+      "src.tornado.tcpclient.close_streams",
+      "tornado/tcpclient.py._Connector.on_future_done",
+      "tornado/tcpclient.py.connector.on_future_done",
+      "tornado/tcpclient.py.on_future_done",
+      "tornado/tcpclient.py._Connector.close_streams",
+      "tornado/tcpclient.py.connector.close_streams",
+      "tornado/tcpclient.py.close_streams",
+      "tcpclient.py._Connector.on_future_done",
+      "tcpclient.py.connector.on_future_done",
+      "tcpclient.py.on_future_done",
+      "tcpclient.py._Connector.close_streams",
+      "tcpclient.py.connector.close_streams",
+      "tcpclient.py.close_streams"
+    ],
+    "tls_handoff": [
+      "tornado.iostream.IOStream.start_tls",
+      "IOStream.start_tls",
+      "stream.start_tls",
+      "BaseIOStream.start_tls",
+      "start_tls",
+      "tornado.IOStream.start_tls",
+      "tornado.stream.start_tls",
+      "tornado.BaseIOStream.start_tls",
+      "tornado.iostream.stream.start_tls",
+      "tornado.iostream.BaseIOStream.start_tls",
+      "tornado.iostream.start_tls",
+      "iostream.IOStream.start_tls",
+      "iostream.stream.start_tls",
+      "iostream.BaseIOStream.start_tls",
+      "iostream.start_tls",
+      "src.tornado.iostream.IOStream.start_tls",
+      "src.tornado.iostream.stream.start_tls",
+      "src.tornado.iostream.BaseIOStream.start_tls",
+      "src.tornado.iostream.start_tls",
+      "tornado/iostream.py.IOStream.start_tls",
+      "tornado/iostream.py.stream.start_tls",
+      "tornado/iostream.py.BaseIOStream.start_tls",
+      "tornado/iostream.py.start_tls",
+      "iostream.py.IOStream.start_tls",
+      "iostream.py.stream.start_tls",
+      "iostream.py.BaseIOStream.start_tls",
+      "iostream.py.start_tls"
+    ]
+  },
+  "state_machine": {
+    "entity": "tcp_connect_attempt",
+    "required_states": [
+      "not_started",
+      "resolving",
+      "tcp_pending",
+      "tcp_ready",
+      "tls_pending",
+      "tls_ready",
+      "delivered",
+      "cancelled_closed",
+      "cancelled_open",
+      "failed"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "not_started",
+        "event": "call_connect",
+        "to_state": "resolving",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "resolving",
+        "event": "resolution_succeeds",
+        "to_state": "tcp_pending",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "resolving",
+        "event": "resolution_fails",
+        "to_state": "failed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_pending",
+        "event": "address_retry",
+        "to_state": "tcp_pending",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_pending",
+        "event": "alternate_family_starts",
+        "to_state": "tcp_pending",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_pending",
+        "event": "tcp_succeeds",
+        "to_state": "tcp_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_pending",
+        "event": "address_list_exhausted",
+        "to_state": "failed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_ready",
+        "event": "begin_tls",
+        "to_state": "tls_pending",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tls_pending",
+        "event": "tls_succeeds",
+        "to_state": "tls_ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tls_pending",
+        "event": "tls_fails",
+        "to_state": "failed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_ready",
+        "event": "return_stream",
+        "to_state": "delivered",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tls_ready",
+        "event": "return_stream",
+        "to_state": "delivered",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "resolving",
+        "event": "caller_cancels",
+        "to_state": "cancelled_closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_pending",
+        "event": "caller_cancels",
+        "to_state": "cancelled_closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tls_pending",
+        "event": "caller_cancels",
+        "to_state": "cancelled_closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "resolving",
+        "event": "deadline_expires",
+        "to_state": "failed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_pending",
+        "event": "deadline_expires",
+        "to_state": "failed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tls_pending",
+        "event": "deadline_expires",
+        "to_state": "failed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_ready",
+        "event": "caller_cancels",
+        "to_state": "cancelled_open",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "tls_ready",
+        "event": "caller_cancels",
+        "to_state": "cancelled_open",
+        "status": "present_buggy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "tcp_ready",
+        "event": "caller_cancels",
+        "to_state": "cancelled_closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tcp_ready",
+        "event": "caller_cancels",
+        "to_state": "cancelled_open",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tls_ready",
+        "event": "caller_cancels",
+        "to_state": "cancelled_closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "tls_ready",
+        "event": "caller_cancels",
+        "to_state": "cancelled_open",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "no_open_stream_after_cancel_without_handoff"
+  }
+}

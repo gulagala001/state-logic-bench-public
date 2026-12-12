@@ -1,0 +1,418 @@
+diff --git a/connection.go b/connection.go
+index 84d339b..23f9744 100644
+--- a/connection.go
++++ b/connection.go
+@@ -545,6 +545,7 @@ func (c *Conn) preSetup(r *pathReceiver) {
+ 		c.ctx,
+ 		c,
+ 		c.queueControlFrame,
++		c.queueMaxStreams,
+ 		c.newFlowController,
+ 		uint64(c.config.MaxIncomingStreams),
+ 		uint64(c.config.MaxIncomingUniStreams),
+@@ -3142,6 +3143,11 @@ func (c *Conn) queueControlFrame(f wire.Frame) {
+ 	c.scheduleSending()
+ }
+ 
++func (c *Conn) queueMaxStreams(t protocol.StreamType, num protocol.StreamNum) {
++	c.framer.QueueMaxStreams(t, num)
++	c.scheduleSending()
++}
++
+ func (c *Conn) onHasConnectionData() { c.scheduleSending() }
+ 
+ func (c *Conn) onHasStreamData(id protocol.StreamID, str *SendStream) {
+diff --git a/framer.go b/framer.go
+index 9c13a4a..42fdffb 100644
+--- a/framer.go
++++ b/framer.go
+@@ -80,10 +80,16 @@ type framer struct {
+ 	// The ring buffer provides FIFO scheduling while reusing its storage.
+ 	retransmissionQueue [8]ringbuffer.RingBuffer[protocol.StreamID]
+ 
+-	controlFrameMutex          sync.Mutex
+-	controlFrames              []wire.Frame
+-	pathResponses              []*wire.PathResponseFrame
+-	connFlowController         *connectionFlowController
++	controlFrameMutex  sync.Mutex
++	controlFrames      []wire.Frame
++	pathResponses      []*wire.PathResponseFrame
++	connFlowController *connectionFlowController
++
++	maxStreamsUni        protocol.StreamNum // the latest MAX_STREAMS limit
++	maxStreamsBidi       protocol.StreamNum // the latest MAX_STREAMS limit
++	maxStreamsUniQueued  bool               // a MAX_STREAMS frame needs to be sent
++	maxStreamsBidiQueued bool               // a MAX_STREAMS frame needs to be sent
++
+ 	queuedTooManyControlFrames bool
+ }
+ 
+@@ -99,7 +105,8 @@ func newFramer(connFlowController *connectionFlowController) *framer {
+ 
+ func (f *framer) HasData() bool {
+ 	f.controlFrameMutex.Lock()
+-	hasControlFrames := len(f.streamsWithControlFrames) > 0 || len(f.controlFrames) > 0 || len(f.pathResponses) > 0
++	hasControlFrames := len(f.streamsWithControlFrames) > 0 || len(f.controlFrames) > 0 || len(f.pathResponses) > 0 ||
++		f.maxStreamsUniQueued || f.maxStreamsBidiQueued
+ 	f.controlFrameMutex.Unlock()
+ 
+ 	if hasControlFrames {
+@@ -140,6 +147,21 @@ func (f *framer) QueueControlFrame(frame wire.Frame) {
+ 	f.controlFrames = append(f.controlFrames, frame)
+ }
+ 
++// QueueMaxStreams queues a MAX_STREAMS frame, replacing a queued limit for the same stream type.
++func (f *framer) QueueMaxStreams(t protocol.StreamType, num protocol.StreamNum) {
++	f.controlFrameMutex.Lock()
++	defer f.controlFrameMutex.Unlock()
++
++	switch t {
++	case protocol.StreamTypeUni:
++		f.maxStreamsUni = num
++		f.maxStreamsUniQueued = true
++	case protocol.StreamTypeBidi:
++		f.maxStreamsBidi = num
++		f.maxStreamsBidiQueued = true
++	}
++}
++
+ // AppendStreamFrames appends STREAM frames, retransmitting lost STREAM data before sending new STREAM data.
+ // If a stream or the connection becomes blocked on flow control,
+ // the respective STREAM_DATA_BLOCKED or DATA_BLOCKED frame is appended to frames.
+@@ -287,6 +309,23 @@ func (f *framer) AppendControlFrames(
+ 		}
+ 	}
+ 
++	if f.maxStreamsUniQueued {
++		frame := &wire.MaxStreamsFrame{Type: protocol.StreamTypeUni, MaxStreamNum: f.maxStreamsUni}
++		if frameLen := frame.Length(v); length+frameLen <= maxLen {
++			frames = append(frames, ackhandler.Frame{Frame: frame, Handler: (*framerMaxStreamsHandler)(f)})
++			length += frameLen
++			f.maxStreamsUniQueued = false
++		}
++	}
++	if f.maxStreamsBidiQueued {
++		frame := &wire.MaxStreamsFrame{Type: protocol.StreamTypeBidi, MaxStreamNum: f.maxStreamsBidi}
++		if frameLen := frame.Length(v); length+frameLen <= maxLen {
++			frames = append(frames, ackhandler.Frame{Frame: frame, Handler: (*framerMaxStreamsHandler)(f)})
++			length += frameLen
++			f.maxStreamsBidiQueued = false
++		}
++	}
++
+ 	// add stream-related control frames
+ 	for id, str := range f.streamsWithControlFrames {
+ 	start:
+@@ -548,11 +587,15 @@ func (f *framer) Handle0RTTRejection() {
+ 	clear(f.retransmissionStreams)
+ 	clear(f.connBlockedStreams)
+ 	clear(f.streamsWithControlFrames)
++	f.maxStreamsUni = 0
++	f.maxStreamsBidi = 0
++	f.maxStreamsUniQueued = false
++	f.maxStreamsBidiQueued = false
+ 
+ 	var j int
+ 	for i, frame := range f.controlFrames {
+ 		switch frame.(type) {
+-		case *wire.MaxDataFrame, *wire.MaxStreamDataFrame, *wire.MaxStreamsFrame,
++		case *wire.MaxDataFrame, *wire.MaxStreamDataFrame,
+ 			*wire.DataBlockedFrame, *wire.StreamDataBlockedFrame, *wire.StreamsBlockedFrame:
+ 			continue
+ 		default:
+@@ -562,3 +605,27 @@ func (f *framer) Handle0RTTRejection() {
+ 	}
+ 	f.controlFrames = slices.Delete(f.controlFrames, j, len(f.controlFrames))
+ }
++
++type framerMaxStreamsHandler framer
++
++var _ ackhandler.FrameHandler = &framerMaxStreamsHandler{}
++
++func (f *framerMaxStreamsHandler) OnAcked(wire.Frame) {}
++
++// OnLost queues the frame again, unless it was superseded by a newer limit.
++func (f *framerMaxStreamsHandler) OnLost(frame wire.Frame) {
++	msf := frame.(*wire.MaxStreamsFrame)
++	f.controlFrameMutex.Lock()
++	defer f.controlFrameMutex.Unlock()
++
++	switch msf.Type {
++	case protocol.StreamTypeUni:
++		if msf.MaxStreamNum == f.maxStreamsUni {
++			f.maxStreamsUniQueued = true
++		}
++	case protocol.StreamTypeBidi:
++		if msf.MaxStreamNum == f.maxStreamsBidi {
++			f.maxStreamsBidiQueued = true
++		}
++	}
++}
+diff --git a/streams_map.go b/streams_map.go
+index 89b681f..06a7d38 100644
+--- a/streams_map.go
++++ b/streams_map.go
+@@ -28,6 +28,7 @@ type streamsMap struct {
+ 
+ 	sender            streamSender
+ 	queueControlFrame func(wire.Frame)
++	queueMaxStreams   func(protocol.StreamType, protocol.StreamNum)
+ 	newFlowController func(protocol.StreamID) *streamFlowController
+ 
+ 	mutex                 sync.Mutex
+@@ -43,6 +44,7 @@ func newStreamsMap(
+ 	ctx context.Context,
+ 	sender streamSender,
+ 	queueControlFrame func(wire.Frame),
++	queueMaxStreams func(protocol.StreamType, protocol.StreamNum),
+ 	newFlowController func(protocol.StreamID) *streamFlowController,
+ 	maxIncomingBidiStreams uint64,
+ 	maxIncomingUniStreams uint64,
+@@ -53,6 +55,7 @@ func newStreamsMap(
+ 		ctx:                        ctx,
+ 		perspective:                perspective,
+ 		queueControlFrame:          queueControlFrame,
++		queueMaxStreams:            queueMaxStreams,
+ 		newFlowController:          newFlowController,
+ 		maxIncomingBidiStreams:     maxIncomingBidiStreams,
+ 		maxIncomingUniStreams:      maxIncomingUniStreams,
+@@ -79,7 +82,7 @@ func (m *streamsMap) initMaps() {
+ 		},
+ 		m.maxIncomingBidiStreams,
+ 		m.requireStreamCreditRelease,
+-		m.queueControlFrame,
++		m.queueMaxStreams,
+ 		m.perspective,
+ 	)
+ 	m.outgoingUniStreams = newOutgoingStreamsMap(
+@@ -97,7 +100,7 @@ func (m *streamsMap) initMaps() {
+ 		},
+ 		m.maxIncomingUniStreams,
+ 		m.requireStreamCreditRelease,
+-		m.queueControlFrame,
++		m.queueMaxStreams,
+ 		m.perspective,
+ 	)
+ }
+diff --git a/streams_map_incoming.go b/streams_map_incoming.go
+index f9e8e77..4f2dcc1 100644
+--- a/streams_map_incoming.go
++++ b/streams_map_incoming.go
+@@ -7,7 +7,6 @@ import (
+ 
+ 	"github.com/quic-go/quic-go/internal/protocol"
+ 	"github.com/quic-go/quic-go/internal/qerr"
+-	"github.com/quic-go/quic-go/internal/wire"
+ )
+ 
+ type incomingStream interface {
+@@ -37,8 +36,8 @@ type incomingStreamsMap[T incomingStream] struct {
+ 
+ 	requireCreditRelease bool
+ 
+-	newStream        func(protocol.StreamID) T
+-	queueMaxStreamID func(*wire.MaxStreamsFrame)
++	newStream       func(protocol.StreamID) T
++	queueMaxStreams func(protocol.StreamType, protocol.StreamNum)
+ 
+ 	closeErr error
+ }
+@@ -48,7 +47,7 @@ func newIncomingStreamsMap[T incomingStream](
+ 	newStream func(protocol.StreamID) T,
+ 	maxStreams uint64,
+ 	requireCreditRelease bool,
+-	queueControlFrame func(wire.Frame),
++	queueMaxStreams func(protocol.StreamType, protocol.StreamNum),
+ 	pers protocol.Perspective,
+ ) *incomingStreamsMap[T] {
+ 	var nextStreamToAccept protocol.StreamID
+@@ -72,7 +71,7 @@ func newIncomingStreamsMap[T incomingStream](
+ 		newStream:            newStream,
+ 		nextStreamToOpen:     nextStreamToAccept,
+ 		nextStreamToAccept:   nextStreamToAccept,
+-		queueMaxStreamID:     func(f *wire.MaxStreamsFrame) { queueControlFrame(f) },
++		queueMaxStreams:      queueMaxStreams,
+ 	}
+ }
+ 
+@@ -217,10 +216,7 @@ func (m *incomingStreamsMap[T]) maybeDeleteStream(id protocol.StreamID, entry in
+ 		// never send a value larger than the maximum value for a stream number
+ 		if maxStream <= protocol.MaxStreamID {
+ 			m.maxStream = maxStream
+-			m.queueMaxStreamID(&wire.MaxStreamsFrame{
+-				Type:         m.streamType,
+-				MaxStreamNum: m.maxStream.StreamNum(),
+-			})
++			m.queueMaxStreams(m.streamType, m.maxStream.StreamNum())
+ 		}
+ 	}
+ }
+diff --git a/streams_map_incoming_test.go b/streams_map_incoming_test.go
+index 1ac8eff..c742f3a 100644
+--- a/streams_map_incoming_test.go
++++ b/streams_map_incoming_test.go
+@@ -57,7 +57,7 @@ func testStreamsMapIncomingGettingStreams(t *testing.T, perspective protocol.Per
+ 		},
+ 		maxNumStreams,
+ 		false,
+-		func(f wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		perspective,
+ 	)
+ 
+@@ -100,7 +100,7 @@ func TestStreamsMapIncomingAcceptingStreams(t *testing.T) {
+ 			func(id protocol.StreamID) *mockStream { return &mockStream{id: id} },
+ 			5,
+ 			false,
+-			func(f wire.Frame) {},
++			func(protocol.StreamType, protocol.StreamNum) {},
+ 			protocol.PerspectiveClient,
+ 		)
+ 
+@@ -174,7 +174,9 @@ func testStreamsMapIncomingDeletingStreams(t *testing.T, perspective protocol.Pe
+ 		func(id protocol.StreamID) *mockStream { return &mockStream{id: id} },
+ 		5,
+ 		false,
+-		func(f wire.Frame) { frameQueue = append(frameQueue, f) },
++		func(typ protocol.StreamType, num protocol.StreamNum) {
++			frameQueue = append(frameQueue, &wire.MaxStreamsFrame{Type: typ, MaxStreamNum: num})
++		},
+ 		perspective,
+ 	)
+ 	err := m.DeleteStream(firstStream + 1337*4)
+@@ -230,7 +232,9 @@ func testStreamsMapIncomingDeletingStreamsWithHighLimits(t *testing.T, pers prot
+ 		func(id protocol.StreamID) *mockStream { return &mockStream{id: id} },
+ 		uint64(protocol.MaxStreamCount-2),
+ 		false,
+-		func(f wire.Frame) { frameQueue = append(frameQueue, f) },
++		func(typ protocol.StreamType, num protocol.StreamNum) {
++			frameQueue = append(frameQueue, &wire.MaxStreamsFrame{Type: typ, MaxStreamNum: num})
++		},
+ 		pers,
+ 	)
+ 
+@@ -277,7 +281,9 @@ func testStreamsMapIncomingStreamCreditRelease(t *testing.T, perspective protoco
+ 		func(id protocol.StreamID) *mockStream { return &mockStream{id: id} },
+ 		3,
+ 		true,
+-		func(f wire.Frame) { frameQueue = append(frameQueue, f) },
++		func(typ protocol.StreamType, num protocol.StreamNum) {
++			frameQueue = append(frameQueue, &wire.MaxStreamsFrame{Type: typ, MaxStreamNum: num})
++		},
+ 		perspective,
+ 	)
+ 
+@@ -328,7 +334,7 @@ func TestStreamsMapIncomingClosing(t *testing.T) {
+ 			func(id protocol.StreamID) *mockStream { return &mockStream{id: id} },
+ 			5,
+ 			false,
+-			func(f wire.Frame) {},
++			func(protocol.StreamType, protocol.StreamNum) {},
+ 			protocol.PerspectiveServer,
+ 		)
+ 
+@@ -380,7 +386,7 @@ func TestStreamsMapIncomingRandomized(t *testing.T) {
+ 			func(id protocol.StreamID) *mockStream { return &mockStream{id: id} },
+ 			num,
+ 			false,
+-			func(f wire.Frame) {},
++			func(protocol.StreamType, protocol.StreamNum) {},
+ 			protocol.PerspectiveServer,
+ 		)
+ 
+diff --git a/streams_map_test.go b/streams_map_test.go
+index 9d6829d..e55d324 100644
+--- a/streams_map_test.go
++++ b/streams_map_test.go
+@@ -48,6 +48,7 @@ func testStreamsMapCreatingStreams(t *testing.T,
+ 		context.Background(),
+ 		mockSender,
+ 		func(wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		newTestStreamFlowController,
+ 		1,
+ 		1,
+@@ -123,6 +124,9 @@ func testStreamsMapDeletingStreams(t *testing.T,
+ 		context.Background(),
+ 		mockSender,
+ 		func(frame wire.Frame) { frameQueue = append(frameQueue, frame) },
++		func(typ protocol.StreamType, num protocol.StreamNum) {
++			frameQueue = append(frameQueue, &wire.MaxStreamsFrame{Type: typ, MaxStreamNum: num})
++		},
+ 		newTestStreamFlowController,
+ 		100,
+ 		100,
+@@ -219,6 +223,9 @@ func testStreamsMapStreamCreditRelease(t *testing.T,
+ 		context.Background(),
+ 		NewMockStreamSender(gomock.NewController(t)),
+ 		func(frame wire.Frame) { frameQueue = append(frameQueue, frame) },
++		func(typ protocol.StreamType, num protocol.StreamNum) {
++			frameQueue = append(frameQueue, &wire.MaxStreamsFrame{Type: typ, MaxStreamNum: num})
++		},
+ 		newTestStreamFlowController,
+ 		100,
+ 		100,
+@@ -267,6 +274,7 @@ func testStreamsMapStreamLimits(t *testing.T, perspective protocol.Perspective)
+ 		context.Background(),
+ 		mockSender,
+ 		func(frame wire.Frame) { frameQueue = append(frameQueue, frame) },
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		newTestStreamFlowController,
+ 		100,
+ 		100,
+@@ -358,6 +366,7 @@ func testStreamsMapHandleReceiveStreamFrames(t *testing.T, pers protocol.Perspec
+ 		context.Background(),
+ 		mockSender,
+ 		func(frame wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		func(id protocol.StreamID) *streamFlowController {
+ 			streamsCreated = append(streamsCreated, id)
+ 			return newTestStreamFlowController(id)
+@@ -471,6 +480,7 @@ func testStreamsMapHandleSendStreamFrames(t *testing.T, pers protocol.Perspectiv
+ 		context.Background(),
+ 		mockSender,
+ 		func(frame wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		func(id protocol.StreamID) *streamFlowController {
+ 			streamsCreated = append(streamsCreated, id)
+ 			return newTestStreamFlowController(id)
+@@ -556,6 +566,7 @@ func TestStreamsMapClosing(t *testing.T) {
+ 		context.Background(),
+ 		mockSender,
+ 		func(wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		newTestStreamFlowController,
+ 		1,
+ 		1,
+@@ -582,6 +593,7 @@ func TestStreamsMap0RTT(t *testing.T) {
+ 		context.Background(),
+ 		mockSender,
+ 		func(wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		func(id protocol.StreamID) *streamFlowController {
+ 			fc := newTestStreamFlowController(id)
+ 			fcs = append(fcs, fc)
+@@ -625,6 +637,7 @@ func TestStreamsMap0RTTResetStreamAt(t *testing.T) {
+ 				context.Background(),
+ 				mockSender,
+ 				func(wire.Frame) {},
++				func(protocol.StreamType, protocol.StreamNum) {},
+ 				func(id protocol.StreamID) *streamFlowController {
+ 					return newTestStreamFlowControllerWithSendWindow(id, 1)
+ 				},
+@@ -654,6 +667,7 @@ func TestStreamsMap0RTTRejection(t *testing.T) {
+ 		context.Background(),
+ 		mockSender,
+ 		func(wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		newTestStreamFlowController,
+ 		1,
+ 		1,
+@@ -696,6 +710,7 @@ func testStreamsMap0RTTRejectionResetStreamAt(t *testing.T, enabled bool) {
+ 		context.Background(),
+ 		mockSender,
+ 		func(wire.Frame) {},
++		func(protocol.StreamType, protocol.StreamNum) {},
+ 		func(id protocol.StreamID) *streamFlowController {
+ 			return newTestStreamFlowControllerWithSendWindow(id, 1)
+ 		},

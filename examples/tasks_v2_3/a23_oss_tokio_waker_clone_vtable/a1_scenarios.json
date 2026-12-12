@@ -1,0 +1,78 @@
+{
+  "outcome_tokens": [
+    "DIFFERENT_WAITER",
+    "SAME_WAITER",
+    "FOUR_REPLACEMENTS_BEFORE_CAP",
+    "RETAINED_ON_SECOND_POLL",
+    "DIFFERENT_WAITER_WITH_SINGLE_NOTIFICATION",
+    "SAME_WAITER_WITH_SINGLE_NOTIFICATION",
+    "TWO_POLLS_THEN_READY",
+    "CANCELLED_AFTER_DROP",
+    "EACH_RESULT_ONCE"
+  ],
+  "scenarios": [
+    {
+      "id": "initial_clone",
+      "description": "During the first poll of the root future on a current-thread runtime, clone the current context waker. Compare it and the original with will_wake in both directions before returning Ready."
+    },
+    {
+      "id": "waiter_refresh",
+      "description": "The block_on future saves its context waker on the first poll, wakes itself once, and returns Pending. On further polls a registration keeps its old waker if both will_wake comparisons return true; otherwise it stores a new clone and wakes the displaced waiter. Stop after a match or on poll five. Observe whether the waiter is retained or repeatedly replaced."
+    },
+    {
+      "id": "join_context",
+      "description": "Spawn a task in a JoinSet, register an external consumer, and let the task complete. A probe at the boundary where the set supplies a Context to its internal join handle saves a clone and compares it to the borrowed waker in both directions. It then wakes the saved clone twice by reference, obtains a fresh context for the same re-notified entry, and compares again. Check that redundant wakes do not add extra entries, that a consuming wake makes the result collectable, and that a late wake after collection does not resurrect the entry."
+    },
+    {
+      "id": "external_wake",
+      "description": "The root future saves an owned waker and returns Pending. Another thread sets its result-ready flag, wakes by reference, then wakes by value. Observe the number of polls needed for the future to return Ready."
+    },
+    {
+      "id": "join_abort",
+      "description": "Start a JoinSet task that stays Pending with a drop guard. Abort the task and await the set\u2019s next result, checking both the error and whether the guard has been dropped. Check that the set is then empty."
+    },
+    {
+      "id": "join_many",
+      "description": "Eight JoinSet futures each wait for a separate thread to mark them ready and signal them twice. Drain the set through join_next and check the full multiset of results."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "tokio_runtime_and_join_waiters",
+    "state_vocabulary": [
+      "block_context_borrowed",
+      "block_context_and_clone",
+      "block_same_target_reported_changed",
+      "block_poll_requested",
+      "block_polling",
+      "block_waiting",
+      "block_returned",
+      "join_entry_idle",
+      "join_entry_notified",
+      "join_entry_removed",
+      "join_context_borrowed",
+      "join_context_and_clone",
+      "join_same_target_reported_changed"
+    ],
+    "event_vocabulary": [
+      "clone_block_context",
+      "compare_block_context_to_clone",
+      "refresh_waiter_and_wake_displaced",
+      "take_poll_request",
+      "pending_without_wake",
+      "wake_block_target",
+      "root_returns_ready",
+      "entry_target_wake",
+      "pop_to_poll",
+      "collect_ready_result",
+      "make_entry_context",
+      "clone_entry_context",
+      "compare_entry_context_to_clone"
+    ],
+    "invariant_vocabulary": [
+      "owned_clone_recognized_as_same_live_wake_target",
+      "wake_requests_never_coalesce",
+      "join_entry_is_enqueued_only_while_idle",
+      "borrowed_waker_drop_releases_an_owned_reference"
+    ]
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a22_oss_compress_flate_closed_writer",
+  "origin_date": "2026-11-26",
+  "family": "oss_compress_flate_closed_writer",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "base_commit": "1c8882a50c53c25dbdd8dd87575d5b85890fc898",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "klauspost/compress",
+    "upstream_pr": 1359,
+    "upstream_title": "flate: preserve Close errors and guard closed Writer",
+    "upstream_url": "https://github.com/klauspost/compress/pull/1359",
+    "merged_at": "2026-11-26T15:12:32Z",
+    "base_commit": "1c8882a50c53c25dbdd8dd87575d5b85890fc898",
+    "merge_commit": "639b9d2f1a0a12de2b6c2537ae4e34b538cb059b",
+    "license": "BSD-3-Clause",
+    "license_path": "LICENSE",
+    "production_files": [
+      "flate/deflate.go"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "flate/slb_closed_writer_test.go::TestSLBTerminalCloseErrorIsSticky",
+      "flate/slb_closed_writer_test.go::TestSLBRepeatCloseAfterSuccess",
+      "flate/slb_closed_writer_test.go::TestSLBWriteAfterClose",
+      "flate/slb_closed_writer_test.go::TestSLBFlushAfterClose"
+    ],
+    "p2p_tests": [
+      "flate/slb_closed_writer_test.go::TestSLBFlushKeepsStreamOpen",
+      "flate/slb_closed_writer_test.go::TestSLBResetAfterSuccess",
+      "flate/slb_closed_writer_test.go::TestSLBResetAfterCloseError",
+      "flate/slb_closed_writer_test.go::TestSLBResetWhileOpenDiscardsInput",
+      "flate/slb_closed_writer_test.go::TestSLBBufferedCloseErrorIsSticky"
+    ],
+    "test_command": [
+      "go",
+      "test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 60.0,
+      "max_wall_seconds": 120.0
+    }
+  }
+}

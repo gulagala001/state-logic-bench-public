@@ -1,0 +1,41 @@
+{
+  "outcome_tokens": [
+    "WIRE_ORDER_PRESERVED",
+    "CONTINUE_PRECEDED_BUFFERED_BODY",
+    "NO_CONTINUE_ORDER_PRESERVED"
+  ],
+  "scenarios": [
+    {
+      "id": "queued_fixed_body_then_continue",
+      "description": "Vectored write strategy (`writev(true)`) with transport backpressure holding Response 1's fixed-length body in the write queue when pipelined Request 2 with `Expect: 100-continue` triggers automatic `100 Continue`."
+    },
+    {
+      "id": "queued_chunked_body_then_continue",
+      "description": "Vectored write strategy (`writev(true)`) with transport backpressure holding Response 1's chunked body and `0\\r\\n\\r\\n` terminator in the write queue when pipelined Request 2 triggers automatic `100 Continue`."
+    },
+    {
+      "id": "queued_large_body_then_continue",
+      "description": "Vectored write strategy (`writev(true)`) with transport backpressure holding a 4 KiB Response 1 body in the write queue when pipelined Request 2 triggers automatic `100 Continue`."
+    },
+    {
+      "id": "queued_body_with_two_pipelined_continue_requests",
+      "description": "Vectored write strategy (`writev(true)`) with Response 1's body still queued on paused transport followed by a pipelined Request 2 carrying `Expect: 100-continue` and a subsequent keep-alive Request 3 also carrying `Expect: 100-continue`."
+    },
+    {
+      "id": "single_continue_empty_queue",
+      "description": "Counterfactual control: single `Expect: 100-continue` request on a fresh `writev(true)` connection where no prior response body is queued."
+    },
+    {
+      "id": "flushed_resp1_before_continue_req2",
+      "description": "Counterfactual control: `writev(true)` connection where Response 1's body is completely flushed to transport before Request 2 with `Expect: 100-continue` arrives."
+    },
+    {
+      "id": "queued_body_then_no_expect_req2",
+      "description": "Counterfactual control: `writev(true)` connection with Response 1's body still queued on paused transport, followed by pipelined Request 2 without an `Expect: 100-continue` header."
+    },
+    {
+      "id": "flatten_strategy_queued_body_then_continue",
+      "description": "Counterfactual control: identical paused-transport pipelined `POST /first` + `POST /second (Expect: 100-continue)` sequence, but configured with flattened writes (`writev(false)`) instead of vectored queue mode."
+    }
+  ]
+}

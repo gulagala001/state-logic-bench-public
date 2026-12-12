@@ -1,0 +1,61 @@
+{
+  "outcome_tokens": [
+    "NOT_ACQUIRED",
+    "RELEASED",
+    "UNRELEASED",
+    "BOTH_RELEASED",
+    "FUNCTION_ONLY",
+    "REQUEST_ONLY",
+    "NEITHER_RELEASED"
+  ],
+  "scenarios": [
+    {
+      "id": "browser_aborts",
+      "description": "A request-scoped resource releases by awaiting an AnyIO checkpoint in its finally clause, then marking itself returned. The handler cancels the enclosing server scope and hits a checkpoint."
+    },
+    {
+      "id": "entry_interrupted",
+      "description": "Before its first yield a dependency requests server cancellation, then hits a checkpoint before it can lend a resource. No other dependency exists."
+    },
+    {
+      "id": "short_lifetime",
+      "description": "A single function-scoped loan instead of a request-scoped one. Its release awaits a checkpoint before recording the return. The endpoint cancels the server scope and hits a checkpoint."
+    },
+    {
+      "id": "serial_release",
+      "description": "A request-scoped async generator records its release synchronously in finally with no await. The handler requests server cancellation and reaches a checkpoint."
+    },
+    {
+      "id": "channel_preflight",
+      "description": "On a WebSocket route, after a request-scoped resource yields, a second dependency cancels the server scope and hits a checkpoint. The first release awaits a checkpoint before recording the return."
+    },
+    {
+      "id": "owner_shields",
+      "description": "The handler cancels the server scope and hits a checkpoint. A request-scoped dependency uses a shielded AnyIO cancel scope around its own awaited release checkpoint in finally, then records the return synchronously."
+    },
+    {
+      "id": "partial_send",
+      "description": "A request-scoped dependency yields, then a function-scoped one. Both await a checkpoint to release. The handler succeeds, but the ASGI send callback cancels the server scope and hits a checkpoint upon receiving the HTTP body."
+    },
+    {
+      "id": "handler_recovers",
+      "description": "Request- then function-scoped loans. The handler cancels only its own inner AnyIO cancel scope at a checkpoint, exits that scope normally and returns a successful result. Both releases await checkpoints."
+    },
+    {
+      "id": "late_withdrawal",
+      "description": "Request- then function-scoped loans. The endpoint and response succeed. The request-scoped loan cancels the server scope as its release starts. Both releases await checkpoints before recording returns."
+    },
+    {
+      "id": "early_withdrawal",
+      "description": "Request- then function-scoped loans. The handler succeeds. The function-scoped loan cancels the server scope as its release starts. Both releases await checkpoints before recording returns."
+    },
+    {
+      "id": "handler_raises",
+      "description": "Request- then function-scoped loans. The endpoint raises ValueError. Neither the server nor any dependency cancels. Both releases await checkpoints before recording returns."
+    },
+    {
+      "id": "reverse_registration",
+      "description": "A function-scoped loan is acquired first, then a separate request-scoped loan. HTTP succeeds, cancellation is never requested, and both releases await checkpoints."
+    }
+  ]
+}

@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "scenario_predictions",
+    "state_carriers",
+    "affected_entrypoints",
+    "reconstructed_state_machine"
+  ],
+  "properties": {
+    "scenario_predictions": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "terminal_error_then_write",
+        "repeat_clean_close",
+        "write_after_clean_close",
+        "flush_after_clean_close",
+        "flush_then_finish",
+        "drain_error_stays_sticky",
+        "reset_after_clean_close",
+        "reset_after_terminal_error"
+      ],
+      "properties": {
+        "terminal_error_then_write": {
+          "$ref": "#/$defs/prediction"
+        },
+        "repeat_clean_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "write_after_clean_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "flush_after_clean_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "flush_then_finish": {
+          "$ref": "#/$defs/prediction"
+        },
+        "drain_error_stays_sticky": {
+          "$ref": "#/$defs/prediction"
+        },
+        "reset_after_clean_close": {
+          "$ref": "#/$defs/prediction"
+        },
+        "reset_after_terminal_error": {
+          "$ref": "#/$defs/prediction"
+        }
+      }
+    },
+    "state_carriers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "affected_entrypoints": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "\\S"
+      }
+    },
+    "reconstructed_state_machine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "entity",
+        "states",
+        "transitions",
+        "broken_invariant"
+      ],
+      "properties": {
+        "entity": {
+          "const": "flate_writer"
+        },
+        "states": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "OPEN",
+              "CLOSED",
+              "ERRORED",
+              "ERRORED_UNLATCHED",
+              "RESET"
+            ]
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/transition"
+          }
+        },
+        "broken_invariant": {
+          "enum": [
+            "terminal_outcome_is_enforced_until_reset",
+            "flush_does_not_terminate_stream",
+            "reset_starts_an_independent_stream",
+            "successful_close_finishes_the_deflate_stream"
+          ]
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_outcome",
+        "violates_contract"
+      ],
+      "properties": {
+        "observed_outcome": {
+          "enum": [
+            "CLOSES_RETURN_SINK_ERROR_WRITE_ACCEPTS",
+            "CLOSES_AND_WRITE_RETURN_SINK_ERROR",
+            "REPEAT_CLOSE_PANICS",
+            "REPEAT_CLOSE_SUCCEEDS",
+            "CLOSED_WRITE_ACCEPTS",
+            "CLOSED_WRITE_REJECTS",
+            "CLOSED_FLUSH_PANICS",
+            "CLOSED_FLUSH_REJECTS",
+            "FLUSH_PREFIX_AND_COMPLETE_STREAM",
+            "DRAIN_ERROR_STAYS_STICKY",
+            "RESET_AFTER_CLOSE_STARTS_FRESH_STREAM",
+            "RESET_AFTER_ERROR_STARTS_FRESH_STREAM"
+          ]
+        },
+        "violates_contract": {
+          "type": "boolean"
+        }
+      }
+    },
+    "transition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from_state",
+        "event",
+        "to_state",
+        "status"
+      ],
+      "properties": {
+        "from_state": {
+          "enum": [
+            "OPEN",
+            "CLOSED",
+            "ERRORED",
+            "ERRORED_UNLATCHED",
+            "RESET"
+          ]
+        },
+        "event": {
+          "enum": [
+            "write_small",
+            "flush_healthy_sink",
+            "close_healthy_sink",
+            "close_error_draining_input",
+            "close_error_emitting_end",
+            "close_again",
+            "flush_again",
+            "reset_new_sink"
+          ]
+        },
+        "to_state": {
+          "enum": [
+            "OPEN",
+            "CLOSED",
+            "ERRORED",
+            "ERRORED_UNLATCHED",
+            "RESET"
+          ]
+        },
+        "status": {
+          "enum": [
+            "present_healthy",
+            "present_buggy",
+            "missing_recovery"
+          ]
+        }
+      }
+    }
+  }
+}

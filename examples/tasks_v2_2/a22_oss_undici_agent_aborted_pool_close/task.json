@@ -1,0 +1,65 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "javascript",
+  "task_id": "a22_oss_undici_agent_aborted_pool_close",
+  "origin_date": "2026-11-20",
+  "family": "oss_undici_agent_aborted_pool_close",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "02c4f8c6e39787fba79cdc7d1912be63ddace0ed",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "nodejs/undici",
+    "upstream_pr": 6211,
+    "upstream_title": "fix(agent): close unused pool after aborted request",
+    "upstream_url": "https://github.com/nodejs/undici/pull/6211",
+    "merged_at": "2026-11-20T07:05:26Z",
+    "upstream_issue": 6204,
+    "upstream_issue_url": "https://github.com/nodejs/undici/issues/6204",
+    "base_commit": "02c4f8c6e39787fba79cdc7d1912be63ddace0ed",
+    "merge_commit": "700fa4ff44c2b64bf634cf624eaa1347c32762d3",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "lib/dispatcher/agent.js"
+    ]
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "test/slb_agent_aborted_pool.test.js::agent_closes_idle_pool_after_body_cancel",
+      "test/slb_agent_aborted_pool.test.js::agent_does_not_retain_origins_after_repeated_response_aborts",
+      "test/slb_agent_aborted_pool.test.js::agent_cleans_up_only_the_canceled_origin"
+    ],
+    "p2p_tests": [
+      "test/slb_agent_aborted_pool.test.js::agent_keeps_pool_open_after_full_body_consumption",
+      "test/slb_agent_aborted_pool.test.js::agent_preserves_concurrent_active_request_during_cancellation",
+      "test/slb_agent_aborted_pool.test.js::agent_preserves_queued_request_without_client_destroyed_error",
+      "test/slb_agent_aborted_pool.test.js::agent_close_closes_every_captured_pool",
+      "test/slb_agent_aborted_pool.test.js::agent_reuses_factory_pool_for_existing_origin"
+    ],
+    "test_command": [
+      "node",
+      "--test"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 15.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

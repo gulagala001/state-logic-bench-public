@@ -1,0 +1,400 @@
+{
+  "schema_version": "0.1",
+  "view": "public",
+  "snapshot_version": "v2027.01.0-delta",
+  "created_date": "2026-11-26",
+  "parent_version": null,
+  "parent_snapshot_sha256": null,
+  "revision_notes": "",
+  "snapshot_sha256": "3fccb284084956a7f9fb90d9fc5fcb38e13b249e7d7144b0313a9c4354e4499e",
+  "active_count": 32,
+  "private_anchor_count": 0,
+  "by_track": {
+    "A1": 8,
+    "A2": 8,
+    "B": 8,
+    "C": 8
+  },
+  "by_quadrant": {
+    "business_collab_server": 2,
+    "client_interaction": 8,
+    "distributed_physical_control": 2,
+    "network_protocol_io": 2,
+    "system_tools_lang": 18
+  },
+  "family_tier_distribution": {
+    "family_count": 24,
+    "family_tier_counts": {
+      "tier_1": 0,
+      "tier_2": 0,
+      "tier_3": 24
+    },
+    "family_tier_ratios": {
+      "tier_1": 0.0,
+      "tier_2": 0.0,
+      "tier_3": 1.0
+    }
+  },
+  "entries": [
+    {
+      "task_id": "a22_oss_async_task_waker_vtable_identity",
+      "track": "A1",
+      "family": "oss_async_task_waker_vtable_identity",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-14",
+      "content_sha256": "85360c7e0587c574624604f02f7cc7ec743fb7306f318704192e38822fd9bd93",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_bytes_chain_chunks_vectored",
+      "track": "A1",
+      "family": "oss_bytes_chain_chunks_vectored",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-17",
+      "content_sha256": "6782e0c0f4ff8dffa72d316cddf4dfa88b24f639b8e55261666ab303266c3718",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_chi_wrap_writer_readfrom_status",
+      "track": "A1",
+      "family": "oss_chi_wrap_writer_readfrom_status",
+      "tier": 3,
+      "quadrant": "network_protocol_io",
+      "origin_date": "2026-10-18",
+      "content_sha256": "ef668712f9b27ee73dc0f218df544683450dc80eb3f858c0c832bdb90aac25bc",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_compress_flate_closed_writer",
+      "track": "A1",
+      "family": "oss_compress_flate_closed_writer",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "48bae6584abe8a5121631ec8617e53df77f2c8abe737b918dd75e637a55aac04",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_compress_zstd_close_pending",
+      "track": "A1",
+      "family": "oss_compress_zstd_close_pending",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "768fbb1de5c26e45c49753566e65fd4808238051f100952d1da05df75712d7f7",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_undici_agent_aborted_pool_close",
+      "track": "A1",
+      "family": "oss_undici_agent_aborted_pool_close",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-20",
+      "content_sha256": "b8a975b406f985788e930484c9b00115cbac1bb1505ed2a8c82d7fdcbff44852",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_undici_cache_batch_rollback",
+      "track": "A1",
+      "family": "oss_undici_cache_batch_rollback",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-11-23",
+      "content_sha256": "5b5223babfa2b314570e3918a4dca5e3f669aa4024073f06dfb0a2401c1db5b0",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_ws_redirect_error_close",
+      "track": "A1",
+      "family": "oss_ws_redirect_error_close",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-13",
+      "content_sha256": "9ba4c284ee202eed254e763487a4b92a09e86cfc3577449fd974c61ae80b4223",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_async_task_waker_vtable_identity",
+      "track": "A2",
+      "family": "oss_async_task_waker_vtable_identity",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-14",
+      "content_sha256": "85360c7e0587c574624604f02f7cc7ec743fb7306f318704192e38822fd9bd93",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_bytes_chain_chunks_vectored",
+      "track": "A2",
+      "family": "oss_bytes_chain_chunks_vectored",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-17",
+      "content_sha256": "6782e0c0f4ff8dffa72d316cddf4dfa88b24f639b8e55261666ab303266c3718",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_chi_wrap_writer_readfrom_status",
+      "track": "A2",
+      "family": "oss_chi_wrap_writer_readfrom_status",
+      "tier": 3,
+      "quadrant": "network_protocol_io",
+      "origin_date": "2026-10-18",
+      "content_sha256": "ef668712f9b27ee73dc0f218df544683450dc80eb3f858c0c832bdb90aac25bc",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_compress_flate_closed_writer",
+      "track": "A2",
+      "family": "oss_compress_flate_closed_writer",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "48bae6584abe8a5121631ec8617e53df77f2c8abe737b918dd75e637a55aac04",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_compress_zstd_close_pending",
+      "track": "A2",
+      "family": "oss_compress_zstd_close_pending",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "768fbb1de5c26e45c49753566e65fd4808238051f100952d1da05df75712d7f7",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_undici_agent_aborted_pool_close",
+      "track": "A2",
+      "family": "oss_undici_agent_aborted_pool_close",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-11-20",
+      "content_sha256": "b8a975b406f985788e930484c9b00115cbac1bb1505ed2a8c82d7fdcbff44852",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_undici_cache_batch_rollback",
+      "track": "A2",
+      "family": "oss_undici_cache_batch_rollback",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-11-23",
+      "content_sha256": "5b5223babfa2b314570e3918a4dca5e3f669aa4024073f06dfb0a2401c1db5b0",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a22_oss_ws_redirect_error_close",
+      "track": "A2",
+      "family": "oss_ws_redirect_error_close",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-13",
+      "content_sha256": "9ba4c284ee202eed254e763487a4b92a09e86cfc3577449fd974c61ae80b4223",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "b22_go_backpressure_fanout_router",
+      "track": "B",
+      "family": "go_backpressure_fanout",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "48e9e1771169a84bd8fdd412e42ed3683908d549be890b76317d9b2885d1ab6e",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b22_go_graceful_worker_drain_controller",
+      "track": "B",
+      "family": "go_graceful_worker_drain",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "a6031234c198a9eb6bed48bba05a9abce2b70fa588536fa1223f8e33b3d1af78",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b22_go_partition_lease_rebalance_arbiter",
+      "track": "B",
+      "family": "go_partition_lease_rebalance",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "aeffd0bc8eb07d7e9aa5cac6e04a8d2f638a9435636635719c82c1149d318bd4",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b22_rs_incremental_artifact_graph",
+      "track": "B",
+      "family": "rs_incremental_artifact_graph",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "927714fd3e6188a19bd2be52dfda8d94e24db50dbf5d83e4e9a70fe4cdfe6c56",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b22_rs_segmented_log_compactor",
+      "track": "B",
+      "family": "rs_segmented_log_compactor",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "0d1482b253eab0cad6fa458c82c8723a37de0798530c6a665e47ab5cd04b1234",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b22_ts_collab_undo_sync_engine",
+      "track": "B",
+      "family": "ts_collab_undo_sync",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-26",
+      "content_sha256": "563583d7acd132bba63fa18011111d7baac251918bb50ed4ced44e908ab158ba",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b22_ts_multitab_auth_session_coordinator",
+      "track": "B",
+      "family": "ts_multitab_auth_session_coordinator",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-26",
+      "content_sha256": "c2bbff7152a00d8eda413df18a507036d425db09c4bd96c27a2820c4c9e83f0c",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b22_ts_streaming_agent_ui_turn_arbiter",
+      "track": "B",
+      "family": "ts_streaming_agent_ui_turn_arbiter",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-26",
+      "content_sha256": "745cb5f58f1a140488851a2a41bcd22dd52a8e491d1ec616a22b1d2549706f9c",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "c22_go_dir_mirror_sync_daemon",
+      "track": "C",
+      "family": "dir_mirror_sync_daemon",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "74362d76a3eccee72e5b2cb49e1296882f9c1a4b3010dfaaaf849272e2001f44",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c22_go_fenced_cron_supervisor",
+      "track": "C",
+      "family": "fenced_cron_supervisor",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "0a888753b77f4d0bce7878b9dca1aec0d84b9abab3e4600400d7f815ef06d10e",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c22_go_wal_kv_compactor_cli",
+      "track": "C",
+      "family": "wal_kv_compactor_cli",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "5868a2a27ff95c0dd2b336bff9b984e8084b0f89edc797a73c646d9ec0a984a9",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c22_rs_content_snapshot_cli",
+      "track": "C",
+      "family": "content_snapshot_cli",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "85da0f73a031ea4a57f9bbb6e35321f2f86e52db2104ef1f9b97c0d577b692cf",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c22_rs_transactional_file_patcher",
+      "track": "C",
+      "family": "transactional_file_patcher",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-26",
+      "content_sha256": "112d2643864bc0f18c6c0633c925bb5ff65c54e81b0f64949c64fb2aed194750",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c22_ts_form_draft_autosave_broker",
+      "track": "C",
+      "family": "form_draft_autosave_broker",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-26",
+      "content_sha256": "38843e615c73045cec8e6c5ff9e3d4bd70290395e6833ecb762298ed308de169",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c22_ts_live_presence_channel_hub",
+      "track": "C",
+      "family": "live_presence_channel_hub",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-26",
+      "content_sha256": "5348ce8328b4df33b2c95963e7a4bb76699a340ebc8648a6c3216f785b786dc6",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c22_ts_offline_notes_sync_cli",
+      "track": "C",
+      "family": "offline_notes_sync_cli",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-11-26",
+      "content_sha256": "8f122b39c108e4e4cf8e36208de4bd6e212b3093a17b33c5f338e4f32eef4bc3",
+      "is_private_anchor": false,
+      "retired": false
+    }
+  ]
+}

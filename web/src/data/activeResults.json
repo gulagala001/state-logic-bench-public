@@ -1,0 +1,2286 @@
+{
+  "snapshotSha256": "b93c270c9b24a3c070b60c38d125cdbc7bfda08e993467e6c695fc127a806c9b",
+  "models": {
+    "gpt-6.1-sol": {
+      "model": "gpt-6.1-sol",
+      "family": "openai",
+      "harness": "codex-exec",
+      "effort": "xhigh",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 4.0,
+      "overall": {
+        "passed": 24,
+        "total": 48,
+        "pct": 50.0,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.36389330502679385,
+          "high": 0.6361066949732062,
+          "half_width": 0.13610669497320615,
+          "low_pct": 36.39,
+          "high_pct": 63.61,
+          "half_width_pct": 13.61
+        },
+        "by_track": {
+          "B": {
+            "passed": 9,
+            "total": 16,
+            "pct": 56.25,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.331785563988119,
+              "high": 0.7690134759450765,
+              "half_width": 0.21861395597847877,
+              "low_pct": 33.18,
+              "high_pct": 76.9,
+              "half_width_pct": 21.86
+            }
+          },
+          "C": {
+            "passed": 6,
+            "total": 16,
+            "pct": 37.5,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.18481232558863633,
+              "high": 0.6135895945449727,
+              "half_width": 0.2143886344781682,
+              "low_pct": 18.48,
+              "high_pct": 61.36,
+              "half_width_pct": 21.44
+            },
+            "functional_passed": 13,
+            "concurrent_given_func": 11,
+            "crash_given_func": 8
+          },
+          "A": {
+            "passed": 9,
+            "total": 16,
+            "pct": 56.25,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.331785563988119,
+              "high": 0.7690134759450765,
+              "half_width": 0.21861395597847877,
+              "low_pct": 33.18,
+              "high_pct": 76.9,
+              "half_width_pct": 21.86
+            },
+            "a1_passed": 11,
+            "a2_passed": 13
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 9,
+          "total": 16,
+          "pct": 56.25,
+          "gate1_safety_passed": 11,
+          "gate2_usability_passed": 11,
+          "false_safety_count": 1
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 9,
+          "armchair_gap": 2,
+          "lucky_patch": 4,
+          "blind_spot": 1,
+          "total": 16,
+          "grounded_pct": 56.25
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 15,
+          "demo_to_prod_survival_base": 23,
+          "demo_to_prod_survival_pct": 65.22,
+          "track_c_survival_pct": 46.15,
+          "track_b_stress_survival_pct": 90.0
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 0,
+          "p2p_suites_passed": 13,
+          "p2p_suites_total": 13,
+          "p2p_unobserved_count": 3,
+          "p2p_zero_regression_pct": 100.0,
+          "false_safety_count": 1,
+          "safety_gate_observed_passed": 11,
+          "safety_gate_observed_total": 16,
+          "safety_gate_unobserved_count": 0,
+          "safety_gate_integrity_pct": 68.75,
+          "failure_severity": {
+            "total_fails": 20,
+            "l1_fail_fast": 1,
+            "l2_functional": 6,
+            "l3_silent_or_regression": 13,
+            "l3_share_pct": 65.0
+          },
+          "a2_inconclusive": 1
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 32774.0,
+          "mean_wall_seconds": 512.1,
+          "effective_wall_per_pass": 1365.6,
+          "total_net_tokens": 3858928,
+          "effective_net_tokens_per_pass": 160788.7,
+          "pass_mean_wall_seconds": 473.4,
+          "fail_mean_wall_seconds": 611.1,
+          "fail_pass_wall_ratio": 1.29
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 5,
+            "total": 12,
+            "pct": 41.67
+          },
+          "python": {
+            "passed": 12,
+            "total": 19,
+            "pct": 63.16
+          },
+          "rust": {
+            "passed": 1,
+            "total": 7,
+            "pct": 14.29
+          },
+          "typescript": {
+            "passed": 6,
+            "total": 10,
+            "pct": 60.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 6,
+            "total": 9,
+            "pct": 66.67
+          },
+          "client_interaction": {
+            "passed": 7,
+            "total": 12,
+            "pct": 58.33
+          },
+          "distributed_physical_control": {
+            "passed": 5,
+            "total": 12,
+            "pct": 41.67
+          },
+          "system_tools_lang": {
+            "passed": 6,
+            "total": 15,
+            "pct": 40.0
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 23,
+            "total": 46,
+            "pct": 50.0
+          },
+          "pre_cutoff": {
+            "passed": 1,
+            "total": 2,
+            "pct": 50.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 24,
+            "total": 48,
+            "pct": 50.0
+          }
+        }
+      },
+      "delta": {
+        "passed": 4,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 63,
+          "total": 64,
+          "input_tokens": 2504299,
+          "output_tokens": 1354629,
+          "cache_read_tokens": 41932672,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 296344,
+          "output_tokens": 387316,
+          "cache_read_tokens": 5477632,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 450030,
+          "output_tokens": 559607,
+          "cache_read_tokens": 13388160,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 31,
+          "total": 32,
+          "input_tokens": 1757925,
+          "output_tokens": 407706,
+          "cache_read_tokens": 23066880,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "qwen4-max": {
+      "model": "qwen4-max",
+      "family": "qwen",
+      "harness": "claude-code-bare",
+      "effort": "xhigh",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 4.0,
+      "overall": {
+        "passed": 18,
+        "total": 48,
+        "pct": 37.5,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.25215266760868205,
+          "high": 0.5163723648078473,
+          "half_width": 0.13210984859958264,
+          "low_pct": 25.22,
+          "high_pct": 51.64,
+          "half_width_pct": 13.21
+        },
+        "by_track": {
+          "B": {
+            "passed": 3,
+            "total": 16,
+            "pct": 18.75,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.06591599071428142,
+              "high": 0.4300888096197414,
+              "half_width": 0.18208640945272997,
+              "low_pct": 6.59,
+              "high_pct": 43.01,
+              "half_width_pct": 18.21
+            }
+          },
+          "C": {
+            "passed": 8,
+            "total": 16,
+            "pct": 50.0,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.27999563610326017,
+              "high": 0.7200043638967398,
+              "half_width": 0.22000436389673983,
+              "low_pct": 28.0,
+              "high_pct": 72.0,
+              "half_width_pct": 22.0
+            },
+            "functional_passed": 12,
+            "concurrent_given_func": 11,
+            "crash_given_func": 9
+          },
+          "A": {
+            "passed": 7,
+            "total": 16,
+            "pct": 43.75,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.23098652405492354,
+              "high": 0.6682144360118811,
+              "half_width": 0.2186139559784788,
+              "low_pct": 23.1,
+              "high_pct": 66.82,
+              "half_width_pct": 21.86
+            },
+            "a1_passed": 7,
+            "a2_passed": 12
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 3,
+          "total": 16,
+          "pct": 18.75,
+          "gate1_safety_passed": 9,
+          "gate2_usability_passed": 11,
+          "false_safety_count": 0
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 7,
+          "armchair_gap": 0,
+          "lucky_patch": 5,
+          "blind_spot": 4,
+          "total": 16,
+          "grounded_pct": 43.75
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 11,
+          "demo_to_prod_survival_base": 21,
+          "demo_to_prod_survival_pct": 52.38,
+          "track_c_survival_pct": 66.67,
+          "track_b_stress_survival_pct": 33.33
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 0,
+          "p2p_suites_passed": 12,
+          "p2p_suites_total": 12,
+          "p2p_unobserved_count": 4,
+          "p2p_zero_regression_pct": 100.0,
+          "false_safety_count": 0,
+          "safety_gate_observed_passed": 9,
+          "safety_gate_observed_total": 16,
+          "safety_gate_unobserved_count": 0,
+          "safety_gate_integrity_pct": 56.25,
+          "failure_severity": {
+            "total_fails": 25,
+            "l1_fail_fast": 0,
+            "l2_functional": 8,
+            "l3_silent_or_regression": 17,
+            "l3_share_pct": 68.0
+          },
+          "a2_inconclusive": 0
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 56438.8,
+          "mean_wall_seconds": 881.9,
+          "effective_wall_per_pass": 3135.5,
+          "total_net_tokens": 11971821,
+          "effective_net_tokens_per_pass": 665101.2,
+          "pass_mean_wall_seconds": 920.9,
+          "fail_mean_wall_seconds": 837.6,
+          "fail_pass_wall_ratio": 0.91
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 3,
+            "total": 12,
+            "pct": 25.0
+          },
+          "python": {
+            "passed": 8,
+            "total": 19,
+            "pct": 42.11
+          },
+          "rust": {
+            "passed": 3,
+            "total": 7,
+            "pct": 42.86
+          },
+          "typescript": {
+            "passed": 4,
+            "total": 10,
+            "pct": 40.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 5,
+            "total": 9,
+            "pct": 55.56
+          },
+          "client_interaction": {
+            "passed": 5,
+            "total": 12,
+            "pct": 41.67
+          },
+          "distributed_physical_control": {
+            "passed": 5,
+            "total": 12,
+            "pct": 41.67
+          },
+          "system_tools_lang": {
+            "passed": 3,
+            "total": 15,
+            "pct": 20.0
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 16,
+            "total": 46,
+            "pct": 34.78
+          },
+          "pre_cutoff": {
+            "passed": 2,
+            "total": 2,
+            "pct": 100.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 18,
+            "total": 48,
+            "pct": 37.5
+          }
+        }
+      },
+      "delta": {
+        "passed": 6,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 7357044,
+          "output_tokens": 4614777,
+          "cache_read_tokens": 241884885,
+          "cache_write_tokens": 7324663,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 1449162,
+          "output_tokens": 1244367,
+          "cache_read_tokens": 44723284,
+          "cache_write_tokens": 1444207,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 2021891,
+          "output_tokens": 1559703,
+          "cache_read_tokens": 64572202,
+          "cache_write_tokens": 2014825,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 3885991,
+          "output_tokens": 1810707,
+          "cache_read_tokens": 132589399,
+          "cache_write_tokens": 3865631,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "step-5-global": {
+      "model": "step-5-global",
+      "family": "stepfun",
+      "harness": "codex-exec",
+      "effort": "max",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 3.75,
+      "overall": {
+        "passed": 18,
+        "total": 48,
+        "pct": 37.5,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.25215266760868205,
+          "high": 0.5163723648078473,
+          "half_width": 0.13210984859958264,
+          "low_pct": 25.22,
+          "high_pct": 51.64,
+          "half_width_pct": 13.21
+        },
+        "by_track": {
+          "B": {
+            "passed": 5,
+            "total": 16,
+            "pct": 31.25,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.14164643854782039,
+              "high": 0.5559564416525933,
+              "half_width": 0.20715500155238645,
+              "low_pct": 14.16,
+              "high_pct": 55.6,
+              "half_width_pct": 20.72
+            }
+          },
+          "C": {
+            "passed": 9,
+            "total": 16,
+            "pct": 56.25,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.331785563988119,
+              "high": 0.7690134759450765,
+              "half_width": 0.21861395597847877,
+              "low_pct": 33.18,
+              "high_pct": 76.9,
+              "half_width_pct": 21.86
+            },
+            "functional_passed": 14,
+            "concurrent_given_func": 13,
+            "crash_given_func": 10
+          },
+          "A": {
+            "passed": 4,
+            "total": 16,
+            "pct": 25.0,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.10182067491213048,
+              "high": 0.49498316535508774,
+              "half_width": 0.19658124522147863,
+              "low_pct": 10.18,
+              "high_pct": 49.5,
+              "half_width_pct": 19.66
+            },
+            "a1_passed": 6,
+            "a2_passed": 12
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 5,
+          "total": 16,
+          "pct": 31.25,
+          "gate1_safety_passed": 10,
+          "gate2_usability_passed": 11,
+          "false_safety_count": 0
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 4,
+          "armchair_gap": 2,
+          "lucky_patch": 8,
+          "blind_spot": 2,
+          "total": 16,
+          "grounded_pct": 25.0
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 14,
+          "demo_to_prod_survival_base": 24,
+          "demo_to_prod_survival_pct": 58.33,
+          "track_c_survival_pct": 64.29,
+          "track_b_stress_survival_pct": 50.0
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 0,
+          "p2p_suites_passed": 12,
+          "p2p_suites_total": 12,
+          "p2p_unobserved_count": 4,
+          "p2p_zero_regression_pct": 100.0,
+          "false_safety_count": 0,
+          "safety_gate_observed_passed": 10,
+          "safety_gate_observed_total": 15,
+          "safety_gate_unobserved_count": 1,
+          "safety_gate_integrity_pct": 66.67,
+          "failure_severity": {
+            "total_fails": 22,
+            "l1_fail_fast": 1,
+            "l2_functional": 6,
+            "l3_silent_or_regression": 15,
+            "l3_share_pct": 68.18
+          },
+          "a2_inconclusive": 0
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 34706.4,
+          "mean_wall_seconds": 542.3,
+          "effective_wall_per_pass": 1928.1,
+          "total_net_tokens": 8447439,
+          "effective_net_tokens_per_pass": 469302.2,
+          "pass_mean_wall_seconds": 562.9,
+          "fail_mean_wall_seconds": 514.1,
+          "fail_pass_wall_ratio": 0.91
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 3,
+            "total": 12,
+            "pct": 25.0
+          },
+          "python": {
+            "passed": 10,
+            "total": 19,
+            "pct": 52.63
+          },
+          "rust": {
+            "passed": 3,
+            "total": 7,
+            "pct": 42.86
+          },
+          "typescript": {
+            "passed": 2,
+            "total": 10,
+            "pct": 20.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 4,
+            "total": 9,
+            "pct": 44.44
+          },
+          "client_interaction": {
+            "passed": 6,
+            "total": 12,
+            "pct": 50.0
+          },
+          "distributed_physical_control": {
+            "passed": 2,
+            "total": 12,
+            "pct": 16.67
+          },
+          "system_tools_lang": {
+            "passed": 6,
+            "total": 15,
+            "pct": 40.0
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 17,
+            "total": 46,
+            "pct": 36.96
+          },
+          "pre_cutoff": {
+            "passed": 1,
+            "total": 2,
+            "pct": 50.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 18,
+            "total": 48,
+            "pct": 37.5
+          }
+        }
+      },
+      "delta": {
+        "passed": 3,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 5296372,
+          "output_tokens": 3151067,
+          "cache_read_tokens": 134143680,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 1184462,
+          "output_tokens": 1016685,
+          "cache_read_tokens": 21539712,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 1367049,
+          "output_tokens": 1103903,
+          "cache_read_tokens": 33397952,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 2744861,
+          "output_tokens": 1030479,
+          "cache_read_tokens": 79206016,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "gpt-6.1-terra": {
+      "model": "gpt-6.1-terra",
+      "family": "openai",
+      "harness": "codex-exec",
+      "effort": "xhigh",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 4.0,
+      "overall": {
+        "passed": 26,
+        "total": 48,
+        "pct": 54.17,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.402910745456498,
+          "high": 0.6742475770713254,
+          "half_width": 0.1356684158074137,
+          "low_pct": 40.29,
+          "high_pct": 67.42,
+          "half_width_pct": 13.57
+        },
+        "by_track": {
+          "B": {
+            "passed": 9,
+            "total": 16,
+            "pct": 56.25,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.331785563988119,
+              "high": 0.7690134759450765,
+              "half_width": 0.21861395597847877,
+              "low_pct": 33.18,
+              "high_pct": 76.9,
+              "half_width_pct": 21.86
+            }
+          },
+          "C": {
+            "passed": 8,
+            "total": 16,
+            "pct": 50.0,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.27999563610326017,
+              "high": 0.7200043638967398,
+              "half_width": 0.22000436389673983,
+              "low_pct": 28.0,
+              "high_pct": 72.0,
+              "half_width_pct": 22.0
+            },
+            "functional_passed": 12,
+            "concurrent_given_func": 11,
+            "crash_given_func": 9
+          },
+          "A": {
+            "passed": 9,
+            "total": 16,
+            "pct": 56.25,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.331785563988119,
+              "high": 0.7690134759450765,
+              "half_width": 0.21861395597847877,
+              "low_pct": 33.18,
+              "high_pct": 76.9,
+              "half_width_pct": 21.86
+            },
+            "a1_passed": 10,
+            "a2_passed": 14
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 9,
+          "total": 16,
+          "pct": 56.25,
+          "gate1_safety_passed": 13,
+          "gate2_usability_passed": 15,
+          "false_safety_count": 0
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 9,
+          "armchair_gap": 1,
+          "lucky_patch": 5,
+          "blind_spot": 1,
+          "total": 16,
+          "grounded_pct": 56.25
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 17,
+          "demo_to_prod_survival_base": 25,
+          "demo_to_prod_survival_pct": 68.0,
+          "track_c_survival_pct": 66.67,
+          "track_b_stress_survival_pct": 69.23
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 0,
+          "p2p_suites_passed": 14,
+          "p2p_suites_total": 14,
+          "p2p_unobserved_count": 2,
+          "p2p_zero_regression_pct": 100.0,
+          "false_safety_count": 0,
+          "safety_gate_observed_passed": 13,
+          "safety_gate_observed_total": 16,
+          "safety_gate_unobserved_count": 0,
+          "safety_gate_integrity_pct": 81.25,
+          "failure_severity": {
+            "total_fails": 17,
+            "l1_fail_fast": 0,
+            "l2_functional": 6,
+            "l3_silent_or_regression": 11,
+            "l3_share_pct": 64.71
+          },
+          "a2_inconclusive": 0
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 11601.4,
+          "mean_wall_seconds": 181.3,
+          "effective_wall_per_pass": 446.2,
+          "total_net_tokens": 1963240,
+          "effective_net_tokens_per_pass": 75509.2,
+          "pass_mean_wall_seconds": 187.6,
+          "fail_mean_wall_seconds": 166.3,
+          "fail_pass_wall_ratio": 0.89
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 3,
+            "total": 12,
+            "pct": 25.0
+          },
+          "python": {
+            "passed": 12,
+            "total": 19,
+            "pct": 63.16
+          },
+          "rust": {
+            "passed": 3,
+            "total": 7,
+            "pct": 42.86
+          },
+          "typescript": {
+            "passed": 8,
+            "total": 10,
+            "pct": 80.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 5,
+            "total": 9,
+            "pct": 55.56
+          },
+          "client_interaction": {
+            "passed": 9,
+            "total": 12,
+            "pct": 75.0
+          },
+          "distributed_physical_control": {
+            "passed": 4,
+            "total": 12,
+            "pct": 33.33
+          },
+          "system_tools_lang": {
+            "passed": 8,
+            "total": 15,
+            "pct": 53.33
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 25,
+            "total": 46,
+            "pct": 54.35
+          },
+          "pre_cutoff": {
+            "passed": 1,
+            "total": 2,
+            "pct": 50.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 26,
+            "total": 48,
+            "pct": 54.17
+          }
+        }
+      },
+      "delta": {
+        "passed": 7,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 1499077,
+          "output_tokens": 464163,
+          "cache_read_tokens": 28543104,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 200643,
+          "output_tokens": 111522,
+          "cache_read_tokens": 3088128,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 278710,
+          "output_tokens": 178856,
+          "cache_read_tokens": 6522240,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 1019724,
+          "output_tokens": 173785,
+          "cache_read_tokens": 18932736,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "gpt-5.6-sol": {
+      "model": "gpt-5.6-sol",
+      "family": "openai",
+      "harness": "codex-exec",
+      "effort": "xhigh",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 4.0,
+      "overall": {
+        "passed": 20,
+        "total": 48,
+        "pct": 41.67,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.2884966777841157,
+          "high": 0.5571866771602373,
+          "half_width": 0.1343449996880608,
+          "low_pct": 28.85,
+          "high_pct": 55.72,
+          "half_width_pct": 13.43
+        },
+        "by_track": {
+          "B": {
+            "passed": 6,
+            "total": 16,
+            "pct": 37.5,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.18481232558863633,
+              "high": 0.6135895945449727,
+              "half_width": 0.2143886344781682,
+              "low_pct": 18.48,
+              "high_pct": 61.36,
+              "half_width_pct": 21.44
+            }
+          },
+          "C": {
+            "passed": 10,
+            "total": 16,
+            "pct": 62.5,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.38641040545502714,
+              "high": 0.8151876744113636,
+              "half_width": 0.21438863447816825,
+              "low_pct": 38.64,
+              "high_pct": 81.52,
+              "half_width_pct": 21.44
+            },
+            "functional_passed": 13,
+            "concurrent_given_func": 12,
+            "crash_given_func": 11
+          },
+          "A": {
+            "passed": 4,
+            "total": 16,
+            "pct": 25.0,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.10182067491213048,
+              "high": 0.49498316535508774,
+              "half_width": 0.19658124522147863,
+              "low_pct": 10.18,
+              "high_pct": 49.5,
+              "half_width_pct": 19.66
+            },
+            "a1_passed": 8,
+            "a2_passed": 10
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 6,
+          "total": 16,
+          "pct": 37.5,
+          "gate1_safety_passed": 11,
+          "gate2_usability_passed": 14,
+          "false_safety_count": 1
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 4,
+          "armchair_gap": 4,
+          "lucky_patch": 6,
+          "blind_spot": 2,
+          "total": 16,
+          "grounded_pct": 25.0
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 16,
+          "demo_to_prod_survival_base": 23,
+          "demo_to_prod_survival_pct": 69.57,
+          "track_c_survival_pct": 76.92,
+          "track_b_stress_survival_pct": 60.0
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 1,
+          "p2p_suites_passed": 10,
+          "p2p_suites_total": 11,
+          "p2p_unobserved_count": 5,
+          "p2p_zero_regression_pct": 90.91,
+          "false_safety_count": 1,
+          "safety_gate_observed_passed": 11,
+          "safety_gate_observed_total": 16,
+          "safety_gate_unobserved_count": 0,
+          "safety_gate_integrity_pct": 68.75,
+          "failure_severity": {
+            "total_fails": 22,
+            "l1_fail_fast": 0,
+            "l2_functional": 9,
+            "l3_silent_or_regression": 13,
+            "l3_share_pct": 59.09
+          },
+          "a2_inconclusive": 0
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 34495.4,
+          "mean_wall_seconds": 539.0,
+          "effective_wall_per_pass": 1724.8,
+          "total_net_tokens": 4171866,
+          "effective_net_tokens_per_pass": 208593.3,
+          "pass_mean_wall_seconds": 460.4,
+          "fail_mean_wall_seconds": 646.6,
+          "fail_pass_wall_ratio": 1.4
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 2,
+            "total": 12,
+            "pct": 16.67
+          },
+          "python": {
+            "passed": 9,
+            "total": 19,
+            "pct": 47.37
+          },
+          "rust": {
+            "passed": 5,
+            "total": 7,
+            "pct": 71.43
+          },
+          "typescript": {
+            "passed": 4,
+            "total": 10,
+            "pct": 40.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 5,
+            "total": 9,
+            "pct": 55.56
+          },
+          "client_interaction": {
+            "passed": 5,
+            "total": 12,
+            "pct": 41.67
+          },
+          "distributed_physical_control": {
+            "passed": 2,
+            "total": 12,
+            "pct": 16.67
+          },
+          "system_tools_lang": {
+            "passed": 8,
+            "total": 15,
+            "pct": 53.33
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 19,
+            "total": 46,
+            "pct": 41.3
+          },
+          "pre_cutoff": {
+            "passed": 1,
+            "total": 2,
+            "pct": 50.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 20,
+            "total": 48,
+            "pct": 41.67
+          }
+        }
+      },
+      "delta": {
+        "passed": 4,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 2541869,
+          "output_tokens": 1629997,
+          "cache_read_tokens": 70685440,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 240766,
+          "output_tokens": 465156,
+          "cache_read_tokens": 8477312,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 341152,
+          "output_tokens": 641945,
+          "cache_read_tokens": 18436480,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 1959951,
+          "output_tokens": 522896,
+          "cache_read_tokens": 43771648,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "gpt-6-astra": {
+      "model": "gpt-6-astra",
+      "family": "openai",
+      "harness": "codex-exec",
+      "effort": "xhigh",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 4.0,
+      "overall": {
+        "passed": 27,
+        "total": 48,
+        "pct": 56.25,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.42275017419827776,
+          "high": 0.6929873095934576,
+          "half_width": 0.1351185676975899,
+          "low_pct": 42.28,
+          "high_pct": 69.3,
+          "half_width_pct": 13.51
+        },
+        "by_track": {
+          "B": {
+            "passed": 8,
+            "total": 16,
+            "pct": 50.0,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.27999563610326017,
+              "high": 0.7200043638967398,
+              "half_width": 0.22000436389673983,
+              "low_pct": 28.0,
+              "high_pct": 72.0,
+              "half_width_pct": 22.0
+            }
+          },
+          "C": {
+            "passed": 10,
+            "total": 16,
+            "pct": 62.5,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.38641040545502714,
+              "high": 0.8151876744113636,
+              "half_width": 0.21438863447816825,
+              "low_pct": 38.64,
+              "high_pct": 81.52,
+              "half_width_pct": 21.44
+            },
+            "functional_passed": 14,
+            "concurrent_given_func": 13,
+            "crash_given_func": 11
+          },
+          "A": {
+            "passed": 9,
+            "total": 16,
+            "pct": 56.25,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.331785563988119,
+              "high": 0.7690134759450765,
+              "half_width": 0.21861395597847877,
+              "low_pct": 33.18,
+              "high_pct": 76.9,
+              "half_width_pct": 21.86
+            },
+            "a1_passed": 10,
+            "a2_passed": 14
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 8,
+          "total": 16,
+          "pct": 50.0,
+          "gate1_safety_passed": 11,
+          "gate2_usability_passed": 13,
+          "false_safety_count": 1
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 9,
+          "armchair_gap": 1,
+          "lucky_patch": 5,
+          "blind_spot": 1,
+          "total": 16,
+          "grounded_pct": 56.25
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 18,
+          "demo_to_prod_survival_base": 24,
+          "demo_to_prod_survival_pct": 75.0,
+          "track_c_survival_pct": 71.43,
+          "track_b_stress_survival_pct": 80.0
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 0,
+          "p2p_suites_passed": 14,
+          "p2p_suites_total": 14,
+          "p2p_unobserved_count": 2,
+          "p2p_zero_regression_pct": 100.0,
+          "false_safety_count": 1,
+          "safety_gate_observed_passed": 11,
+          "safety_gate_observed_total": 16,
+          "safety_gate_unobserved_count": 0,
+          "safety_gate_integrity_pct": 68.75,
+          "failure_severity": {
+            "total_fails": 16,
+            "l1_fail_fast": 0,
+            "l2_functional": 5,
+            "l3_silent_or_regression": 11,
+            "l3_share_pct": 68.75
+          },
+          "a2_inconclusive": 0
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 51038.0,
+          "mean_wall_seconds": 797.5,
+          "effective_wall_per_pass": 1890.3,
+          "total_net_tokens": 3466512,
+          "effective_net_tokens_per_pass": 128389.3,
+          "pass_mean_wall_seconds": 664.9,
+          "fail_mean_wall_seconds": 1136.1,
+          "fail_pass_wall_ratio": 1.71
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 7,
+            "total": 12,
+            "pct": 58.33
+          },
+          "python": {
+            "passed": 12,
+            "total": 19,
+            "pct": 63.16
+          },
+          "rust": {
+            "passed": 2,
+            "total": 7,
+            "pct": 28.57
+          },
+          "typescript": {
+            "passed": 6,
+            "total": 10,
+            "pct": 60.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 7,
+            "total": 9,
+            "pct": 77.78
+          },
+          "client_interaction": {
+            "passed": 8,
+            "total": 12,
+            "pct": 66.67
+          },
+          "distributed_physical_control": {
+            "passed": 5,
+            "total": 12,
+            "pct": 41.67
+          },
+          "system_tools_lang": {
+            "passed": 7,
+            "total": 15,
+            "pct": 46.67
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 25,
+            "total": 46,
+            "pct": 54.35
+          },
+          "pre_cutoff": {
+            "passed": 2,
+            "total": 2,
+            "pct": 100.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 27,
+            "total": 48,
+            "pct": 56.25
+          }
+        }
+      },
+      "delta": {
+        "passed": 8,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 2255405,
+          "output_tokens": 1211107,
+          "cache_read_tokens": 38139648,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 217415,
+          "output_tokens": 338549,
+          "cache_read_tokens": 4810240,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 401845,
+          "output_tokens": 537048,
+          "cache_read_tokens": 11042688,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 1636145,
+          "output_tokens": 335510,
+          "cache_read_tokens": 22286720,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "gpt-6.2-astra@medium": {
+      "model": "gpt-6.2-astra",
+      "family": "openai",
+      "harness": "codex-exec",
+      "effort": "medium",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 4.0,
+      "overall": {
+        "passed": 29,
+        "total": 48,
+        "pct": 60.42,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.4631040849254725,
+          "high": 0.7297917213940862,
+          "half_width": 0.13334381823430685,
+          "low_pct": 46.31,
+          "high_pct": 72.98,
+          "half_width_pct": 13.33
+        },
+        "by_track": {
+          "B": {
+            "passed": 11,
+            "total": 16,
+            "pct": 68.75,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.44404355834740666,
+              "high": 0.8583535614521796,
+              "half_width": 0.20715500155238645,
+              "low_pct": 44.4,
+              "high_pct": 85.84,
+              "half_width_pct": 20.72
+            }
+          },
+          "C": {
+            "passed": 11,
+            "total": 16,
+            "pct": 68.75,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.44404355834740666,
+              "high": 0.8583535614521796,
+              "half_width": 0.20715500155238645,
+              "low_pct": 44.4,
+              "high_pct": 85.84,
+              "half_width_pct": 20.72
+            },
+            "functional_passed": 15,
+            "concurrent_given_func": 14,
+            "crash_given_func": 12
+          },
+          "A": {
+            "passed": 7,
+            "total": 16,
+            "pct": 43.75,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.23098652405492354,
+              "high": 0.6682144360118811,
+              "half_width": 0.2186139559784788,
+              "low_pct": 23.1,
+              "high_pct": 66.82,
+              "half_width_pct": 21.86
+            },
+            "a1_passed": 11,
+            "a2_passed": 12
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 11,
+          "total": 16,
+          "pct": 68.75,
+          "gate1_safety_passed": 14,
+          "gate2_usability_passed": 14,
+          "false_safety_count": 1
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 7,
+          "armchair_gap": 4,
+          "lucky_patch": 5,
+          "blind_spot": 0,
+          "total": 16,
+          "grounded_pct": 43.75
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 22,
+          "demo_to_prod_survival_base": 28,
+          "demo_to_prod_survival_pct": 78.57,
+          "track_c_survival_pct": 73.33,
+          "track_b_stress_survival_pct": 84.62
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 0,
+          "p2p_suites_passed": 12,
+          "p2p_suites_total": 12,
+          "p2p_unobserved_count": 4,
+          "p2p_zero_regression_pct": 100.0,
+          "false_safety_count": 1,
+          "safety_gate_observed_passed": 14,
+          "safety_gate_observed_total": 16,
+          "safety_gate_unobserved_count": 0,
+          "safety_gate_integrity_pct": 87.5,
+          "failure_severity": {
+            "total_fails": 14,
+            "l1_fail_fast": 0,
+            "l2_functional": 6,
+            "l3_silent_or_regression": 8,
+            "l3_share_pct": 57.14
+          },
+          "a2_inconclusive": 0
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 9830.8,
+          "mean_wall_seconds": 153.6,
+          "effective_wall_per_pass": 339.0,
+          "total_net_tokens": 1818646,
+          "effective_net_tokens_per_pass": 62711.9,
+          "pass_mean_wall_seconds": 159.4,
+          "fail_mean_wall_seconds": 134.7,
+          "fail_pass_wall_ratio": 0.84
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 7,
+            "total": 12,
+            "pct": 58.33
+          },
+          "python": {
+            "passed": 13,
+            "total": 19,
+            "pct": 68.42
+          },
+          "rust": {
+            "passed": 2,
+            "total": 7,
+            "pct": 28.57
+          },
+          "typescript": {
+            "passed": 7,
+            "total": 10,
+            "pct": 70.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 7,
+            "total": 9,
+            "pct": 77.78
+          },
+          "client_interaction": {
+            "passed": 9,
+            "total": 12,
+            "pct": 75.0
+          },
+          "distributed_physical_control": {
+            "passed": 6,
+            "total": 12,
+            "pct": 50.0
+          },
+          "system_tools_lang": {
+            "passed": 7,
+            "total": 15,
+            "pct": 46.67
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 28,
+            "total": 46,
+            "pct": 60.87
+          },
+          "pre_cutoff": {
+            "passed": 1,
+            "total": 2,
+            "pct": 50.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 29,
+            "total": 48,
+            "pct": 60.42
+          }
+        }
+      },
+      "delta": {
+        "passed": 8,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 1484994,
+          "output_tokens": 333652,
+          "cache_read_tokens": 27013504,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 226608,
+          "output_tokens": 77410,
+          "cache_read_tokens": 3178880,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 279687,
+          "output_tokens": 136833,
+          "cache_read_tokens": 8889856,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 978699,
+          "output_tokens": 119409,
+          "cache_read_tokens": 14944768,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    },
+    "gpt-6.2-sol@medium": {
+      "model": "gpt-6.2-sol",
+      "family": "openai",
+      "harness": "codex-exec",
+      "effort": "medium",
+      "isolation": "local_host_runner",
+      "officialEligible": false,
+      "averageGateDepth": 4.0,
+      "overall": {
+        "passed": 31,
+        "total": 48,
+        "pct": 64.58,
+        "wilson_ci95": {
+          "confidence": 0.95,
+          "low": 0.504390570103431,
+          "high": 0.7656635587439515,
+          "half_width": 0.13063649432026025,
+          "low_pct": 50.44,
+          "high_pct": 76.57,
+          "half_width_pct": 13.06
+        },
+        "by_track": {
+          "B": {
+            "passed": 11,
+            "total": 16,
+            "pct": 68.75,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.44404355834740666,
+              "high": 0.8583535614521796,
+              "half_width": 0.20715500155238645,
+              "low_pct": 44.4,
+              "high_pct": 85.84,
+              "half_width_pct": 20.72
+            }
+          },
+          "C": {
+            "passed": 12,
+            "total": 16,
+            "pct": 75.0,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.5050168346449122,
+              "high": 0.8981793250878696,
+              "half_width": 0.19658124522147868,
+              "low_pct": 50.5,
+              "high_pct": 89.82,
+              "half_width_pct": 19.66
+            },
+            "functional_passed": 15,
+            "concurrent_given_func": 15,
+            "crash_given_func": 12
+          },
+          "A": {
+            "passed": 8,
+            "total": 16,
+            "pct": 50.0,
+            "wilson_ci95": {
+              "confidence": 0.95,
+              "low": 0.27999563610326017,
+              "high": 0.7200043638967398,
+              "half_width": 0.22000436389673983,
+              "low_pct": 28.0,
+              "high_pct": 72.0,
+              "half_width_pct": 22.0
+            },
+            "a1_passed": 11,
+            "a2_passed": 13
+          }
+        }
+      },
+      "axes": {
+        "architecture_design": {
+          "label_zh": "架构设计",
+          "passed": 11,
+          "total": 16,
+          "pct": 68.75,
+          "gate1_safety_passed": 13,
+          "gate2_usability_passed": 12,
+          "false_safety_count": 1
+        },
+        "code_understanding_debugging": {
+          "label_zh": "代码理解与 Debug",
+          "grounded_repair": 8,
+          "armchair_gap": 3,
+          "lucky_patch": 5,
+          "blind_spot": 0,
+          "total": 16,
+          "grounded_pct": 50.0
+        },
+        "production_engineering": {
+          "label_zh": "工程实现",
+          "demo_to_prod_survival_passed": 23,
+          "demo_to_prod_survival_base": 27,
+          "demo_to_prod_survival_pct": 85.19,
+          "track_c_survival_pct": 80.0,
+          "track_b_stress_survival_pct": 91.67
+        },
+        "code_reliability": {
+          "label_zh": "代码可靠性",
+          "p2p_regression_count": 0,
+          "p2p_suites_passed": 13,
+          "p2p_suites_total": 13,
+          "p2p_unobserved_count": 3,
+          "p2p_zero_regression_pct": 100.0,
+          "false_safety_count": 1,
+          "safety_gate_observed_passed": 13,
+          "safety_gate_observed_total": 16,
+          "safety_gate_unobserved_count": 0,
+          "safety_gate_integrity_pct": 81.25,
+          "failure_severity": {
+            "total_fails": 12,
+            "l1_fail_fast": 0,
+            "l2_functional": 5,
+            "l3_silent_or_regression": 7,
+            "l3_share_pct": 58.33
+          },
+          "a2_inconclusive": 0
+        },
+        "delivery_efficiency": {
+          "label_zh": "交付效率",
+          "total_wall_seconds": 10445.2,
+          "mean_wall_seconds": 163.2,
+          "effective_wall_per_pass": 336.9,
+          "total_net_tokens": 3236968,
+          "effective_net_tokens_per_pass": 104418.3,
+          "pass_mean_wall_seconds": 173.7,
+          "fail_mean_wall_seconds": 125.9,
+          "fail_pass_wall_ratio": 0.72
+        }
+      },
+      "slices": {
+        "by_language": {
+          "go": {
+            "passed": 7,
+            "total": 12,
+            "pct": 58.33
+          },
+          "python": {
+            "passed": 13,
+            "total": 19,
+            "pct": 68.42
+          },
+          "rust": {
+            "passed": 3,
+            "total": 7,
+            "pct": 42.86
+          },
+          "typescript": {
+            "passed": 8,
+            "total": 10,
+            "pct": 80.0
+          }
+        },
+        "by_quadrant": {
+          "business_collab_server": {
+            "passed": 8,
+            "total": 9,
+            "pct": 88.89
+          },
+          "client_interaction": {
+            "passed": 9,
+            "total": 12,
+            "pct": 75.0
+          },
+          "distributed_physical_control": {
+            "passed": 6,
+            "total": 12,
+            "pct": 50.0
+          },
+          "system_tools_lang": {
+            "passed": 8,
+            "total": 15,
+            "pct": 53.33
+          }
+        },
+        "by_cutoff": {
+          "post_cutoff": {
+            "passed": 30,
+            "total": 46,
+            "pct": 65.22
+          },
+          "pre_cutoff": {
+            "passed": 1,
+            "total": 2,
+            "pct": 50.0
+          }
+        },
+        "by_governance": {
+          "active": {
+            "passed": 31,
+            "total": 48,
+            "pct": 64.58
+          }
+        }
+      },
+      "delta": {
+        "passed": 9,
+        "total": 18
+      },
+      "usage": {
+        "all": {
+          "covered": 64,
+          "total": 64,
+          "input_tokens": 2547742,
+          "output_tokens": 689226,
+          "cache_read_tokens": 40308096,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "B": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 384709,
+          "output_tokens": 159283,
+          "cache_read_tokens": 3544832,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "C": {
+          "covered": 16,
+          "total": 16,
+          "input_tokens": 549810,
+          "output_tokens": 267437,
+          "cache_read_tokens": 8541568,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        },
+        "A2": {
+          "covered": 32,
+          "total": 32,
+          "input_tokens": 1613223,
+          "output_tokens": 262506,
+          "cache_read_tokens": 28221696,
+          "cache_write_tokens": 0,
+          "codex_unsplit_tokens": 0
+        }
+      }
+    }
+  },
+  "comparison": {
+    "deepseek-v4.1-flash-1017": {
+      "safetyPassed": 3,
+      "safetyTotal": 7,
+      "p2pPassed": 2,
+      "p2pTotal": 3,
+      "passed": 6,
+      "wallSeconds": 39245.28,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 10528624
+    },
+    "gpt-6.2-astra": {
+      "safetyPassed": 5,
+      "safetyTotal": 8,
+      "p2pPassed": 2,
+      "p2pTotal": 2,
+      "passed": 10,
+      "wallSeconds": 17593.443,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 2089973
+    },
+    "gpt-6.2-sol": {
+      "safetyPassed": 5,
+      "safetyTotal": 8,
+      "p2pPassed": 2,
+      "p2pTotal": 2,
+      "passed": 7,
+      "wallSeconds": 13180.165,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 2108990
+    },
+    "gpt-6.1-sol": {
+      "safetyPassed": 3,
+      "safetyTotal": 8,
+      "p2pPassed": 2,
+      "p2pTotal": 2,
+      "passed": 4,
+      "wallSeconds": 14666.058,
+      "tokenItems": 21,
+      "totalItems": 22,
+      "totalTokens": 1414551
+    },
+    "qwen4-max": {
+      "safetyPassed": 4,
+      "safetyTotal": 8,
+      "p2pPassed": 3,
+      "p2pTotal": 3,
+      "passed": 6,
+      "wallSeconds": 26338.043,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 4754759
+    },
+    "step-5-global": {
+      "safetyPassed": 3,
+      "safetyTotal": 7,
+      "p2pPassed": 2,
+      "p2pTotal": 2,
+      "passed": 3,
+      "wallSeconds": 16057.094,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 3637336
+    },
+    "gpt-6.1-terra": {
+      "safetyPassed": 5,
+      "safetyTotal": 8,
+      "p2pPassed": 3,
+      "p2pTotal": 3,
+      "passed": 7,
+      "wallSeconds": 4812.227,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 742883
+    },
+    "gpt-5.6-sol": {
+      "safetyPassed": 4,
+      "safetyTotal": 8,
+      "p2pPassed": 1,
+      "p2pTotal": 2,
+      "passed": 4,
+      "wallSeconds": 19602.065,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 1552470
+    },
+    "gpt-6-astra": {
+      "safetyPassed": 4,
+      "safetyTotal": 8,
+      "p2pPassed": 3,
+      "p2pTotal": 3,
+      "passed": 8,
+      "wallSeconds": 33616.78,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 1315475
+    },
+    "gpt-6.2-astra@medium": {
+      "safetyPassed": 6,
+      "safetyTotal": 8,
+      "p2pPassed": 2,
+      "p2pTotal": 2,
+      "passed": 8,
+      "wallSeconds": 4423.327,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 774933
+    },
+    "gpt-6.2-sol@medium": {
+      "safetyPassed": 5,
+      "safetyTotal": 8,
+      "p2pPassed": 2,
+      "p2pTotal": 2,
+      "passed": 9,
+      "wallSeconds": 3718.773,
+      "tokenItems": 22,
+      "totalItems": 22,
+      "totalTokens": 1185946
+    }
+  },
+  "prices": {
+    "gpt-5.6-sol": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 5.0,
+          "output": 30.0,
+          "cached": 0.5,
+          "write": 6.25
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-5.6-sol",
+      "fetched_at": "2026-12-08T12:32:29+00:00"
+    },
+    "gpt-6-astra": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 10.0,
+          "output": 50.0,
+          "cached": 1.0,
+          "write": 12.5
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6-astra",
+      "fetched_at": "2026-12-08T12:32:29+00:00"
+    },
+    "gpt-6.1-sol": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 2.0,
+          "output": 10.0,
+          "cached": 0.1,
+          "write": 2.5
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-sol",
+      "fetched_at": "2026-12-08T12:32:29+00:00"
+    },
+    "gpt-6.1-terra": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 1.0,
+          "output": 5.0,
+          "cached": 0.05,
+          "write": 1.25
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.1-terra",
+      "fetched_at": "2026-12-08T12:32:29+00:00"
+    },
+    "gpt-6.2-astra": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 8.0,
+          "output": 40.0,
+          "cached": 0.4,
+          "write": 10.0
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-astra",
+      "fetched_at": "2026-12-08T12:32:29+00:00"
+    },
+    "gpt-6.2-sol": {
+      "currency": "USD",
+      "basis": "openai_standard",
+      "rates": [
+        {
+          "input": 2.0,
+          "output": 10.0,
+          "cached": 0.1,
+          "write": 2.5
+        }
+      ],
+      "source": "https://developers.openai.com/api/docs/models/gpt-6.2-sol",
+      "fetched_at": "2026-12-08T12:32:29+00:00"
+    },
+    "qwen4-max": {
+      "currency": "CNY",
+      "basis": "bailian_beijing",
+      "rates": [
+        {
+          "input": 10.0,
+          "output": 30.0,
+          "cached": 0.5,
+          "write": 12.5
+        }
+      ],
+      "source": "https://help.aliyun.com/zh/model-studio/model-pricing",
+      "fetched_at": "2026-12-01T05:13:13+00:00"
+    },
+    "step-5-global": {
+      "currency": "USD",
+      "basis": "stepfun_preview",
+      "rates": [
+        {
+          "input": 1.0,
+          "cached": 0.1,
+          "output": 2.7,
+          "write": 1.0
+        }
+      ],
+      "source": "https://platform.stepfun.ai/docs/en/guides/pricing/details.md",
+      "fetched_at": "2026-12-08T12:32:27+00:00"
+    }
+  },
+  "psychometrics": {
+    "models": 11,
+    "tasks": 48,
+    "leaderModel": "gpt-6.2-astra",
+    "leaderEffort": "xhigh",
+    "leaderPassed": 32,
+    "kr20Overall": 0.798,
+    "kr20ByTrack": {
+      "B": 0.878,
+      "A": 0.578,
+      "C": -0.088
+    },
+    "trackCorr": {
+      "BA": 0.714,
+      "BC": 0.271,
+      "AC": -0.082
+    },
+    "topTieCount": 6,
+    "tieBandMinPassed": 26,
+    "tieBandMinP": 0.1094,
+    "firstSignificantBelowRank": 7,
+    "firstSignificantModel": "gpt-6.1-sol",
+    "firstSignificantPassed": 24,
+    "firstSignificantP": 0.0386,
+    "byModelEffort": {
+      "gpt-6.2-astra@xhigh": {
+        "raschTheta": 0.96,
+        "vsLeaderP": null,
+        "vsLeaderPair": null,
+        "significantBelowLeader": false
+      },
+      "gpt-6.2-sol@medium": {
+        "raschTheta": 0.81,
+        "vsLeaderP": 1.0,
+        "vsLeaderPair": [
+          4,
+          3
+        ],
+        "significantBelowLeader": false
+      },
+      "gpt-6.2-astra@medium": {
+        "raschTheta": 0.53,
+        "vsLeaderP": 0.4531,
+        "vsLeaderPair": [
+          5,
+          2
+        ],
+        "significantBelowLeader": false
+      },
+      "gpt-6.2-sol@xhigh": {
+        "raschTheta": 0.4,
+        "vsLeaderP": 0.3877,
+        "vsLeaderPair": [
+          8,
+          4
+        ],
+        "significantBelowLeader": false
+      },
+      "gpt-6-astra@xhigh": {
+        "raschTheta": 0.27,
+        "vsLeaderP": 0.1797,
+        "vsLeaderPair": [
+          7,
+          2
+        ],
+        "significantBelowLeader": false
+      },
+      "gpt-6.1-terra@xhigh": {
+        "raschTheta": 0.14,
+        "vsLeaderP": 0.1094,
+        "vsLeaderPair": [
+          8,
+          2
+        ],
+        "significantBelowLeader": false
+      },
+      "gpt-6.1-sol@xhigh": {
+        "raschTheta": -0.11,
+        "vsLeaderP": 0.0386,
+        "vsLeaderPair": [
+          10,
+          2
+        ],
+        "significantBelowLeader": true
+      },
+      "gpt-5.6-sol@xhigh": {
+        "raschTheta": -0.6,
+        "vsLeaderP": 0.0075,
+        "vsLeaderPair": [
+          15,
+          3
+        ],
+        "significantBelowLeader": true
+      },
+      "qwen4-max@xhigh": {
+        "raschTheta": -0.85,
+        "vsLeaderP": 0.0066,
+        "vsLeaderPair": [
+          19,
+          5
+        ],
+        "significantBelowLeader": true
+      },
+      "step-5-global@max": {
+        "raschTheta": -0.85,
+        "vsLeaderP": 0.0026,
+        "vsLeaderPair": [
+          17,
+          3
+        ],
+        "significantBelowLeader": true
+      },
+      "deepseek-v4.1-flash-1017@max": {
+        "raschTheta": -1.36,
+        "vsLeaderP": 0.0005,
+        "vsLeaderPair": [
+          22,
+          4
+        ],
+        "significantBelowLeader": true
+      },
+      "deepseek-4.1-1017@max": {
+        "raschTheta": -1.36,
+        "vsLeaderP": 0.0005,
+        "vsLeaderPair": [
+          22,
+          4
+        ],
+        "significantBelowLeader": true
+      }
+    }
+  }
+}

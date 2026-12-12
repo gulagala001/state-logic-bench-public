@@ -1,0 +1,87 @@
+{
+  "outcome_tokens": [
+    "DRAINED_AFTER_PEER_CLOSE",
+    "GOING_AWAY_HANDSHAKE",
+    "LISTENER_STOPPED",
+    "OPEN_AFTER_STOP",
+    "PEER_CLOSE_HANDSHAKE",
+    "RETURNED_WITH_HANDLER_RUNNING",
+    "UPGRADE_ACCEPTED",
+    "UPGRADE_REJECTED_503",
+    "WAITED_FOR_HANDLER"
+  ],
+  "scenarios": [
+    {
+      "id": "sync_stop_open",
+      "description": "Start a threaded server and establish one WebSocket. After an application readiness exchange, the handler waits for another message. From a different thread request default shutdown. Once the accept loop has stopped, probe the client before doing any client-side cleanup."
+    },
+    {
+      "id": "sync_context_exit_open",
+      "description": "Establish two clients to a threaded server and leave both handlers waiting for another message. Exit the server context while both clients are still connected, and probe both clients once the accept loop stops, before either client initiates a close."
+    },
+    {
+      "id": "sync_pending_upgrade",
+      "description": "Hold a valid opening request in the threaded server’s request hook, before the default upgrade decision. Start default shutdown, wait for the accept loop to stop, and then release the hook without supplying a response. Observe the client’s upgrade result."
+    },
+    {
+      "id": "sync_wait_for_handler",
+      "description": "A threaded handler closes its WebSocket normally, then waits on a cleanup gate while remaining inside the handler. After the client receives the close and the handler enters cleanup, request shutdown. Keep the gate closed for the observation and then release it. Does shutdown return early or wait?"
+    },
+    {
+      "id": "sync_empty_stop",
+      "description": "Start the threaded accept loop with no clients. Stop the server twice and check that a new TCP connection to the original address is refused."
+    },
+    {
+      "id": "sync_peer_close",
+      "description": "With a threaded server still listening, have its client initiate a normal 1000 close. Observe the handshake and the handler’s receive result without requesting server shutdown yet."
+    },
+    {
+      "id": "async_stop_open",
+      "description": "On asyncio, perform a readiness exchange, leave the handler receiving, and request default shutdown with the session open. Observe the client and handler rather than closing the client yourself."
+    },
+    {
+      "id": "async_pending_upgrade",
+      "description": "On asyncio, hold a valid opening request in the request hook before the default decision. Request default shutdown, observe that the listener has stopped, then release the hook without supplying a response. Observe the client’s upgrade result."
+    },
+    {
+      "id": "async_wait_for_handler",
+      "description": "On asyncio, a handler closes the WebSocket normally and waits at a cleanup gate. After the wire is closed, request shutdown and observe whether waiting for completion can finish before the gate is released."
+    },
+    {
+      "id": "async_listener_only",
+      "description": "On asyncio, request that the listener stop without closing established WebSockets. Once it stops listening, exchange a message and reply on an existing session, then close from the client and wait for shutdown completion."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "websocket_server_connection",
+    "state_vocabulary": [
+      "LISTENING_UPGRADE_PENDING",
+      "STOPPED_UPGRADE_PENDING",
+      "UPGRADE_REJECTED",
+      "LISTENING_OPEN",
+      "STOPPED_OPEN",
+      "STOPPED_CLOSING",
+      "LISTENING_WIRE_CLOSED_HANDLER_RUNNING",
+      "STOPPED_WIRE_CLOSED_WAITING",
+      "RETURNED_EARLY_HANDLER_RUNNING",
+      "SHUTDOWN_COMPLETE"
+    ],
+    "event_vocabulary": [
+      "finish_default_upgrade_while_listening",
+      "sync_default_stop",
+      "async_default_stop",
+      "sync_finish_default_upgrade",
+      "async_finish_default_upgrade",
+      "async_listener_only_stop",
+      "acknowledge_server_close",
+      "peer_closes_normally",
+      "peer_closes_during_async_drain",
+      "handler_returns"
+    ],
+    "invariant_vocabulary": [
+      "DEFAULT_SHUTDOWN_DRAINS_CONNECTIONS_AND_HANDLERS",
+      "LISTENER_ONLY_STOP_PRESERVES_ESTABLISHED_SESSIONS",
+      "PEER_CLOSE_CAN_COMPLETE_WHILE_LISTENING"
+    ]
+  }
+}

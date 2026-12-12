@@ -1,0 +1,251 @@
+{
+  "scenarios": {
+    "close_pledge_mismatch": {
+      "base_outcome": "SIZE_ERROR_WITH_PENDING_OUTPUT",
+      "fixed_outcome": "SIZE_ERROR_AFTER_DRAIN",
+      "violates_contract": true
+    },
+    "close_after_read_error": {
+      "base_outcome": "READ_ERROR_WITH_PENDING_OUTPUT",
+      "fixed_outcome": "READ_ERROR_AFTER_DRAIN",
+      "violates_contract": true
+    },
+    "flush_after_read_error": {
+      "base_outcome": "READ_ERROR_WITH_PENDING_OUTPUT",
+      "fixed_outcome": "READ_ERROR_AFTER_DRAIN",
+      "violates_contract": true
+    },
+    "flush_sink_failure": {
+      "base_outcome": "SINK_ERROR_AFTER_DRAIN",
+      "fixed_outcome": "SINK_ERROR_AFTER_DRAIN",
+      "violates_contract": false
+    },
+    "close_sink_failure": {
+      "base_outcome": "SINK_ERROR_AFTER_DRAIN",
+      "fixed_outcome": "SINK_ERROR_AFTER_DRAIN",
+      "violates_contract": false
+    },
+    "flush_and_continue": {
+      "base_outcome": "PREFIX_VISIBLE_STREAM_CONTINUES",
+      "fixed_outcome": "PREFIX_VISIBLE_STREAM_CONTINUES",
+      "violates_contract": false
+    },
+    "reset_after_error": {
+      "base_outcome": "RESET_STARTS_INDEPENDENT_FRAME",
+      "fixed_outcome": "RESET_STARTS_INDEPENDENT_FRAME",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "input_buffer": [
+      "encoderState.filling",
+      "filling",
+      "s.filling"
+    ],
+    "encoding_input": [
+      "encoderState.current",
+      "current",
+      "s.current"
+    ],
+    "output_block": [
+      "encoderState.writing",
+      "writing",
+      "s.writing"
+    ],
+    "encoding_completion": [
+      "encoderState.wg",
+      "wg",
+      "s.wg"
+    ],
+    "writing_completion": [
+      "encoderState.wWg",
+      "wWg",
+      "s.wWg"
+    ],
+    "stream_error": [
+      "encoderState.err",
+      "err",
+      "s.err"
+    ],
+    "background_write_error": [
+      "encoderState.writeErr",
+      "writeErr",
+      "s.writeErr"
+    ],
+    "pledged_size": [
+      "encoderState.frameContentSize",
+      "frameContentSize",
+      "s.frameContentSize"
+    ],
+    "counted_input": [
+      "encoderState.nInput",
+      "nInput",
+      "s.nInput"
+    ]
+  },
+  "affected_entrypoints": {
+    "block_submission": [
+      "Encoder.nextBlock",
+      "nextBlock",
+      "e.nextBlock",
+      "zstd.Encoder.nextBlock"
+    ],
+    "read_from": [
+      "Encoder.ReadFrom",
+      "ReadFrom",
+      "e.ReadFrom",
+      "zstd.Encoder.ReadFrom"
+    ],
+    "flush": [
+      "Encoder.Flush",
+      "Flush",
+      "e.Flush",
+      "zstd.Encoder.Flush"
+    ],
+    "close": [
+      "Encoder.Close",
+      "Close",
+      "e.Close",
+      "zstd.Encoder.Close"
+    ],
+    "reset": [
+      "Encoder.Reset",
+      "Reset",
+      "e.Reset",
+      "zstd.Encoder.Reset"
+    ]
+  },
+  "state_machine": {
+    "entity": "zstd_stream_encoder",
+    "required_states": [
+      "ready",
+      "buffered",
+      "encoding",
+      "writing",
+      "draining",
+      "fault_with_pending_output",
+      "returned_while_pending",
+      "returned_error_quiet",
+      "closed"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "ready",
+        "event": "accept_partial_input",
+        "to_state": "buffered",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "buffered",
+        "event": "submit_full_or_requested_block",
+        "to_state": "encoding",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "encoding",
+        "event": "handoff_to_destination",
+        "to_state": "writing",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "writing",
+        "event": "flush_with_no_known_error",
+        "to_state": "draining",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "writing",
+        "event": "close_with_no_known_error",
+        "to_state": "draining",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "draining",
+        "event": "flush_completes_successfully",
+        "to_state": "ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "draining",
+        "event": "close_completes_successfully",
+        "to_state": "closed",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "draining",
+        "event": "settle_reportable_error",
+        "to_state": "returned_error_quiet",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "writing",
+        "event": "source_error_while_writing",
+        "to_state": "fault_with_pending_output",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "encoding",
+        "event": "close_detects_pledge_mismatch",
+        "to_state": "fault_with_pending_output",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "fault_with_pending_output",
+        "event": "close_reports_error",
+        "to_state": "returned_while_pending",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "fault_with_pending_output",
+        "event": "flush_reports_error",
+        "to_state": "returned_while_pending",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "returned_while_pending",
+        "event": "outstanding_work_finishes",
+        "to_state": "returned_error_quiet",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "fault_with_pending_output",
+        "event": "drain_before_reporting_error",
+        "to_state": "draining",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "returned_error_quiet",
+        "event": "reset_for_reuse",
+        "to_state": "ready",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "closed",
+        "event": "reset_for_reuse",
+        "to_state": "ready",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "fault_with_pending_output",
+        "event": "drain_before_reporting_error",
+        "to_state": "draining",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "fault_with_pending_output",
+        "event": "close_reports_error",
+        "to_state": "returned_error_quiet",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "fault_with_pending_output",
+        "event": "flush_reports_error",
+        "to_state": "returned_error_quiet",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "no_pending_output_after_drain_returns"
+  }
+}

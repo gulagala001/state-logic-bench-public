@@ -1,0 +1,358 @@
+diff --git a/tests/test_slb_tcpclient_cancel_leak.py b/tests/test_slb_tcpclient_cancel_leak.py
+new file mode 100644
+index 0000000..c7a5af2
+--- /dev/null
++++ b/tests/test_slb_tcpclient_cancel_leak.py
+@@ -0,0 +1,352 @@
++"""Black-box loopback tests of cancellation and socket ownership."""
++
++from __future__ import annotations
++
++import asyncio
++import errno
++import socket
++import ssl
++from contextlib import ExitStack, closing, contextmanager
++from pathlib import Path
++
++import pytest
++
++from tornado import test as tornado_test
++from tornado.ioloop import IOLoop
++from tornado.iostream import StreamClosedError
++from tornado.tcpclient import TCPClient
++from tornado.tcpserver import TCPServer
++
++HOST = "127.0.0.1"
++TLS_FIXTURES = Path(tornado_test.__file__).parent
++
++
++class FixedResolver:
++    """The public resolver interface, with no DNS or external addresses."""
++
++    def __init__(self, *addresses):
++        self.addresses = addresses
++
++    async def resolve(self, host, port, family):
++        return [(socket.AF_INET6 if len(addr) == 4 else socket.AF_INET, addr)
++                for addr in self.addresses]
++
++
++class SocketLoop(asyncio.SelectorEventLoop):
++    """Schedule cancellation at a real loopback socket's writable notification."""
++
++    def __init__(self):
++        super().__init__()
++        self.after_connect = None
++        self.clock_offset = 0
++        self.held_peer = None
++
++    def time(self):
++        return super().time() + self.clock_offset
++
++    def add_writer(self, fd, callback, *args):
++        if self.after_connect is None:
++            return super().add_writer(fd, callback, *args)
++
++        def on_writable():
++            watch = self.after_connect
++            if watch is not None:
++                address, cancel, early = watch
++                # Observe the OS peer, not any of Tornado's objects or futures.
++                # In particular, a refused first address must not fire the hook.
++                sock = socket.socket(fileno=fd if isinstance(fd, int) else fd.fileno())
++                try:
++                    sock_peer = sock.getpeername()
++                except OSError as exc:
++                    if exc.errno not in (errno.ENOTCONN, errno.EINVAL, errno.ECONNREFUSED):
++                        raise
++                    sock_peer = None
++                finally:
++                    sock.detach()
++                if sock_peer == self.held_peer and sock_peer is not None:
++                    # Leave the first socket in the race without delivering
++                    # its completion notification to the client.
++                    self.remove_writer(fd)
++                    return
++                if sock_peer == address:
++                    self.after_connect = None
++                    if early:
++                        self.remove_writer(fd)
++                        cancel()
++                        return
++                    # Writable callback queues connection completion. Queue
++                    # cancellation after that callback, but before its waiter.
++                    callback(*args)
++                    self.call_soon(cancel)
++                    return
++            callback(*args)
++
++        return super().add_writer(fd, on_writable)
++
++
++def run(scenario, *, clock_jump=0):
++    async def bounded():
++        # Bound setup failures without using the watchdog to trigger any race.
++        async with asyncio.timeout(5 + clock_jump):
++            return await scenario(loop)
++
++    loop = SocketLoop()
++    io_loop = IOLoop(make_current=False, asyncio_loop=loop)
++    try:
++        return loop.run_until_complete(bounded())
++    finally:
++        # Reclaim any descriptor still open after a failed assertion, but only
++        # after the peer has had its opportunity to observe EOF.
++        io_loop.close(all_fds=True)
++
++
++@contextmanager
++def bound_socket(*, family=socket.AF_INET):
++    with socket.socket(family, socket.SOCK_STREAM) as sock:
++        sock.setblocking(False)
++        sock.bind((HOST if family == socket.AF_INET else "::1", 0))
++        sock.listen()
++        yield sock
++
++
++def refused_address():
++    # A bound but non-listening port can silently drop SYNs on macOS.
++    with bound_socket() as listener:
++        return listener.getsockname()
++
++
++def tls_contexts(on_handshake=None):
++    server = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
++    server.load_cert_chain(TLS_FIXTURES / "test.crt", TLS_FIXTURES / "test.key")
++    client = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
++    client.check_hostname = False  # Only this test's loopback peer.
++    client.verify_mode = ssl.CERT_NONE
++    # No TLS 1.3 post-handshake tickets: the peer is idle at the EOF check.
++    client.maximum_version = server.maximum_version = ssl.TLSVersion.TLSv1_2
++    if on_handshake is not None:
++        class NotifyingSocket(ssl.SSLSocket):
++            def do_handshake(self, *args, **kwargs):
++                super().do_handshake(*args, **kwargs)
++                on_handshake()
++
++        client.sslsocket_class = NotifyingSocket
++    return client, server
++
++
++class LoopbackTLSPeer(TCPServer):
++    def __init__(self, listener, context):
++        super().__init__(ssl_options=context)
++        self.accepted = asyncio.get_running_loop().create_future()
++        self.add_socket(listener)
++
++    def handle_stream(self, stream, address):
++        self.accepted.set_result(stream)
++
++    def stop(self):
++        super().stop()
++        if self.accepted.done() and not self.accepted.cancelled():
++            self.accepted.result().close()
++
++
++async def peer_read(awaitable):
++    # A buggy client leaves the peer waiting. Fail on that observation rather
++    # than allowing the grader to time out the whole test process.
++    try:
++        return await asyncio.wait_for(awaitable, timeout=2)
++    except TimeoutError:
++        pytest.fail("accepted loopback peer did not see EOF after cancellation")
++
++
++async def cancel_tcp(loop, *, early=False, timeout=None, fallback=False):
++    with bound_socket() as listener:
++        address = listener.getsockname()
++        addresses = [refused_address(), address] if fallback else [address]
++        with closing(TCPClient(resolver=FixedResolver(*addresses))) as client:
++            task = asyncio.create_task(client.connect(HOST, address[1], timeout=timeout))
++            cancellation_requests = []
++
++            def cancel():
++                cancellation_requests.append(task.cancel())
++
++            loop.after_connect = address, cancel, early
++            with pytest.raises(asyncio.CancelledError):
++                await task
++            assert cancellation_requests == [True]
++            peer, _ = await loop.sock_accept(listener)
++            with peer:
++                # A zero-length recv (not a reset) proves the peer got EOF.
++                assert await peer_read(loop.sock_recv(peer, 1)) == b""
++
++
++def test_tcp_cancel_at_completion_peer_reads_eof():
++    run(cancel_tcp)
++
++
++def test_tcp_cancel_at_completion_with_deadline():
++    run(lambda loop: cancel_tcp(loop, timeout=60))
++
++
++def test_multi_address_fallback_cancel_at_winner_completion():
++    run(lambda loop: cancel_tcp(loop, fallback=True))
++
++
++
++def test_happy_eyeballs_cancel_closes_winner_and_loser():
++    async def scenario(loop):
++        with bound_socket() as first:
++            with ExitStack() as sockets:
++                try:
++                    second = sockets.enter_context(bound_socket(family=socket.AF_INET6))
++                except OSError as exc:
++                    if exc.errno not in (errno.EAFNOSUPPORT, errno.EADDRNOTAVAIL,
++                                         errno.EPROTONOSUPPORT):
++                        raise
++                    # Exercise multi-address cancellation even without IPv6.
++                    await cancel_tcp(loop, fallback=True)
++                else:
++                    await race(loop, first, second)
++
++    async def race(loop, first, second):
++        primary, secondary = first.getsockname(), second.getsockname()
++        with closing(TCPClient(resolver=FixedResolver(primary, secondary))) as client:
++            task = asyncio.create_task(client.connect(HOST, primary[1]))
++            loop.held_peer = primary
++            loop.after_connect = secondary, task.cancel, False
++            first_peer, _ = await loop.sock_accept(first)
++            with first_peer:
++                # The first connection has reached the server, but its
++                # completion event is held. Let the alternate-family timer fire.
++                loop.clock_offset += 1
++                with pytest.raises(asyncio.CancelledError):
++                    await task
++                second_peer, _ = await loop.sock_accept(second)
++                with second_peer:
++                    assert await peer_read(loop.sock_recv(first_peer, 1)) == b""
++                    assert await peer_read(loop.sock_recv(second_peer, 1)) == b""
++
++    run(scenario)
++
++
++@pytest.mark.parametrize("timeout", [None, 60], ids=["no_deadline", "deadline"])
++def test_tls_cancel_at_handshake_completion(timeout):
++    async def scenario(loop):
++        cancellation_requests = []
++
++        def cancel():
++            cancellation_requests.append(task.cancel())
++
++        context, server_context = tls_contexts(lambda: loop.call_soon(cancel))
++        with bound_socket() as listener:
++            address = listener.getsockname()
++            server = LoopbackTLSPeer(listener, server_context)
++            try:
++                with closing(TCPClient(resolver=FixedResolver(address))) as client:
++                    task = asyncio.create_task(client.connect(
++                        HOST, address[1], ssl_options=context, timeout=timeout,
++                    ))
++                    with pytest.raises(asyncio.CancelledError):
++                        await task
++                    assert cancellation_requests == [True]
++                    peer = await server.accepted
++                    await peer.wait_for_handshake()
++                    assert await peer_read(peer.read_until_close()) == b""
++                    assert peer.closed()
++            finally:
++                server.stop()
++
++    run(scenario)
++
++
++def test_tcp_cancel_while_connection_is_pending():
++    run(lambda loop: cancel_tcp(loop, early=True))
++
++
++def test_tcp_connection_refused():
++    async def scenario(loop):
++        address = refused_address()
++        with closing(TCPClient(resolver=FixedResolver(address))) as client:
++            with pytest.raises((ConnectionRefusedError, StreamClosedError)) as error:
++                await client.connect(HOST, address[1])
++            cause = error.value
++            if isinstance(cause, StreamClosedError):
++                cause = cause.real_error
++            assert isinstance(cause, OSError) and cause.errno == errno.ECONNREFUSED
++
++    run(scenario)
++
++
++def test_tls_timeout_with_unresponsive_peer():
++    async def scenario(loop):
++        context, _ = tls_contexts()
++        with bound_socket() as listener:
++            address = listener.getsockname()
++            with closing(TCPClient(resolver=FixedResolver(address))) as client:
++                task = asyncio.create_task(client.connect(
++                    HOST, address[1], ssl_options=context, timeout=60,
++                ))
++                peer, _ = await peer_read(loop.sock_accept(listener))
++                with peer:
++                    # Seeing ClientHello proves the handshake is pending.
++                    assert await peer_read(loop.sock_recv(peer, 1)) == b"\x16"
++                    loop.clock_offset += 61
++                    with pytest.raises(TimeoutError, match="TLS handshake"):
++                        await task
++                    # Drain the remaining ClientHello and require clean EOF.
++                    async def drain():
++                        while await loop.sock_recv(peer, 4096):
++                            pass
++
++                    await peer_read(drain())
++
++    run(scenario, clock_jump=61)
++
++
++async def tcp_round_trip(loop, *, close_client=False, fallback=False):
++    with bound_socket() as listener:
++        address = listener.getsockname()
++        addresses = [refused_address(), address] if fallback else [address]
++        with closing(TCPClient(resolver=FixedResolver(*addresses))) as client:
++            with closing(await client.connect(HOST, address[1])) as stream:
++                if close_client:
++                    # Closing the factory does not revoke a returned stream.
++                    client.close()
++                peer, _ = await loop.sock_accept(listener)
++                with peer:
++                    await stream.write(b"p")
++                    assert await loop.sock_recv(peer, 1) == b"p"
++                    await loop.sock_sendall(peer, b"pong")
++                    assert await stream.read_bytes(4) == b"pong"
++
++
++def test_tcp_round_trip():
++    run(tcp_round_trip)
++
++
++def test_close_client_preserves_returned_stream():
++    run(lambda loop: tcp_round_trip(loop, close_client=True))
++
++
++def test_tcp_falls_back_to_second_address():
++    run(lambda loop: tcp_round_trip(loop, fallback=True))
++
++
++def test_tls_round_trip():
++    async def scenario(loop):
++        context, server_context = tls_contexts()
++        with bound_socket() as listener:
++            address = listener.getsockname()
++            server = LoopbackTLSPeer(listener, server_context)
++            try:
++                with closing(TCPClient(resolver=FixedResolver(address))) as client:
++                    with closing(await client.connect(
++                        HOST, address[1], ssl_options=context, timeout=60,
++                    )) as stream:
++                        peer = await server.accepted
++                        await stream.write(b"ping")
++                        assert await peer.read_bytes(4) == b"ping"
++                        await peer.write(b"pong")
++                        assert await stream.read_bytes(4) == b"pong"
++            finally:
++                server.stop()
++
++    run(scenario)

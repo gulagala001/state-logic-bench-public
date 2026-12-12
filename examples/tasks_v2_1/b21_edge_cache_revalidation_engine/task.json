@@ -1,0 +1,11 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_edge_cache_revalidation_engine",
+  "origin_date": "2026-11-26",
+  "family": "edge_cache_revalidation_engine",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "design_kernel_spec": "edge_cache_revalidation_engine",
+  "max_wall_seconds": 60.0
+}

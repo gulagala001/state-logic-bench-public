@@ -1,0 +1,394 @@
+diff --git a/server/slbprobe/slb_deferred_pull_statuses_test.go b/server/slbprobe/slb_deferred_pull_statuses_test.go
+new file mode 100644
+index 0000000..26f425a
+--- /dev/null
++++ b/server/slbprobe/slb_deferred_pull_statuses_test.go
+@@ -0,0 +1,388 @@
++package slbprobe_test
++
++import (
++	"errors"
++	"flag"
++	"fmt"
++	"net"
++	"net/url"
++	"slices"
++	"strings"
++	"sync"
++	"testing"
++	"time"
++
++	"github.com/nats-io/nats-server/v2/server"
++	"github.com/nats-io/nats.go"
++)
++
++// All advertised cluster routes go through loopback relays. Hold bytes on
++// these links without closing the TCP sessions or touching server internals.
++type routeGate struct {
++	mu     sync.Mutex
++	resume chan struct{}
++}
++
++func (g *routeGate) hold() func() {
++	g.mu.Lock()
++	ch := make(chan struct{})
++	g.resume = ch
++	g.mu.Unlock()
++	return sync.OnceFunc(func() {
++		g.mu.Lock()
++		defer g.mu.Unlock()
++		g.resume = nil
++		close(ch)
++	})
++}
++
++func (g *routeGate) relay(dst, src net.Conn) {
++	defer dst.Close()
++	defer src.Close()
++	buf := make([]byte, 32*1024)
++	for {
++		n, err := src.Read(buf)
++		if n != 0 {
++			g.mu.Lock()
++			resume := g.resume
++			g.mu.Unlock()
++			if resume != nil {
++				<-resume
++			}
++			if _, werr := dst.Write(buf[:n]); werr != nil {
++				return
++			}
++		}
++		if err != nil {
++			return
++		}
++	}
++}
++
++func noError(t *testing.T, err error) {
++	t.Helper()
++	if err != nil {
++		t.Fatal(err)
++	}
++}
++
++func eventually(t *testing.T, timeout time.Duration, description string, check func() bool) {
++	t.Helper()
++	for end := time.Now().Add(timeout); ; {
++		if check() {
++			return
++		}
++		if time.Now().After(end) {
++			t.Fatalf("timed out waiting for %s", description)
++		}
++		time.Sleep(10 * time.Millisecond)
++	}
++}
++
++func startCluster(t *testing.T) ([]*server.Server, *routeGate) {
++	t.Helper()
++	gate := new(routeGate)
++	var nodes []*server.Server
++	var seeds []*url.URL
++	var listeners []net.Listener
++	for range 3 {
++		listener, err := net.Listen("tcp", "127.0.0.1:0")
++		noError(t, err)
++		t.Cleanup(func() { listener.Close() })
++		listeners = append(listeners, listener)
++		seeds = append(seeds, &url.URL{Scheme: "nats-route", Host: listener.Addr().String()})
++	}
++	for i, listener := range listeners {
++		node, err := server.NewServer(&server.Options{
++			ServerName: fmt.Sprintf("node%d", i), Host: "127.0.0.1", Port: -1,
++			NoLog: true, NoSigs: true, JetStream: true, StoreDir: t.TempDir(),
++			JetStreamMaxMemory: 64 << 20, JetStreamMaxStore: 128 << 20,
++			Cluster: server.ClusterOpts{
++				Name: "SLB", Host: "127.0.0.1", Port: -1,
++				Advertise: listener.Addr().String(), NoAdvertise: true, PoolSize: -1,
++			},
++			Routes: slices.Delete(slices.Clone(seeds), i, i+1),
++		})
++		noError(t, err)
++		go node.Start()
++		t.Cleanup(node.Shutdown)
++		if !node.ReadyForConnections(5 * time.Second) {
++			t.Fatal("node did not become ready")
++		}
++		var address string
++		eventually(t, 2*time.Second, "route listener", func() bool {
++			if addr := node.ClusterAddr(); addr != nil {
++				address = addr.String()
++			}
++			return address != ""
++		})
++		go func() {
++			for {
++				incoming, err := listener.Accept()
++				if err != nil {
++					return
++				}
++				go func() {
++					outgoing, err := net.DialTimeout("tcp", address, time.Second)
++					if err != nil {
++						incoming.Close()
++						return
++					}
++					go gate.relay(incoming, outgoing)
++					gate.relay(outgoing, incoming)
++				}()
++			}
++		}()
++		nodes = append(nodes, node)
++	}
++	eventually(t, 12*time.Second, "cluster routes and three eligible JetStream peers", func() bool {
++		leader := false
++		for _, node := range nodes {
++			if node.NumRoutes() != 2 {
++				return false
++			}
++			leader = leader || len(node.JetStreamClusterPeers()) == 3
++		}
++		return leader
++	})
++	return nodes, gate
++}
++
++const stream, consumer = "SLB", "C"
++
++func fixture(t *testing.T, messages int) (*nats.Conn, nats.JetStreamContext, *routeGate) {
++	t.Helper()
++	nodes, gate := startCluster(t)
++	nc, err := nats.Connect(nodes[0].ClientURL(), nats.NoReconnect())
++	noError(t, err)
++	t.Cleanup(nc.Close)
++	js, err := nc.JetStream(nats.MaxWait(5 * time.Second))
++	noError(t, err)
++	_, err = js.AddStream(&nats.StreamConfig{
++		Name: stream, Subjects: []string{"sample"}, Storage: nats.MemoryStorage, Replicas: 3,
++	})
++	noError(t, err)
++	_, err = js.AddConsumer(stream, &nats.ConsumerConfig{
++		Durable: consumer, Replicas: 3, AckPolicy: nats.AckExplicitPolicy, AckWait: time.Minute,
++	})
++	noError(t, err)
++	for i := 1; i <= messages; i++ {
++		_, err := js.Publish("sample", []byte(payload(i)))
++		noError(t, err)
++	}
++	// The client must reach the consumer leader locally while routes are held.
++	var ci *nats.ConsumerInfo
++	eventually(t, 4*time.Second, "replicated consumer leader", func() bool {
++		ci, err = js.ConsumerInfo(stream, consumer, nats.MaxWait(200*time.Millisecond))
++		return err == nil && ci.Cluster != nil && ci.Cluster.Leader != "" && len(ci.Cluster.Replicas) == 2
++	})
++	for _, node := range nodes {
++		if node.Name() == ci.Cluster.Leader {
++			nc, err := nats.Connect(node.ClientURL(), nats.NoReconnect())
++			noError(t, err)
++			t.Cleanup(nc.Close)
++			js, err := nc.JetStream(nats.MaxWait(250 * time.Millisecond))
++			noError(t, err)
++			return nc, js, gate
++		}
++	}
++	t.Fatalf("consumer leader %q not found", ci.Cluster.Leader)
++	return nil, nil, nil
++}
++
++func payload(i int) string { return fmt.Sprintf("%d:%s", i, strings.Repeat("x", 200)) }
++
++func inbox(t *testing.T, nc *nats.Conn) *nats.Subscription {
++	t.Helper()
++	sub, err := nc.SubscribeSync(nc.NewInbox())
++	noError(t, err)
++	t.Cleanup(func() { sub.Unsubscribe() })
++	noError(t, nc.FlushTimeout(time.Second))
++	return sub
++}
++
++func pull(t *testing.T, nc *nats.Conn, sub *nats.Subscription, body string) {
++	t.Helper()
++	noError(t, nc.PublishRequest(fmt.Sprintf("$JS.API.CONSUMER.MSG.NEXT.%s.%s", stream, consumer), sub.Subject, []byte(body)))
++	noError(t, nc.FlushTimeout(time.Second))
++}
++
++func settled(t *testing.T, js nats.JetStreamContext, selected int) {
++	t.Helper()
++	// This is a public progress barrier: selected explicit-ack messages have
++	// become pending and no pulls are still waiting. Routes are still held.
++	eventually(t, 2500*time.Millisecond, fmt.Sprintf("%d pending acks and no waiting pulls", selected), func() bool {
++		ci, err := js.ConsumerInfo(stream, consumer)
++		return err == nil && ci.NumAckPending == selected && ci.NumWaiting == 0
++	})
++}
++
++func quiet(t *testing.T, sub *nats.Subscription) {
++	t.Helper()
++	if m, err := sub.NextMsg(60 * time.Millisecond); !errors.Is(err, nats.ErrTimeout) {
++		t.Fatalf("reply before releasing routes: %v (%v)", m, err)
++	}
++}
++
++func observe(t *testing.T, sub *nats.Subscription, data []int, statuses int) string {
++	t.Helper()
++	for _, i := range data {
++		m, err := sub.NextMsg(2 * time.Second)
++		noError(t, err)
++		if len(m.Header) != 0 || string(m.Data) != payload(i) {
++			t.Fatalf("expected data message %d before statuses, got headers %v and payload %q", i, m.Header, m.Data)
++		}
++	}
++	var tokens []string
++	for len(tokens) <= statuses {
++		m, err := sub.NextMsg(450 * time.Millisecond)
++		if errors.Is(err, nats.ErrTimeout) {
++			break
++		}
++		noError(t, err)
++		if len(m.Data) != 0 {
++			t.Fatalf("unexpected extra payload %q", m.Data)
++		}
++		var token string
++		switch m.Header.Get("Status") + " " + m.Header.Get("Description") {
++		case "404 No Messages":
++			token = "NO_MESSAGES"
++		case "408 Request Timeout":
++			if m.Header.Get("Nats-Pending-Bytes") != "0" {
++				t.Fatalf("malformed timeout headers: %v", m.Header)
++			}
++			token = "TIMEOUT_" + m.Header.Get("Nats-Pending-Messages")
++		case "409 Batch Completed":
++			if m.Header.Get("Nats-Pending-Messages") != "0" || m.Header.Get("Nats-Pending-Bytes") == "" {
++				t.Fatalf("malformed completion headers: %v", m.Header)
++			}
++			token = "COMPLETE"
++		case "409 Message Size Exceeds MaxBytes":
++			if m.Header.Get("Nats-Pending-Messages") != "3" || m.Header.Get("Nats-Pending-Bytes") != "1" {
++				t.Fatalf("malformed byte-limit headers: %v", m.Header)
++			}
++			token = "BYTE_LIMIT"
++		default:
++			t.Fatalf("unexpected status headers: %v", m.Header)
++		}
++		tokens = append(tokens, token)
++	}
++	if len(tokens) == 0 {
++		return "NONE"
++	}
++	return strings.Join(tokens, "_THEN_")
++}
++
++// Only the A1 observation runner passes this flag. Setup, delivery and wire
++// validation still fail normally; A1 compares the recorded outcomes itself.
++var observeOnly = flag.Bool("slb-observe-only", false, "report pull status tokens without asserting the fixed outcome")
++
++func expect(t *testing.T, scenario, actual, want string) {
++	t.Helper()
++	t.Logf("SLB_OBSERVATION %s %s", scenario, actual)
++	if !*observeOnly && actual != want {
++		t.Errorf("%s: got %s, want %s", scenario, actual, want)
++	}
++}
++
++const complete = `{"batch":1,"max_bytes":10000}`
++
++func TestSLBSharedCompletionAndTimeout(t *testing.T) {
++	t.Parallel()
++	nc, js, gate := fixture(t, 2)
++	reply := inbox(t, nc)
++	resume := gate.hold()
++	defer resume()
++	pull(t, nc, reply, complete)
++	settled(t, js, 1)
++	pull(t, nc, reply, `{"batch":2,"expires":450000000}`)
++	settled(t, js, 2)
++	quiet(t, reply)
++	resume()
++	expect(t, "shared_completion_timeout", observe(t, reply, []int{1, 2}, 2), "COMPLETE_THEN_TIMEOUT_1")
++}
++
++func TestSLBSharedDuplicateCompletion(t *testing.T) {
++	t.Parallel()
++	nc, js, gate := fixture(t, 3)
++	reply := inbox(t, nc)
++	resume := gate.hold()
++	defer resume()
++	for i := 1; i <= 3; i++ {
++		pull(t, nc, reply, complete)
++		settled(t, js, i)
++	}
++	quiet(t, reply)
++	resume()
++	expect(t, "shared_duplicate_completion", observe(t, reply, []int{1, 2, 3}, 3), "COMPLETE_THEN_COMPLETE_THEN_COMPLETE")
++}
++
++func TestSLBSharedCompletionAndByteLimit(t *testing.T) {
++	t.Parallel()
++	nc, js, gate := fixture(t, 2)
++	reply := inbox(t, nc)
++	resume := gate.hold()
++	defer resume()
++	pull(t, nc, reply, complete)
++	settled(t, js, 1)
++	pull(t, nc, reply, `{"batch":3,"max_bytes":1}`)
++	// The next pull consumes the message the byte-limited pull couldn't take.
++	pull(t, nc, reply, `{"batch":1}`)
++	settled(t, js, 2)
++	quiet(t, reply)
++	resume()
++	expect(t, "shared_completion_byte_limit", observe(t, reply, []int{1, 2}, 2), "COMPLETE_THEN_BYTE_LIMIT")
++}
++
++func TestSLBSeparateInboxes(t *testing.T) {
++	t.Parallel()
++	nc, js, gate := fixture(t, 2)
++	first, second := inbox(t, nc), inbox(t, nc)
++	resume := gate.hold()
++	defer resume()
++	pull(t, nc, first, complete)
++	settled(t, js, 1)
++	pull(t, nc, second, `{"batch":2,"expires":450000000}`)
++	settled(t, js, 2)
++	quiet(t, first)
++	quiet(t, second)
++	resume()
++	a := observe(t, first, []int{1}, 1)
++	b := observe(t, second, []int{2}, 1)
++	expect(t, "separate_inboxes", a+"_AND_"+b, "COMPLETE_AND_TIMEOUT_1")
++}
++
++func TestSLBReuseAfterDrain(t *testing.T) {
++	t.Parallel()
++	nc, js, gate := fixture(t, 2)
++	reply := inbox(t, nc)
++	for i := 1; i <= 2; i++ {
++		resume := gate.hold()
++		defer resume()
++		body, want := complete, "COMPLETE"
++		if i == 2 {
++			body, want = `{"batch":1}`, "NONE"
++		}
++		pull(t, nc, reply, body)
++		settled(t, js, i)
++		quiet(t, reply)
++		resume()
++		actual := observe(t, reply, []int{i}, 1)
++		if i == 1 && actual != want {
++			t.Fatalf("first pull: got %s, want %s", actual, want)
++		}
++		if i == 2 {
++			expect(t, "reuse_after_drain", "COMPLETE_THEN_"+actual, "COMPLETE_THEN_NONE")
++		}
++	}
++}
++
++func TestSLBNoWaitOnEmptyStream(t *testing.T) {
++	t.Parallel()
++	nc, _, gate := fixture(t, 0)
++	reply := inbox(t, nc)
++	resume := gate.hold()
++	defer resume()
++	pull(t, nc, reply, `{"batch":1,"no_wait":true}`)
++	expect(t, "empty_no_wait", observe(t, reply, nil, 1), "NO_MESSAGES")
++}

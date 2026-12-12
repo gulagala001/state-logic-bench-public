@@ -1,0 +1,12 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "task_id": "b21_collab_doc_sync_engine",
+  "origin_date": "2026-11-25",
+  "family": "collab_doc_sync_engine",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "collab_doc_sync_engine",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

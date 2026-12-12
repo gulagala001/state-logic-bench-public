@@ -1,0 +1,302 @@
+diff --git a/tests/test_slb_sync_interrupt_close.py b/tests/test_slb_sync_interrupt_close.py
+new file mode 100644
+--- /dev/null
++++ b/tests/test_slb_sync_interrupt_close.py
+@@ -0,0 +1,297 @@
++"""Black-box coverage of synchronous WebSocket shutdown over local sockets."""
++
++import select
++import socket
++import threading
++from concurrent.futures import Future, wait
++from contextlib import ExitStack, contextmanager
++from http import HTTPStatus
++
++import pytest
++
++from websockets.exceptions import ConnectionClosedError, ConnectionClosedOK, InvalidStatus
++from websockets.frames import BINARY, CLOSE, PING, TEXT, Close, Frame
++from websockets.protocol import CLOSED
++from websockets.server import ServerProtocol
++from websockets.sync.client import connect
++
++
++IO_LIMIT = 5
++SHUTDOWN_LIMIT = 2
++CLOSE_TIMEOUT = 0.2
++
++
++class MissedReadWakeup(socket.socket):
++    """Transport double for a platform that doesn't wake an in-flight read.
++
++    Keep a reference to the real socket for the read. Local teardown closes
++    the public descriptor and stops writes, but the pending read still waits
++    for data or EOF from the peer. Model that ordering explicitly instead of
++    trying to win the OS race in CPython #154224. No library hooks are patched.
++    """
++
++    def __init__(self, sock):
++        self.reader = sock.dup()
++        super().__init__(sock.family, sock.type, sock.proto, fileno=sock.detach())
++        self.fail_writes = False
++
++    def recv(self, size):
++        if self.gettimeout() == 0:
++            return super().recv(size)
++        # Socket timeouts for writes mustn't change the simulated missed wakeup.
++        # Cleanup sends peer EOF, even if the observed operation was stuck.
++        readable, _, _ = select.select([self.reader], [], [], 2 * IO_LIMIT)
++        assert readable, "test transport wasn't released by its peer"
++        return self.reader.recv(size)
++
++    def sendall(self, data):
++        if self.fail_writes:
++            raise BrokenPipeError("transport lost its write side")
++        super().sendall(data)
++
++    def shutdown(self, how):
++        super().shutdown(socket.SHUT_WR if how == socket.SHUT_RDWR else how)
++
++
++class Peer:
++    """Drive the wire independently of the synchronous connection under test."""
++
++    def __init__(self, sock):
++        self.sock = sock
++        self.protocol = ServerProtocol()
++        self.pending = []
++
++    def event(self):
++        while not self.pending:
++            data = self.sock.recv(4096)
++            assert data, "unexpected EOF from client"
++            self.protocol.receive_data(data)
++            self.pending.extend(self.protocol.events_received())
++        return self.pending.pop(0)
++
++    def flush(self, *, withhold_eof=False):
++        for data in self.protocol.data_to_send():
++            if data:
++                self.sock.sendall(data)
++            elif not withhold_eof:
++                self.sock.shutdown(socket.SHUT_WR)
++
++    def accept(self):
++        self.protocol.send_response(self.protocol.accept(self.event()))
++        self.flush()
++
++    def reject(self):
++        self.event()  # read the full request before responding
++        self.sock.sendall(
++            b"HTTP/1.1 410 Gone\r\nConnection: keep-alive\r\nContent-Length: 0\r\n\r\n"
++        )
++
++    def frame(self, opcode, payload):
++        event = self.event()
++        assert isinstance(event, Frame) and event.opcode is opcode and event.data == payload, event
++
++
++class Wire:
++    def __init__(self, client, peer, *, close_timeout):
++        self.client = client
++        self.peer = peer
++        self.calls = []
++        self.close_timeout = close_timeout
++
++    def start(self, operation, *args, **kwargs):
++        # Keep the exception as a result, distinct from a watchdog expiry.
++        started = threading.Event()
++        result = Future()
++
++        def run():
++            started.set()
++            try:
++                value = operation(*args, **kwargs)
++            except Exception as exc:
++                value = exc
++            result.set_result(value)
++
++        thread = threading.Thread(target=run, daemon=True)
++        self.calls.append(thread)
++        thread.start()
++        assert started.wait(IO_LIMIT), "test worker didn't start"
++        return result
++
++    def start_open(self, *, open_timeout=IO_LIMIT):
++        return self.start(
++            connect,
++            "ws://127.0.0.1/",
++            sock=self.client,
++            proxy=None,
++            compression=None,
++            ping_interval=None,
++            open_timeout=open_timeout,
++            close_timeout=self.close_timeout,
++            legacy=True,
++        )
++
++    def open(self):
++        opening = self.start_open()
++        self.peer.accept()
++        assert wait([opening], timeout=IO_LIMIT).done, "valid handshake didn't finish"
++        ws = opening.result()
++        if isinstance(ws, Exception):
++            raise ws
++        return ws
++
++
++@contextmanager
++def wire(*, missed_wakeup=False):
++    left, right = socket.socketpair()
++    with ExitStack() as stack:
++        stack.enter_context(left)
++        stack.enter_context(right)
++        if missed_wakeup:
++            client = stack.enter_context(MissedReadWakeup(left))
++            stack.callback(client.reader.close)
++        else:
++            client = left
++        right.settimeout(IO_LIMIT)
++        exchange = Wire(
++            client, Peer(right), close_timeout=CLOSE_TIMEOUT if missed_wakeup else IO_LIMIT
++        )
++        try:
++            yield exchange
++        finally:
++            # Release actual reads before joining, including on assertion failure.
++            right.close()
++            for thread in exchange.calls:
++                thread.join(IO_LIMIT)
++                assert not thread.is_alive(), "worker didn't exit even after peer EOF"
++
++
++def completed(*calls):
++    pending = wait(calls, timeout=SHUTDOWN_LIMIT).not_done
++    assert not pending, "shutdown still waiting on a peer that hasn't sent EOF"
++    return tuple(call.result() for call in calls)
++
++
++def test_opening_timeout_returns_without_peer_eof():
++    with wire(missed_wakeup=True) as link:
++        opening = link.start_open(open_timeout=CLOSE_TIMEOUT)
++        link.peer.event()  # Consume request but don't respond or close the peer.
++        (exc,) = completed(opening)
++        assert isinstance(exc, TimeoutError)
++
++
++def test_concurrent_close_releases_receive_without_peer_reply():
++    with wire(missed_wakeup=True) as link:
++        ws = link.open()
++        reading = link.start(ws.recv)
++        assert not reading.done()
++        closing = link.start(ws.close, 1000, "stop")
++        link.peer.frame(CLOSE, Close(1000, "stop").serialize())
++        close_result, exc = completed(closing, reading)
++        assert close_result is None
++        assert isinstance(exc, ConnectionClosedError)
++        assert exc.rcvd is None
++        assert exc.sent == Close(1000, "stop")
++        assert ws.state is CLOSED
++
++
++def test_peer_close_without_tcp_eof_does_not_stall_shutdown():
++    with wire(missed_wakeup=True) as link:
++        ws = link.open()
++        close = Close(1000, "peer done")
++        link.peer.protocol.send_close(close.code, close.reason)
++        link.peer.flush()
++        link.peer.frame(CLOSE, close.serialize())
++        link.peer.flush(withhold_eof=True)
++        assert completed(link.start(ws.close)) == (None,)
++        assert ws.state is CLOSED
++        with pytest.raises(ConnectionClosedOK) as raised:
++            ws.recv(timeout=IO_LIMIT)
++        assert raised.value.sent == raised.value.rcvd == close
++
++
++def test_write_failure_returns_without_peer_eof():
++    with wire(missed_wakeup=True) as link:
++        ws = link.open()
++        link.client.fail_writes = True
++        (exc,) = completed(link.start(ws.send, "lost write"))
++        assert isinstance(exc, ConnectionClosedError)
++        assert isinstance(exc.__cause__, BrokenPipeError)
++        assert ws.state is CLOSED
++
++
++def test_text_round_trip():
++    with wire() as link:
++        ws = link.open()
++        message = "temperature: 20 °C ☀"
++        ws.send(message)
++        link.peer.frame(TEXT, message.encode())
++        link.peer.protocol.send_text(message.encode())
++        link.peer.flush()
++        assert ws.recv(timeout=IO_LIMIT) == message
++
++
++def test_binary_round_trip():
++    with wire() as link:
++        ws = link.open()
++        payload = b"\x00\xff\x80"
++        ws.send(memoryview(payload))
++        link.peer.frame(BINARY, payload)
++        link.peer.protocol.send_binary(payload)
++        link.peer.flush()
++        assert ws.recv(timeout=IO_LIMIT) == payload
++
++
++def test_ping_pong():
++    with wire() as link:
++        ws = link.open()
++        pong = ws.ping(b"are you there?")
++        link.peer.frame(PING, b"are you there?")
++        assert not pong.is_set()
++        link.peer.flush()
++        assert pong.wait(IO_LIMIT)
++
++
++def test_clean_close_handshake():
++    with wire() as link:
++        ws = link.open()
++        close = Close(1000, "done")
++        closing = link.start(ws.close, close.code, close.reason)
++        link.peer.frame(CLOSE, close.serialize())
++        link.peer.flush()
++        assert completed(closing) == (None,)
++        assert completed(link.start(ws.close)) == (None,)
++        assert ws.close_code == close.code
++        assert ws.close_reason == close.reason
++        with pytest.raises(ConnectionClosedOK) as raised:
++            ws.recv(timeout=IO_LIMIT)
++        assert raised.value.rcvd == raised.value.sent == close
++
++
++def test_receive_timeout_leaves_connection_usable():
++    with wire() as link:
++        ws = link.open()
++        with pytest.raises(TimeoutError):
++            ws.recv(timeout=0)
++        link.peer.protocol.send_text(b"after timeout")
++        link.peer.flush()
++        assert ws.recv(timeout=IO_LIMIT) == "after timeout"
++
++
++def test_http_rejection_on_keepalive():
++    with wire() as link:
++        opening = link.start_open()
++        link.peer.reject()
++        (exc,) = completed(opening)
++        assert isinstance(exc, InvalidStatus)
++        assert exc.response.status_code == HTTPStatus.GONE
++
++
++def test_unexpected_peer_eof_is_reported():
++    with wire() as link:
++        ws = link.open()
++        link.peer.sock.shutdown(socket.SHUT_WR)
++        with pytest.raises(ConnectionClosedError) as raised:
++            ws.recv(timeout=IO_LIMIT)
++        assert raised.value.rcvd is None
++        assert raised.value.sent is None
++        assert ws.state is CLOSED

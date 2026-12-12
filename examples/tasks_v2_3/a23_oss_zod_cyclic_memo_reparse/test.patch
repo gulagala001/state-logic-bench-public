@@ -1,0 +1,183 @@
+diff --git a/slb-tests/resolve-zod-source.mjs b/slb-tests/resolve-zod-source.mjs
+new file mode 100644
+index 0000000..8f688a4
+--- /dev/null
++++ b/slb-tests/resolve-zod-source.mjs
+@@ -0,0 +1,20 @@
++// Upstream TypeScript spells its relative ESM imports as emitted .js paths.
++// Let real .js files win; fall back to .ts only within the source checkout.
++import { registerHooks } from 'node:module';
++import { resolve } from 'node:path';
++import { pathToFileURL } from 'node:url';
++
++const source = pathToFileURL(resolve('packages/zod/src') + '/');
++registerHooks({
++  resolve(specifier, context, nextResolve) {
++    try {
++      return nextResolve(specifier, context);
++    } catch (error) {
++      if (error.code !== 'ERR_MODULE_NOT_FOUND' || !context.parentURL?.startsWith(source.href) ||
++          !/^\.\.?\//.test(specifier) || !specifier.endsWith('.js')) throw error;
++      const candidate = new URL(specifier.slice(0, -3) + '.ts', context.parentURL);
++      if (!candidate.href.startsWith(source.href)) throw error;
++      return nextResolve(candidate.href, context);
++    }
++  },
++});
+diff --git a/slb-tests/zod-cyclic-parse.test.ts b/slb-tests/zod-cyclic-parse.test.ts
+new file mode 100644
+index 0000000..cd69cff
+--- /dev/null
++++ b/slb-tests/zod-cyclic-parse.test.ts
+@@ -0,0 +1,151 @@
++import assert from 'node:assert/strict';
++import { test } from 'node:test';
++import * as z from '../packages/zod/src/v4/index.ts';
++
++type Link = { rating: unknown; next?: Link };
++const cycle = (rating: unknown = 'not a number') => {
++  const head: Link = { rating };
++  const tail: Link = { rating: 7, next: head };
++  head.next = tail;
++  return { head, tail };
++};
++
++const Entry = z.object({
++  rating: z.number(),
++  get next() { return Entry.optional(); },
++});
++
++function paths(result: { success: boolean; error?: { issues: ReadonlyArray<{ path: PropertyKey[] }> } }) {
++  assert.equal(result.success, false, 'validation unexpectedly accepted the graph');
++  return result.error!.issues.map(issue => issue.path);
++}
++
++test('catch_does_not_hide_a_later_reference_error', () => {
++  const schema = z.object({ head: Entry.catch({ rating: 0 }), tail: Entry });
++  assert.deepEqual(paths(schema.safeParse(cycle())), [['tail', 'next', 'rating']]);
++});
++
++test('narrower_union_option_still_validates_the_cycle', () => {
++  const schema = z.union([z.object({ head: Entry, tail: Entry }), z.object({ tail: Entry })]);
++  assert.equal(schema.safeParse(cycle()).success, false);
++});
++
++test('refinement_failure_remains_visible_through_the_other_reference', () => {
++  const Checked = z.object({
++    rating: z.unknown(),
++    get next() { return Checked.optional(); },
++  }).refine(item => typeof item.rating === 'number', { message: 'rating must be numeric' });
++  const schema = z.object({ head: Checked.catch({ rating: 0 }), tail: Checked });
++  const result = schema.safeParse(cycle());
++  assert.deepEqual(paths(result), [['tail', 'next']]);
++  assert.equal(result.error!.issues[0]!.message, 'rating must be numeric');
++});
++
++test('async_fallback_does_not_mask_error_after_awaited_refinement', async () => {
++  const Checked = z.object({
++    rating: z.unknown(),
++    get next() { return Checked.optional(); },
++  }).refine(async item => typeof item.rating !== 'string' ||
++    (await Promise.resolve(), false));
++  let announceFallback!: () => void;
++  const fallback = new Promise<void>(resolve => { announceFallback = resolve; });
++  const schema = z.object({
++    head: Checked.catch(() => { announceFallback(); return { rating: 0 }; }),
++    tail: z.preprocess(async value => { await fallback; return value; }, Checked),
++  });
++  assert.deepEqual(paths(await schema.safeParseAsync(cycle())), [['tail', 'next']]);
++});
++
++test('preprocessed_cycle_from_a_third_node_is_not_accepted', async () => {
++  const Wrapped = z.object({
++    rating: z.number(),
++    next: z.preprocess(value => value, z.lazy(() => Wrapped)),
++  });
++  const first: Link = { rating: 'bad' };
++  const last: Link = { rating: 3, next: first };
++  first.next = { rating: 2, next: last };
++  const schema = z.union([z.object({ first: Wrapped }), z.object({ last: Wrapped })]);
++  assert.equal((await schema.safeParseAsync({ first, last })).success, false);
++});
++
++test('nested_union_does_not_accept_a_back_reference_to_invalid_data', () => {
++  const Recursive = z.object({
++    rating: z.number(),
++    get parent() { return Recursive.optional(); },
++    get next() { return Recursive.optional(); },
++    get detail() {
++      return z.union([
++        z.object({ head: Recursive, tail: Recursive }), z.object({ tail: Recursive }),
++      ]).optional();
++    },
++  });
++  type Branch = Link & { parent?: Branch; detail?: { head: Branch; tail: Branch } };
++  const { head, tail }: { head: Branch; tail: Branch } = cycle();
++  const root: Branch = { rating: 1, detail: { head, tail } };
++  head.parent = root;
++  assert.equal(Recursive.safeParse(root).success, false);
++});
++
++test('valid_union_preserves_shared_cycle_and_falls_back_to_matching_shape', () => {
++  const schema = z.union([
++    z.object({ head: Entry, kind: z.literal('other') }),
++    z.object({ head: Entry, tail: Entry, kind: z.literal('graph') }),
++  ]);
++  const input = cycle(8);
++  const parsed = schema.parse({ ...input, kind: 'graph' });
++  assert.equal(parsed.kind, 'graph');
++  assert.notStrictEqual(parsed.head, input.head);
++  assert.strictEqual(parsed.head.next, parsed.tail);
++  assert.strictEqual(parsed.tail.next, parsed.head);
++});
++
++test('catch_still_returns_the_requested_fallback_for_an_invalid_cycle', () => {
++  assert.deepEqual(Entry.catch({ rating: 20 }).parse(cycle().head), { rating: 20 });
++});
++
++test('shared_invalid_node_replays_errors_at_both_paths', () => {
++  const shared = { rating: 'wrong' };
++  const schema = z.object({ left: Entry, right: Entry });
++  assert.deepEqual(paths(schema.safeParse({ left: shared, right: shared })), [
++    ['left', 'rating'], ['right', 'rating'],
++  ]);
++});
++
++test('concurrent_async_references_each_report_the_field_failure', async () => {
++  const AsyncEntry = z.object({
++    rating: z.number().refine(async value => (await Promise.resolve(), value > 0)),
++    get next() { return AsyncEntry.optional(); },
++  });
++  const shared = { rating: -1 };
++  const schema = z.object({ left: AsyncEntry, right: AsyncEntry });
++  assert.deepEqual(paths(await schema.safeParseAsync({ left: shared, right: shared })), [
++    ['left', 'rating'], ['right', 'rating'],
++  ]);
++});
++
++test('unrelated_caught_errors_do_not_repeat_work_on_a_shared_graph', () => {
++  let fieldReads = 0;
++  const Node = z.object({
++    rating: z.number(),
++    get parent() { return Node.optional(); },
++    get child() { return Node.optional(); },
++    get candidates() { return z.array(Node).catch([]).optional(); },
++  });
++  type Branch = { rating: unknown; parent?: Branch; child?: Branch; candidates?: Branch[] };
++  const root: Branch = { rating: 0 };
++  const common = Array.from({ length: 24 }, (_, i): Branch => ({
++    get rating() { fieldReads++; return i; },
++    parent: root,
++  }));
++  for (let i = 1; i < common.length; i++) common[i - 1]!.child = common[i];
++  root.candidates = Array.from({ length: 24 }, () => ({ rating: 'bad', child: common[0] }));
++  assert.deepEqual(Node.parse(root).candidates, []);
++  assert.ok(fieldReads >= common.length && fieldReads <= 3 * common.length, `read ${fieldReads} ratings`);
++});
++
++test('a_new_parse_validates_mutated_input_again', () => {
++  const { head } = cycle(9);
++  assert.equal(Entry.safeParse(head).success, true);
++  head.rating = 'changed';
++  assert.deepEqual(paths(Entry.safeParse(head)), [['rating']]);
++});

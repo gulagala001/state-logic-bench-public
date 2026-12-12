@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "rust",
+  "task_id": "b23_rs_lsm_compaction_snapshot_mvcc_arbiter",
+  "origin_date": "2026-11-27",
+  "family": "rs_lsm_mvcc_compaction",
+  "tier": 3,
+  "quadrant": "system_tools_lang",
+  "design_kernel_spec": "rs_lsm_mvcc_compaction",
+  "max_wall_seconds": 60.0,
+  "private_anchor": false
+}

@@ -1,0 +1,13 @@
+{
+  "task_format": "v2_design_kernel",
+  "track": "B",
+  "language": "typescript",
+  "task_id": "b31_ts_storyboard_selective_history",
+  "origin_date": "2026-12-12",
+  "family": "storyboard_selective_history",
+  "tier": 3,
+  "quadrant": "client_interaction",
+  "design_kernel_spec": "v31_ts_storyboard_selective_history",
+  "max_wall_seconds": 45.0,
+  "private_anchor": false
+}

@@ -1,0 +1,12 @@
+# Keep one browser session across many tabs
+
+[Auth.js #3940](https://github.com/nextauthjs/next-auth/discussions/3940) describes multiple tabs trading the same single-use refresh token at once. Here reuse under a different operation can revoke the entire session family. Never have two refresh calls in flight in the browser.
+A healthy online request should dispatch immediately. Start a needed refresh when there is no attempt in flight. Resume waiting requests on the event that makes them ready; hold offline requests for reconnect and finish each request once. Don’t send a request with an expired token or reuse a token after its 401 is observed, even in another tab.
+
+A login installs a fresh family for the browser. Logout and a current-family `revoked` result sign it out. Stop using that family immediately, finish its unfinished requests as `signed_out` when their tabs can run, and never let old replies, packets or replayed events revive it or affect a later login.
+Publish each tab’s sign-in status. Broadcast login, rotation and sign-out so receiving tabs update even without another user action. Broadcasts can be delayed, duplicated or lost; running tabs must still converge on clock or reconnect events. Closing, freezing or disconnecting the tab performing a refresh must not leave the others stuck.
+
+The origin port supplies durable JSON shared by tabs (initially `null`, each constructor/step runs as a serialized origin transaction). It works offline. The browser starts signed out; each tab starts online; packets and network calls require a connection. Login/logout arrive at one online tab. Requests and clock events can arrive offline; in-flight API calls to live tabs can reply late.
+An attempt occupies the refresh transport until its callback arrives or `timeoutMs` elapses, whichever comes first. A retired attempt can still deliver its result to a live tab, even offline. `retry` is ambiguous about whether the issuer rotated; repeating the same operation with the same credential after retirement recovers its receipt if it committed. Tickets distinguish individual attempts; only the caller receives their results. A successful refresh replaces both tokens.
+
+Export `Coordinator` using `contract.ts` in `solution.ts`. Virtual `now` is shared across tabs. Redelivery to a tab keeps the same event ID and must not repeat effects; request IDs are unique within a tab. Use Node 24 native TypeScript, no dependencies, real timers, or I/O beyond the port.

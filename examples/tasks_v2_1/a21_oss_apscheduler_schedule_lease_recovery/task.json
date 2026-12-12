@@ -1,0 +1,67 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "task_id": "a21_oss_apscheduler_schedule_lease_recovery",
+  "origin_date": "2026-08-30",
+  "family": "oss_apscheduler_schedule_lease_recovery",
+  "tier": 3,
+  "quadrant": "business_collab_server",
+  "base_commit": "3ae6ba9e439d093da443b2702bf9edba006c9e05",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "agronholm/apscheduler",
+    "upstream_pr": 1129,
+    "upstream_url": "https://github.com/agronholm/apscheduler/pull/1129",
+    "upstream_issue": 1053,
+    "upstream_issue_url": "https://github.com/agronholm/apscheduler/issues/1053",
+    "merge_commit": "b35d7adacbc352b5fc063bf3e9dee526d11f798b",
+    "license": "MIT"
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "f2p_tests": [
+      "tests/test_slb_schedule_lease_recovery.py::test_memory_recovers_expired_schedule_lease",
+      "tests/test_slb_schedule_lease_recovery.py::test_sqlite_recovers_expired_schedule_lease_across_datastores",
+      "tests/test_slb_schedule_lease_recovery.py::test_async_scheduler_recovers_orphaned_daily_schedule",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_preserves_active_sibling_lease"
+    ],
+    "p2p_tests": [
+      "tests/test_slb_schedule_lease_recovery.py::test_schedule_acquire_release[memory]",
+      "tests/test_slb_schedule_lease_recovery.py::test_schedule_acquire_release[sqlite]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_preserves_active_schedule_lease[memory]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_preserves_active_schedule_lease[sqlite]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_cancels_expired_job[memory]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_cancels_expired_job[sqlite]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_removes_finished_schedule_without_jobs[memory]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_removes_finished_schedule_without_jobs[sqlite]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_retains_finished_schedule_with_job[memory]",
+      "tests/test_slb_schedule_lease_recovery.py::test_cleanup_retains_finished_schedule_with_job[sqlite]",
+      "tests/test_slb_schedule_lease_recovery.py::test_paused_schedule_is_not_acquired[memory]",
+      "tests/test_slb_schedule_lease_recovery.py::test_paused_schedule_is_not_acquired[sqlite]"
+    ],
+    "test_command": [
+      "pytest",
+      "-q",
+      "--noconftest",
+      "--disable-plugin-autoload"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 20.0,
+      "max_wall_seconds": 60.0
+    }
+  }
+}

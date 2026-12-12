@@ -1,0 +1,602 @@
+diff --git a/slbprobe/async_publish_test.go b/slbprobe/async_publish_test.go
+new file mode 100644
+index 0000000..de76f2a
+--- /dev/null
++++ b/slbprobe/async_publish_test.go
+@@ -0,0 +1,596 @@
++package slbprobe_test
++
++import (
++	"bufio"
++	"errors"
++	"flag"
++	"fmt"
++	"io"
++	"net"
++	"strconv"
++	"strings"
++	"sync/atomic"
++	"testing"
++	"time"
++
++	"github.com/nats-io/nats.go"
++	"github.com/nats-io/nats.go/jetstream"
++)
++
++var observe = flag.Bool("slb-observe-only", false, "report observations on this checkout")
++
++const budget = 2 * time.Second
++const deadline = 450 * time.Millisecond
++
++func receive[T any](t *testing.T, name string, c <-chan T) T {
++	t.Helper()
++	select {
++	case v := <-c:
++		return v
++	case <-time.After(budget):
++		t.Fatalf("timed out waiting for %s", name)
++		var zero T
++		return zero
++	}
++}
++
++func check(t *testing.T, id, got, want string) {
++	t.Helper()
++	t.Logf("SLB_OBSERVATION %s %s", id, got)
++	if !*observe && got != want {
++		t.Errorf("%s: observed %s, want %s", id, got, want)
++	}
++}
++
++// One client, one ephemeral TCP connection. The test decides whether and when
++// each actual PUB earns a reply. No stream configuration or server process.
++type publication struct {
++	subject, data, reply, sid string
++	conn                      net.Conn
++}
++type wire struct {
++	nc    *nats.Conn
++	pubs  chan publication
++	fault chan error
++}
++
++func connect(t *testing.T) *wire {
++	t.Helper()
++	ln, err := net.Listen("tcp4", "127.0.0.1:0")
++	if err != nil {
++		t.Fatal(err)
++	}
++	w := &wire{pubs: make(chan publication, 16), fault: make(chan error, 1)}
++	done := make(chan struct{})
++	go func() {
++		defer close(done)
++		c, err := ln.Accept()
++		if err == nil {
++			defer c.Close()
++			c.SetDeadline(time.Now().Add(12 * time.Second))
++			err = w.serve(c)
++		}
++		if err != nil {
++			w.fault <- err
++		}
++	}()
++	t.Cleanup(func() {
++		ln.Close()
++		// A base timeout handler can still be blocked. Do not call any
++		// methods of that JetStream publisher just to tear down the peer.
++		if w.nc != nil {
++			w.nc.Close()
++		}
++		receive(t, "peer shutdown", done)
++	})
++	w.nc, err = nats.Connect("nats://"+ln.Addr().String(), nats.NoReconnect(), nats.Timeout(budget), nats.NoCallbacksAfterClientClose())
++	if err != nil {
++		t.Fatalf("loopback handshake: %v", err)
++	}
++	return w
++}
++
++func (w *wire) serve(c net.Conn) error {
++	if _, err := io.WriteString(c, "INFO {\"server_id\":\"PROBE\",\"proto\":1,\"headers\":true,\"max_payload\":1048576}\r\n"); err != nil {
++		return err
++	}
++	r := bufio.NewReader(c)
++	subs := make(map[string]string) // SID -> wildcard reply inbox
++	for {
++		line, err := r.ReadString('\n')
++		if err != nil {
++			return err
++		}
++		f := strings.Fields(line)
++		if len(f) == 0 {
++			return fmt.Errorf("empty frame")
++		}
++		switch f[0] {
++		case "CONNECT", "PONG":
++		case "PING":
++			if _, err := io.WriteString(c, "PONG\r\n"); err != nil {
++				return err
++			}
++		case "SUB":
++			if len(f) != 3 {
++				return fmt.Errorf("unexpected SUB: %q", line)
++			}
++			subs[f[2]] = f[1]
++		case "UNSUB":
++			if len(f) != 2 {
++				return fmt.Errorf("unexpected UNSUB: %q", line)
++			}
++			delete(subs, f[1])
++		case "PUB", "HPUB":
++			fields := 4
++			if f[0] == "HPUB" {
++				fields = 5
++			}
++			if len(f) != fields {
++				return fmt.Errorf("expected publish with reply: %q", line)
++			}
++			n, err := strconv.Atoi(f[len(f)-1])
++			if err != nil || n < 0 || n > 8192 {
++				return fmt.Errorf("bad length: %q", line)
++			}
++			b := make([]byte, n+2)
++			if _, err = io.ReadFull(r, b); err != nil {
++				return err
++			}
++			if string(b[n:]) != "\r\n" {
++				return fmt.Errorf("bad publish terminator")
++			}
++			skip := 0
++			if f[0] == "HPUB" {
++				skip, err = strconv.Atoi(f[3])
++				if err != nil || skip < 0 || skip > n {
++					return fmt.Errorf("bad header length")
++				}
++			}
++			var sid string
++			for id, pat := range subs {
++				if strings.HasSuffix(pat, ".*") && strings.HasPrefix(f[2], strings.TrimSuffix(pat, "*")) {
++					sid = id
++					break
++				}
++			}
++			if sid == "" {
++				return fmt.Errorf("no matching subscription for %q", f[2])
++			}
++			select {
++			case w.pubs <- publication{f[1], string(b[skip:n]), f[2], sid, c}:
++			default:
++				return fmt.Errorf("too many unconsumed publishes")
++			}
++		default:
++			return fmt.Errorf("unexpected protocol line %q", line)
++		}
++	}
++}
++
++func (w *wire) next(t *testing.T) publication {
++	t.Helper()
++	select {
++	case p := <-w.pubs:
++		return p
++	case e := <-w.fault:
++		t.Fatalf("protocol: %v", e)
++	case <-time.After(budget):
++		t.Fatal("no publish on the wire")
++	}
++	return publication{}
++}
++func (p publication) expect(t *testing.T, data string) {
++	t.Helper()
++	if p.subject != "events" || p.data != data {
++		t.Fatalf("unexpected publish subject %q payload %q (want events %q)", p.subject, p.data, data)
++	}
++}
++func (p publication) ack(t *testing.T, seq uint64) {
++	t.Helper()
++	payload := fmt.Sprintf(`{"stream":"EVENTS","seq":%d}`, seq)
++	if _, err := fmt.Fprintf(p.conn, "MSG %s %s %d\r\n%s\r\n", p.reply, p.sid, len(payload), payload); err != nil {
++		t.Fatal(err)
++	}
++}
++func msg(data string) *nats.Msg { return &nats.Msg{Subject: "events", Data: []byte(data)} }
++
++// Keep the two public future types distinct; only normalize their observable
++// acknowledgement fields for the experiments shared by the two APIs.
++type future struct {
++	err func() <-chan error
++	ack func(*testing.T, uint64)
++}
++
++func futureOf[A any](errCh func() <-chan error, okCh func() <-chan *A, fields func(*A) (string, uint64)) future {
++	return future{errCh, func(t *testing.T, seq uint64) {
++		t.Helper()
++		a := receive(t, "positive ack", okCh())
++		if a == nil {
++			t.Fatal("nil ack")
++		}
++		stream, n := fields(a)
++		if stream != "EVENTS" || n != seq {
++			t.Fatalf("unexpected ack %s %d", stream, n)
++		}
++	}}
++}
++func modern(f jetstream.PubAckFuture, err error) (future, error) {
++	if err != nil {
++		return future{}, err
++	}
++	return futureOf(f.Err, f.Ok, func(a *jetstream.PubAck) (string, uint64) { return a.Stream, a.Sequence }), nil
++}
++func legacy(f nats.PubAckFuture, err error) (future, error) {
++	if err != nil {
++		return future{}, err
++	}
++	return futureOf(f.Err, f.Ok, func(a *nats.PubAck) (string, uint64) { return a.Stream, a.Sequence }), nil
++}
++
++type send func(*nats.Msg) (future, error)
++type result struct {
++	f   future
++	err error
++}
++type retryHandler func(send, *nats.Msg, error)
++type publisher struct {
++	send     send
++	complete func() <-chan struct{}
++	pending  func() int
++	timeout  error
++	atLimit  func(*testing.T)
++}
++
++func retryPublisher(t *testing.T, w *wire, old, limited bool, cb retryHandler) publisher {
++	t.Helper()
++	if old {
++		adapter := func(js nats.JetStream) send {
++			return func(m *nats.Msg) (future, error) { return legacy(js.PublishMsgAsync(m)) }
++		}
++		js, err := w.nc.JetStream(nats.PublishAsyncTimeout(deadline), nats.PublishAsyncErrHandler(func(js nats.JetStream, m *nats.Msg, e error) { cb(adapter(js), m, e) }))
++		if err != nil {
++			t.Fatal(err)
++		}
++		return publisher{adapter(js), js.PublishAsyncComplete, js.PublishAsyncPending, nats.ErrAsyncPublishTimeout, nil}
++	}
++	adapter := func(js jetstream.JetStream) send {
++		return func(m *nats.Msg) (future, error) { return modern(js.PublishMsgAsync(m)) }
++	}
++	opts := []jetstream.JetStreamOpt{jetstream.WithPublishAsyncTimeout(deadline), jetstream.WithPublishAsyncErrHandler(func(js jetstream.JetStream, m *nats.Msg, e error) { cb(adapter(js), m, e) })}
++	if limited {
++		opts = append(opts, jetstream.WithPublishAsyncMaxPending(1))
++	}
++	js, err := jetstream.New(w.nc, opts...)
++	if err != nil {
++		t.Fatal(err)
++	}
++	return publisher{adapter(js), js.PublishAsyncComplete, js.PublishAsyncPending, jetstream.ErrAsyncPublishTimeout, func(t *testing.T) { requireFull(t, js) }}
++}
++func requireError(t *testing.T, err, want error) {
++	t.Helper()
++	if !errors.Is(err, want) {
++		t.Fatalf("got %v, want %v", err, want)
++	}
++}
++func stillOpen(t *testing.T, name string, ch <-chan struct{}) {
++	t.Helper()
++	select {
++	case <-ch:
++		t.Fatalf("%s completed prematurely", name)
++	default:
++	}
++}
++
++// Observe the original error before touching publisher state again: a timer
++// failing to fire is not evidence that a callback entered and got stuck.
++func retry(t *testing.T, old, deferred, limited bool) string {
++	t.Helper()
++	w := connect(t)
++	type call struct {
++		publish send
++		m       *nats.Msg
++		err     error
++	}
++	entered := make(chan call, 3)
++	returned := make(chan result, 3)
++	gate := make(chan struct{})
++	var attempted atomic.Bool
++	p := retryPublisher(t, w, old, limited, func(pub send, m *nats.Msg, err error) {
++		if !attempted.CompareAndSwap(false, true) {
++			return
++		}
++		entered <- call{pub, m, err}
++		if deferred {
++			return
++		}
++		f, e := pub(m)
++		returned <- result{f, e}
++		<-gate
++	})
++	defer close(gate)
++	f, err := p.send(msg("original"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	errCh, complete := f.err(), p.complete()
++	w.next(t).expect(t, "original")
++	stillOpen(t, "original publish", complete)
++	if limited {
++		p.atLimit(t)
++	}
++	c := receive(t, "timeout handler entry", entered)
++	requireError(t, c.err, p.timeout)
++	if c.m == nil || c.m.Subject != "events" || string(c.m.Data) != "original" {
++		t.Fatal("wrong message in handler")
++	}
++	requireError(t, receive(t, "original future timeout", errCh), p.timeout)
++	if deferred {
++		receive(t, "original completion after handler returns", complete)
++		go func() { f, err := c.publish(c.m); returned <- result{f, err} }()
++	} else {
++		stillOpen(t, "original handler", complete)
++	}
++	select {
++	case r := <-returned:
++		if r.err != nil {
++			return "TIMEOUT_RETRY_REJECTED"
++		}
++		second := w.next(t)
++		second.expect(t, "original")
++		second.ack(t, 2)
++		r.f.ack(t, 2)
++		if !deferred {
++			stillOpen(t, "paused original handler", complete)
++			gate <- struct{}{}
++			receive(t, "original completion", complete)
++		}
++		receive(t, "publisher completion", p.complete())
++		if p.pending() != 0 {
++			t.Fatal("retry still outstanding after ack")
++		}
++		return "TIMEOUT_RETRY_ACKED"
++	case <-time.After(budget):
++		return "TIMEOUT_RETRY_BLOCKED"
++	}
++}
++
++func TestSLBModernInlineRetry(t *testing.T) {
++	check(t, "modern_inline", retry(t, false, false, false), "TIMEOUT_RETRY_ACKED")
++}
++func TestSLBLegacyInlineRetry(t *testing.T) {
++	check(t, "legacy_inline", retry(t, true, false, false), "TIMEOUT_RETRY_ACKED")
++}
++func TestSLBDeferredRetry(t *testing.T) {
++	check(t, "deferred_retry", retry(t, false, true, false), "TIMEOUT_RETRY_ACKED")
++}
++
++func requireFull(t *testing.T, js jetstream.JetStream) {
++	t.Helper()
++	if n := js.PublishAsyncPending(); n != 1 {
++		t.Fatalf("expected only pending slot occupied, got %d", n)
++	}
++	f, err := js.PublishMsgAsync(msg("must-not-send"), jetstream.WithStallWait(35*time.Millisecond))
++	requireError(t, err, jetstream.ErrTooManyStalledMsgs)
++	if f != nil {
++		t.Fatal("rejected message received a future")
++	}
++}
++
++func TestSLBAtLimitInlineRetry(t *testing.T) {
++	check(t, "one_slot_inline", retry(t, false, false, true), "TIMEOUT_RETRY_ACKED")
++}
++
++func TestSLBPendingBoundary(t *testing.T) {
++	w := connect(t)
++	entered := make(chan error, 2)
++	release := make(chan struct{})
++	var released atomic.Bool
++	resume := func() {
++		if released.CompareAndSwap(false, true) {
++			close(release)
++		}
++	}
++	defer resume()
++	js, err := jetstream.New(w.nc, jetstream.WithPublishAsyncMaxPending(1), jetstream.WithPublishAsyncTimeout(deadline), jetstream.WithPublishAsyncErrHandler(func(_ jetstream.JetStream, _ *nats.Msg, e error) { entered <- e; <-release }))
++	if err != nil {
++		t.Fatal(err)
++	}
++	first, err := js.PublishMsgAsync(msg("first"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	firstErr, firstDone := first.Err(), js.PublishAsyncComplete()
++	w.next(t).expect(t, "first")
++	requireFull(t, js)
++	started := make(chan struct{})
++	admitted := make(chan result, 1)
++	go func() {
++		close(started)
++		f, e := modern(js.PublishMsgAsync(msg("waiter"), jetstream.WithStallWait(4*time.Second)))
++		admitted <- result{f, e}
++	}()
++	receive(t, "competing caller", started)
++	requireError(t, receive(t, "timeout handler entry", entered), jetstream.ErrAsyncPublishTimeout)
++	requireError(t, receive(t, "first future", firstErr), jetstream.ErrAsyncPublishTimeout)
++	stillOpen(t, "first handler", firstDone)
++	var peer publication
++	var outcome string
++	select {
++	case peer = <-w.pubs:
++		outcome = "LIMIT_THEN_SEND_DURING_HANDLER"
++	case <-time.After(700 * time.Millisecond):
++		resume()
++		peer = w.next(t)
++		outcome = "LIMIT_THEN_SEND_AFTER_RELEASE"
++	}
++	peer.expect(t, "waiter")
++	peer.ack(t, 12)
++	r := receive(t, "admitted publish", admitted)
++	if r.err != nil {
++		t.Fatal(r.err)
++	}
++	r.f.ack(t, 12)
++	resume()
++	receive(t, "original completion", firstDone)
++	if js.PublishAsyncPending() != 0 {
++		t.Fatal("pending after ack")
++	}
++	check(t, "pending_boundary", outcome, "LIMIT_THEN_SEND_DURING_HANDLER")
++}
++
++func TestSLBNormalAck(t *testing.T) {
++	w := connect(t)
++	errorsSeen := make(chan error, 2)
++	js, err := jetstream.New(w.nc, jetstream.WithPublishAsyncTimeout(deadline), jetstream.WithPublishAsyncErrHandler(func(_ jetstream.JetStream, _ *nats.Msg, e error) { errorsSeen <- e }))
++	if err != nil {
++		t.Fatal(err)
++	}
++	f, err := js.PublishAsync("events", []byte("timely"))
++	if err != nil {
++		t.Fatal(err)
++	}
++	complete := js.PublishAsyncComplete()
++	errCh := f.Err()
++	p := w.next(t)
++	p.expect(t, "timely")
++	p.ack(t, 7)
++	a := receive(t, "timely ack", f.Ok())
++	if a == nil || a.Stream != "EVENTS" || a.Sequence != 7 {
++		t.Fatalf("wrong timely ack: %v", a)
++	}
++	receive(t, "completion after ack", complete)
++	outcome := "ACK_COMPLETE_NO_ERROR"
++	select {
++	case e := <-errorsSeen:
++		requireError(t, e, jetstream.ErrAsyncPublishTimeout)
++		outcome = "ACK_THEN_TIMEOUT_ERROR"
++	case e := <-errCh:
++		requireError(t, e, jetstream.ErrAsyncPublishTimeout)
++		outcome = "ACK_THEN_TIMEOUT_ERROR"
++	case <-time.After(deadline + 100*time.Millisecond):
++	}
++	if n := js.PublishAsyncPending(); n != 0 {
++		t.Fatalf("%d pending after ack", n)
++	}
++	check(t, "normal_ack", outcome, "ACK_COMPLETE_NO_ERROR")
++}
++
++func TestSLBConcurrentCleanup(t *testing.T) {
++	w := connect(t)
++	js, err := jetstream.New(w.nc)
++	if err != nil {
++		t.Fatal(err)
++	}
++	type sent struct {
++		label string
++		f     jetstream.PubAckFuture
++		e     error
++	}
++	sentCh := make(chan sent, 2)
++	start := make(chan struct{})
++	for _, label := range []string{"keep", "discard"} {
++		go func(label string) {
++			<-start
++			f, e := js.PublishAsync("events", []byte(label))
++			sentCh <- sent{label, f, e}
++		}(label)
++	}
++	close(start)
++	fs := make(map[string]jetstream.PubAckFuture)
++	for i := 0; i < 2; i++ {
++		s := receive(t, "concurrent publish", sentCh)
++		if s.e != nil {
++			t.Fatal(s.e)
++		}
++		fs[s.label] = s.f
++	}
++	frames := make(map[string]publication)
++	for i := 0; i < 2; i++ {
++		p := w.next(t)
++		frames[p.data] = p
++	}
++	frames["keep"].expect(t, "keep")
++	frames["discard"].expect(t, "discard")
++	if js.PublishAsyncPending() != 2 || frames["keep"].reply == frames["discard"].reply {
++		t.Fatal("publishes not independently pending")
++	}
++	both := js.PublishAsyncComplete()
++	errCh := fs["discard"].Err()
++	frames["keep"].ack(t, 23)
++	a := receive(t, "acknowledged future", fs["keep"].Ok())
++	if a == nil || a.Sequence != 23 || a.Stream != "EVENTS" {
++		t.Fatalf("bad concurrent ack: %v", a)
++	}
++	if js.PublishAsyncPending() != 1 {
++		t.Fatal("expected one outstanding before cleanup")
++	}
++	stillOpen(t, "remaining future", both)
++	js.CleanupPublisher()
++	requireError(t, receive(t, "cleanup error", errCh), jetstream.ErrJetStreamPublisherClosed)
++	receive(t, "cleanup completion", both)
++	if js.PublishAsyncPending() != 0 {
++		t.Fatal("cleanup left pending futures")
++	}
++	later, err := modern(js.PublishAsync("events", []byte("reuse")))
++	if err != nil {
++		t.Fatal(err)
++	}
++	p := w.next(t)
++	p.expect(t, "reuse")
++	p.ack(t, 24)
++	later.ack(t, 24)
++	receive(t, "reused publisher completion", js.PublishAsyncComplete())
++	check(t, "concurrent_cleanup", "ACK_AND_CLOSED_THEN_ACK", "ACK_AND_CLOSED_THEN_ACK")
++}
++
++func TestSLBTimeoutOnly(t *testing.T) {
++	w := connect(t)
++	type failure struct {
++		m   *nats.Msg
++		err error
++	}
++	failures := make(chan failure, 2)
++	js, err := jetstream.New(w.nc, jetstream.WithPublishAsyncTimeout(deadline), jetstream.WithPublishAsyncErrHandler(func(_ jetstream.JetStream, m *nats.Msg, e error) { failures <- failure{m, e} }))
++	if err != nil {
++		t.Fatal(err)
++	}
++	orig := msg("no-ack")
++	f, err := js.PublishMsgAsync(orig)
++	if err != nil {
++		t.Fatal(err)
++	}
++	complete := js.PublishAsyncComplete()
++	errCh := f.Err()
++	okCh := f.Ok()
++	p := w.next(t)
++	p.expect(t, "no-ack")
++	fe := receive(t, "recording-only handler", failures)
++	requireError(t, fe.err, jetstream.ErrAsyncPublishTimeout)
++	if fe.m != orig {
++		t.Fatal("handler did not receive the original message")
++	}
++	requireError(t, receive(t, "future timeout", errCh), jetstream.ErrAsyncPublishTimeout)
++	receive(t, "timeout completion", complete)
++	if js.PublishAsyncPending() != 0 {
++		t.Fatal("original still pending")
++	}
++	p.ack(t, 30) // Late ack must not satisfy a different future or reverse the timeout.
++	later, err := modern(js.PublishAsync("events", []byte("fresh")))
++	if err != nil {
++		t.Fatal(err)
++	}
++	p = w.next(t)
++	p.expect(t, "fresh")
++	p.ack(t, 31)
++	later.ack(t, 31)
++	receive(t, "fresh completion", js.PublishAsyncComplete())
++	select {
++	case a := <-okCh:
++		t.Fatalf("timed-out future revived: %v", a)
++	case e := <-failures:
++		t.Fatalf("extra error callback %v", e.err)
++	default:
++	}
++	check(t, "timeout_only", "TIMEOUT_COMPLETE_THEN_ACK", "TIMEOUT_COMPLETE_THEN_ACK")
++}

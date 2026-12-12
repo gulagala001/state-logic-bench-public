@@ -1,0 +1,50 @@
+{
+  "outcome_tokens": [
+    "TIMEOUT_RETRY_BLOCKED",
+    "TIMEOUT_RETRY_ACKED",
+    "LIMIT_THEN_SEND_AFTER_RELEASE",
+    "LIMIT_THEN_SEND_DURING_HANDLER",
+    "ACK_COMPLETE_NO_ERROR",
+    "ACK_AND_CLOSED_THEN_ACK",
+    "TIMEOUT_COMPLETE_THEN_ACK",
+    "TIMEOUT_RETRY_REJECTED",
+    "ACK_THEN_TIMEOUT_ERROR",
+    "LIMIT_THEN_NO_SEND",
+    "TIMEOUT_STILL_PENDING",
+    "BOTH_CLOSED_THEN_ACK"
+  ],
+  "scenarios": [
+    {
+      "id": "modern_inline",
+      "description": "Current API. Withhold the first acknowledgement. On its timeout the handler immediately calls PublishMsgAsync with the message it received, on the same publisher. The peer acknowledges that second send if it arrives. Observe the first future and whether the handler returns from the publish and the retry is acknowledged."
+    },
+    {
+      "id": "legacy_inline",
+      "description": "Repeat modern_inline through the legacy JetStream context, with the same handler and peer behavior."
+    },
+    {
+      "id": "one_slot_inline",
+      "description": "Current API, max pending one. With the first message still unacknowledged, attempt another publish with a short stall wait. Do not retry that second payload. For the first message, run the handler and observation from modern_inline when its ack deadline expires."
+    },
+    {
+      "id": "pending_boundary",
+      "description": "Current API, max pending one. Hold the only acknowledgement until its deadline passes. While the slot is occupied, try a second publish with a short stall wait; after that attempt finishes, start another caller with a long stall wait. The timeout handler for the original signals entry and waits for an external release before returning. Observe whether the waiting caller sends while the handler is paused or only after release. Acknowledge the admitted publish."
+    },
+    {
+      "id": "deferred_retry",
+      "description": "Current API. On timeout, hand the original message to a worker and return without retrying inline. The worker waits for the original completion notification before submitting the retry on the same publisher. Acknowledge the retry."
+    },
+    {
+      "id": "normal_ack",
+      "description": "Current API, deadline enabled. Positively acknowledge a single publish before its deadline. Observe the future, completion notification and whether a timeout error is reported after the deadline passes."
+    },
+    {
+      "id": "concurrent_cleanup",
+      "description": "Current API. Launch two publishes concurrently and let both reach the peer. Acknowledge just the payload labelled keep (irrespective of send order). Clean up the publisher, inspect both futures and the original completion notification, then publish once more on the same context and acknowledge it."
+    },
+    {
+      "id": "timeout_only",
+      "description": "Current API, a recording-only error handler. Send one publish and let its deadline pass with no reply. Observe the timeout on the future and in the handler, and the completion notification, deliver the late acknowledgement, then submit and acknowledge a fresh message."
+    }
+  ]
+}

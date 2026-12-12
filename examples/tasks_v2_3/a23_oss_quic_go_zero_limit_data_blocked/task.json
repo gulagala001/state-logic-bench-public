@@ -1,0 +1,63 @@
+{
+  "task_format": "v2_paired_a",
+  "track": "A",
+  "supported_parts": [
+    "A1",
+    "A2"
+  ],
+  "language": "go",
+  "task_id": "a23_oss_quic_go_zero_limit_data_blocked",
+  "origin_date": "2026-11-24",
+  "family": "oss_quic_go_zero_limit_data_blocked",
+  "tier": 3,
+  "quadrant": "distributed_physical_control",
+  "base_commit": "f661da7d7e01a5e08549066bad114eab91431ef6",
+  "repo_bare_path": "repo_bare",
+  "provenance": {
+    "kind": "real_oss_pr",
+    "upstream_repo": "quic-go/quic-go",
+    "upstream_pr": 6358,
+    "upstream_title": "send DATA_BLOCKED when the peer's connection limit is 0",
+    "upstream_url": "https://github.com/quic-go/quic-go/pull/6358",
+    "merged_at": "2026-11-24T01:59:19Z",
+    "base_commit": "98ffc873419c332bcf61d5b51bd49d10e01d5cbd",
+    "merge_commit": "d08d86670a1b480bb81a216fb59f6a2b23e8d444",
+    "license": "MIT",
+    "license_path": "LICENSE",
+    "production_files": [
+      "flow_controller_connection.go",
+      "framer.go"
+    ],
+    "snapshot_note": "Root commit reproduces the upstream base tree with only the root module go mod vendor output added."
+  },
+  "a1": {
+    "prompt_path": "a1_prompt.md",
+    "scenarios_path": "a1_scenarios.json",
+    "schema_path": "a1_schema.json",
+    "ground_truth_path": "a1_ground_truth.json",
+    "runner_path": "a1_runner.py"
+  },
+  "a2": {
+    "prompt_path": "a2_prompt.md",
+    "test_command": [
+      "go",
+      "test",
+      "-mod=vendor",
+      "-buildvcs=false"
+    ],
+    "test_patch_path": "test.patch",
+    "ground_truth_patch_path": "ground_truth.patch",
+    "budget": {
+      "test_deadline_seconds": 60.0,
+      "max_wall_seconds": 120.0
+    },
+    "f2p_tests": [
+      "slb_zero_limit_data_blocked_test.go::TestSLBZeroLimitSingleQueuedWrite",
+      "slb_zero_limit_data_blocked_test.go::TestSLBZeroLimitCompetingFlowControl"
+    ],
+    "p2p_tests": [
+      "slb_zero_limit_data_blocked_test.go::TestSLBZeroLimitIdleAndFIN",
+      "slb_zero_limit_data_blocked_test.go::TestSLBNonzeroLimitExhaustionDedupAndResume"
+    ]
+  }
+}

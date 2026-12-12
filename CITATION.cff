@@ -1,0 +1,7 @@
+cff-version: 1.2.0
+message: "Cite the exact snapshot and grader commit used, plus model and harness settings."
+title: "StateLogic-Bench: Evaluating coding agents under changing state, conflicts and failures"
+authors:
+  - name: StateLogic-Bench Team
+repository-code: "https://github.com/gulagala001/state-logic-bench-public"
+type: software

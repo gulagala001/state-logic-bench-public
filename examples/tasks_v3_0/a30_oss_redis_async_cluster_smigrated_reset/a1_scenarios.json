@@ -1,0 +1,46 @@
+{
+  "outcome_tokens": [
+    "CONFIGURED_TIMEOUT",
+    "MAINTENANCE_TIMEOUT",
+    "READ_OK",
+    "READ_FAILED_RETIRED_ENDPOINT"
+  ],
+  "scenarios": [
+    {
+      "id": "source_keeps_slots",
+      "description": "A source that owns slots 0–8191 gives 4096–8191 to a destination, but stays live and keeps its other slots. On one source connection, configured for 2 s with a 30 s maintenance timeout, successive PING replies carry SMIGRATING and SMIGRATED. After the new slot map is visible, which socket timeout is in effect on the connection that read them?"
+    },
+    {
+      "id": "bystander_reads_finish",
+      "description": "A third primary owns none of the slots being transferred. The same connection there reads both the SMIGRATING and the SMIGRATED for a transfer between its two peers. The third primary stays online. After the refresh, inspect its receiving connection: configured timeout (2 s) or maintenance timeout (30 s)?"
+    },
+    {
+      "id": "late_copy_on_bystander",
+      "description": "A bystander connection reads SMIGRATING. The destination reads SMIGRATED first, and the client sees the new slot owner. The bystander then reads its own copy of that very same completion, including the same sequence number and slot range. Which timeout is in effect on the bystander after its reply?"
+    },
+    {
+      "id": "start_without_finish",
+      "description": "An otherwise healthy bystander connection reads SMIGRATING alongside a PING reply. No completion or disconnect occurs before the application checks the receiving connection’s socket timeout. Is the configured timeout or the maintenance timeout in effect?"
+    },
+    {
+      "id": "finish_seen_elsewhere",
+      "description": "A bystander connection reads SMIGRATING. The destination alone reads SMIGRATED; the refreshed slot map is visible. The bystander has not disconnected or read a completion of its own. At this point, which timeout does its connection have?"
+    },
+    {
+      "id": "close_during_migration",
+      "description": "A bystander connection reads SMIGRATING. Before any completion, the application disconnects it, reconnects to the same live endpoint and obtains a fresh PONG. Which socket timeout applies on this reconnected session?"
+    },
+    {
+      "id": "xread_after_retirement",
+      "description": "The initial default primary serves slots 0–8191. It gives all those slots to a live destination. A surviving primary reads SMIGRATED, the transfer is visible to the client, and the former primary goes offline and refuses connections. With no retries, issue XREAD for an existing entry in a moved stream; the stream name must be located from the command arguments (the server advertises movable keys without a local key specification). Does the read return the entry or fail contacting the retired endpoint?"
+    },
+    {
+      "id": "xread_after_partial_move",
+      "description": "As in the stream read after retirement, a surviving primary reads SMIGRATED and the stream now lives at the destination. This time only slots 4096–8191 move: the original default primary stays online with slots 0–4095. Issue the same XREAD for the existing entry without retries. What is the read outcome?"
+    },
+    {
+      "id": "get_after_retirement",
+      "description": "The original default primary gives up all its slots and becomes unreachable after the client sees SMIGRATED and the new slot ownership. Instead of a stream operation, issue ordinary GET for an existing string in a moved slot. The key position is fixed in the advertised command metadata. With retries disabled, what is the read outcome?"
+    }
+  ]
+}

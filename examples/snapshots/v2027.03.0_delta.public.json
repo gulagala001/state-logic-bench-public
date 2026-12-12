@@ -1,0 +1,231 @@
+{
+  "schema_version": "0.1",
+  "view": "public",
+  "snapshot_version": "v2027.03.0-delta",
+  "created_date": "2026-12-09",
+  "parent_version": null,
+  "parent_snapshot_sha256": null,
+  "revision_notes": "",
+  "entries": [
+    {
+      "task_id": "a30_oss_hyper_h1_continue_write_order",
+      "track": "A1",
+      "family": "oss_hyper_h1_continue_write_order",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-07",
+      "content_sha256": "ece69b29f4288f9eeaa017018241f5e23480c543ebf004a643913d86a2ded827",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_nats_go_async_pub_republish_deadlock",
+      "track": "A1",
+      "family": "oss_nats_go_async_pub_republish_deadlock",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-12-08",
+      "content_sha256": "46f554639f49f6141625dbd29d3675769b1d2a6210cbe53568f53b315c7c7b28",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_quic_go_max_streams_coalesce",
+      "track": "A1",
+      "family": "oss_quic_go_max_streams_coalesce",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-12-06",
+      "content_sha256": "eed8b58c7439e4e5a10a1a33c043ed42940ced4a1d51d3a047162a967a9a9ccd",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_redis_async_cluster_smigrated_reset",
+      "track": "A1",
+      "family": "oss_redis_async_cluster_smigrated_reset",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-12-03",
+      "content_sha256": "ab996b2cf4d533f0c82d5cd9d3a57abf398e9f8cb7c2a35b1abdb4ec1ca981b9",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_zod_union_shared_issue_coalesce",
+      "track": "A1",
+      "family": "oss_zod_union_shared_issue_coalesce",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-22",
+      "content_sha256": "25fdb429a7acb6b3344cea1eed583a4de2ed97e3e7ec3e8a8e1b280e8bdf1bcc",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_hyper_h1_continue_write_order",
+      "track": "A2",
+      "family": "oss_hyper_h1_continue_write_order",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-07",
+      "content_sha256": "ece69b29f4288f9eeaa017018241f5e23480c543ebf004a643913d86a2ded827",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_nats_go_async_pub_republish_deadlock",
+      "track": "A2",
+      "family": "oss_nats_go_async_pub_republish_deadlock",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-12-08",
+      "content_sha256": "46f554639f49f6141625dbd29d3675769b1d2a6210cbe53568f53b315c7c7b28",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_quic_go_max_streams_coalesce",
+      "track": "A2",
+      "family": "oss_quic_go_max_streams_coalesce",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-12-06",
+      "content_sha256": "eed8b58c7439e4e5a10a1a33c043ed42940ced4a1d51d3a047162a967a9a9ccd",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_redis_async_cluster_smigrated_reset",
+      "track": "A2",
+      "family": "oss_redis_async_cluster_smigrated_reset",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-12-03",
+      "content_sha256": "ab996b2cf4d533f0c82d5cd9d3a57abf398e9f8cb7c2a35b1abdb4ec1ca981b9",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "a30_oss_zod_union_shared_issue_coalesce",
+      "track": "A2",
+      "family": "oss_zod_union_shared_issue_coalesce",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-11-22",
+      "content_sha256": "25fdb429a7acb6b3344cea1eed583a4de2ed97e3e7ec3e8a8e1b280e8bdf1bcc",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "b30_go_multiproc_lease_work_coordinator",
+      "track": "B",
+      "family": "multiproc_lease_work_coordinator",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-12-09",
+      "content_sha256": "7c5d68428ddaa93b00ad87eaa04cbb5ad58c9a2119869c0c526cc2b14f06c683",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "b30_py_async_agent_tool_approval_loop",
+      "track": "B",
+      "family": "async_agent_tool_approval_loop",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-09",
+      "content_sha256": "e7490a4546d2f6b89276943ce7a0d6fc255c9df62a5d69b026459e32c92a3e39",
+      "is_private_anchor": false,
+      "retired": false,
+      "verification_mode": "v2_design_kernel"
+    },
+    {
+      "task_id": "c30_go_chi_bbolt_deploy_rollout_orchestrator",
+      "track": "C",
+      "family": "deploy_rollout_orchestrator",
+      "tier": 3,
+      "quadrant": "distributed_physical_control",
+      "origin_date": "2026-12-09",
+      "content_sha256": "6b00c610743b1c4fc5de5a4a30dde6fcf0a48c1019a73b20cf05842cd20c1349",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c30_py_fastapi_agent_approval_gateway",
+      "track": "C",
+      "family": "agent_tool_approval_gateway",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-12-09",
+      "content_sha256": "30bb426831e23497cec2acd2f6330e6777302e6f64db79ea28f50460f4ea42dc",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c30_rs_serde_fenced_job_scheduler_daemon",
+      "track": "C",
+      "family": "fenced_job_scheduler",
+      "tier": 3,
+      "quadrant": "system_tools_lang",
+      "origin_date": "2026-12-09",
+      "content_sha256": "c79a43b8f0abb7892b01041e7222d0358bd63dc307e103b02938cce327819720",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c30_ts_realtime_collab_comment_thread_hub",
+      "track": "C",
+      "family": "collab_comment_threads",
+      "tier": 3,
+      "quadrant": "client_interaction",
+      "origin_date": "2026-12-09",
+      "content_sha256": "00abe2731da0bf6cde1601576d7786383176e5ff65330a6a20bf0c3ecbbc64a2",
+      "is_private_anchor": false,
+      "retired": false
+    },
+    {
+      "task_id": "c30_ts_sqlite_offline_booking_ledger",
+      "track": "C",
+      "family": "offline_booking_ledger",
+      "tier": 3,
+      "quadrant": "business_collab_server",
+      "origin_date": "2026-12-09",
+      "content_sha256": "e7604462782ad09fa81bcf966c118d7b49b010c24495cac360151c4cde7a3534",
+      "is_private_anchor": false,
+      "retired": false
+    }
+  ],
+  "public_snapshot_sha256": "f2594aaea76671ce05bdb7d03bf3d12b4092f36679a2170bdb95f7f9a79b0113",
+  "snapshot_sha256": "f82f7f6e62408eb87c402f8e8dd443f226e609ea2eaced265749afc2379e4cc9",
+  "active_count": 17,
+  "active_entry_count": 17,
+  "retired_entry_count": 0,
+  "private_anchor_count": 0,
+  "by_track": {
+    "A1": 5,
+    "A2": 5,
+    "B": 2,
+    "C": 5
+  },
+  "by_quadrant": {
+    "business_collab_server": 5,
+    "client_interaction": 4,
+    "distributed_physical_control": 5,
+    "system_tools_lang": 3
+  },
+  "family_tier_distribution": {
+    "family_count": 12,
+    "family_tier_counts": {
+      "tier_1": 0,
+      "tier_2": 0,
+      "tier_3": 12
+    },
+    "family_tier_ratios": {
+      "tier_1": 0.0,
+      "tier_2": 0.0,
+      "tier_3": 1.0
+    }
+  }
+}

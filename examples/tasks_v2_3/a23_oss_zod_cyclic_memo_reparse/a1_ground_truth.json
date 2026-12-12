@@ -1,0 +1,255 @@
+{
+  "scenarios": {
+    "caught_field_failure": {
+      "base_outcome": "ACCEPT",
+      "fixed_outcome": "REJECT_AT_EXPECTED_PATHS",
+      "violates_contract": true
+    },
+    "narrow_union_option": {
+      "base_outcome": "ACCEPT",
+      "fixed_outcome": "REJECT",
+      "violates_contract": true
+    },
+    "caught_async_check_failure": {
+      "base_outcome": "ACCEPT",
+      "fixed_outcome": "REJECT_AT_EXPECTED_PATHS",
+      "violates_contract": true
+    },
+    "wrapped_three_node_cycle": {
+      "base_outcome": "ACCEPT",
+      "fixed_outcome": "REJECT",
+      "violates_contract": true
+    },
+    "valid_cycle_reused": {
+      "base_outcome": "ACCEPT_WITH_SHARED_CYCLE",
+      "fixed_outcome": "ACCEPT_WITH_SHARED_CYCLE",
+      "violates_contract": false
+    },
+    "fallback_only": {
+      "base_outcome": "ACCEPT_FALLBACK",
+      "fixed_outcome": "ACCEPT_FALLBACK",
+      "violates_contract": false
+    },
+    "shared_field_failure": {
+      "base_outcome": "REJECT_AT_EXPECTED_PATHS",
+      "fixed_outcome": "REJECT_AT_EXPECTED_PATHS",
+      "violates_contract": false
+    },
+    "concurrent_field_failure": {
+      "base_outcome": "REJECT_AT_EXPECTED_PATHS",
+      "fixed_outcome": "REJECT_AT_EXPECTED_PATHS",
+      "violates_contract": false
+    }
+  },
+  "state_carriers": {
+    "context_schema_input_table": [
+      "State.buckets",
+      "buckets",
+      "bucket",
+      "lastBucket",
+      "STATE",
+      "memoizer.State.buckets"
+    ],
+    "placeholder_value": [
+      "Entry.value",
+      "hit.value",
+      "entry.value",
+      "memoizer.Entry.value"
+    ],
+    "in_progress_or_recorded_issues": [
+      "Entry.issues",
+      "entry.issues",
+      "hit.issues",
+      "memoizer.Entry.issues"
+    ],
+    "synchronous_visits": [
+      "open",
+      "memoizer.open"
+    ],
+    "back_edge_check_suppression": [
+      "ParsePayload.memo",
+      "payload.memo",
+      "result.memo"
+    ],
+    "async_dependency_link": [
+      "Link",
+      "Link.up",
+      "Link.done",
+      "Link.waiters",
+      "link",
+      "link.up",
+      "link.done",
+      "link.waiters",
+      "memoizer.Link"
+    ]
+  },
+  "affected_entrypoints": {
+    "register_placeholder": [
+      "memo.alloc",
+      "memoizer.alloc",
+      "alloc"
+    ],
+    "lookup_and_complete_visit": [
+      "memo.attach",
+      "memoizer.attach",
+      "attach",
+      "wrapped",
+      "memoizer.wrapped"
+    ],
+    "classify_or_wait_for_async_hit": [
+      "blockedOn",
+      "waitFor",
+      "memoizer.blockedOn",
+      "memoizer.waitFor"
+    ],
+    "post_parse_checks": [
+      "runChecks",
+      "ZodType.runChecks",
+      "schemas.runChecks"
+    ],
+    "fallback_boundary": [
+      "handleCatchResult",
+      "ZodCatch",
+      "ZodCatch.parse",
+      "schemas.handleCatchResult"
+    ],
+    "union_boundary": [
+      "handleUnionResults",
+      "ZodUnion",
+      "ZodUnion.parse",
+      "schemas.handleUnionResults"
+    ]
+  },
+  "state_machine": {
+    "entity": "Per-parse recursive schema and input object pair",
+    "required_states": [
+      "UNSEEN",
+      "IN_PROGRESS",
+      "ASYNC_PENDING",
+      "CYCLE_SKIPPED",
+      "CLEAN_PROVISIONAL",
+      "CLEAN_REUSABLE",
+      "ISSUES_RECORDED",
+      "STALE"
+    ],
+    "required_transitions": [
+      {
+        "from_state": "UNSEEN",
+        "event": "ALLOCATE_OUTPUT",
+        "to_state": "IN_PROGRESS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "IN_PROGRESS",
+        "event": "CLOSE_THROUGH_OPEN_ANCESTOR",
+        "to_state": "CYCLE_SKIPPED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "IN_PROGRESS",
+        "event": "SUSPEND_CONTAINER_PARSE",
+        "to_state": "ASYNC_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ASYNC_PENDING",
+        "event": "NONCYCLIC_SHARED_LOOKUP_WAITS",
+        "to_state": "ASYNC_PENDING",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ASYNC_PENDING",
+        "event": "SETTLE_WITH_ISSUES",
+        "to_state": "ISSUES_RECORDED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "IN_PROGRESS",
+        "event": "FINISH_WITH_FIELD_ISSUES",
+        "to_state": "ISSUES_RECORDED",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "IN_PROGRESS",
+        "event": "FINISH_CLEAN_WITHOUT_SKIP",
+        "to_state": "CLEAN_REUSABLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CYCLE_SKIPPED",
+        "event": "FINISH_LOCALLY_CLEAN",
+        "to_state": "CLEAN_REUSABLE",
+        "status": "present_buggy"
+      },
+      {
+        "from_state": "CYCLE_SKIPPED",
+        "event": "FINISH_LOCALLY_CLEAN",
+        "to_state": "CLEAN_PROVISIONAL",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "CLEAN_PROVISIONAL",
+        "event": "ALL_SKIPPED_VISITS_SUCCEED",
+        "to_state": "CLEAN_REUSABLE",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "CLEAN_PROVISIONAL",
+        "event": "SKIPPED_VISIT_FAILED",
+        "to_state": "STALE",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "STALE",
+        "event": "REVISIT_INPUT",
+        "to_state": "IN_PROGRESS",
+        "status": "missing_recovery"
+      },
+      {
+        "from_state": "CLEAN_REUSABLE",
+        "event": "REVISIT_INPUT",
+        "to_state": "CLEAN_REUSABLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ISSUES_RECORDED",
+        "event": "REVISIT_INPUT",
+        "to_state": "ISSUES_RECORDED",
+        "status": "present_healthy"
+      }
+    ],
+    "forbidden_transitions": [
+      {
+        "from_state": "CYCLE_SKIPPED",
+        "event": "FINISH_LOCALLY_CLEAN",
+        "to_state": "CLEAN_REUSABLE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CYCLE_SKIPPED",
+        "event": "FINISH_LOCALLY_CLEAN",
+        "to_state": "CLEAN_PROVISIONAL",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "CLEAN_PROVISIONAL",
+        "event": "SKIPPED_VISIT_FAILED",
+        "to_state": "STALE",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "STALE",
+        "event": "REVISIT_INPUT",
+        "to_state": "IN_PROGRESS",
+        "status": "present_healthy"
+      },
+      {
+        "from_state": "ASYNC_PENDING",
+        "event": "NONCYCLIC_SHARED_LOOKUP_WAITS",
+        "to_state": "CYCLE_SKIPPED",
+        "status": "present_healthy"
+      }
+    ],
+    "broken_invariant": "CLEAN_REUSE_REQUIRES_SKIPPED_VISITS_TO_SUCCEED"
+  }
+}

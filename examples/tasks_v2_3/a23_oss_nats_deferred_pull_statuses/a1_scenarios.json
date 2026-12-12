@@ -1,0 +1,62 @@
+{
+  "outcome_tokens": [
+    "TIMEOUT_1",
+    "COMPLETE_THEN_TIMEOUT_1",
+    "COMPLETE",
+    "COMPLETE_THEN_COMPLETE_THEN_COMPLETE",
+    "BYTE_LIMIT",
+    "COMPLETE_THEN_BYTE_LIMIT",
+    "COMPLETE_AND_TIMEOUT_1",
+    "COMPLETE_THEN_NONE",
+    "NO_MESSAGES"
+  ],
+  "scenarios": [
+    {
+      "id": "shared_completion_timeout",
+      "description": "Publish two messages. With replication delivery held, take one message with a byte-limited batch of one. On the same inbox issue a batch of two with a deadline; let it select the remaining message and expire. Release replication and observe."
+    },
+    {
+      "id": "shared_duplicate_completion",
+      "description": "Publish three messages. While replication delivery is held, issue three byte-limited batches of one on the same inbox; allow each to finish selecting its message. Release replication and observe."
+    },
+    {
+      "id": "shared_completion_byte_limit",
+      "description": "Publish two messages. While replication delivery is held, use a byte-limited batch of one. Then issue a batch of three with a byte allowance of one, followed by a batch of one without a byte limit, all on the same inbox. Release replication after these pulls finish selecting messages and observe."
+    },
+    {
+      "id": "separate_inboxes",
+      "description": "Repeat the two pulls from shared_completion_timeout, using different inboxes. Observe the first inbox, then the second."
+    },
+    {
+      "id": "reuse_after_drain",
+      "description": "With two available messages, hold replication and use a byte-limited batch of one. Release replication and drain the response. Hold replication again and pull the remaining message with a batch of one and no byte limit on the original inbox. Release replication and observe both rounds."
+    },
+    {
+      "id": "empty_no_wait",
+      "description": "With replication held and a fresh empty stream, issue a no-wait batch of one without a deadline. Observe before releasing replication."
+    }
+  ],
+  "state_machine_spec": {
+    "entity": "replicated_pull_reply",
+    "state_vocabulary": [
+      "IDLE",
+      "PENDING_NO_STATUS",
+      "PENDING_ONE_STATUS",
+      "PENDING_LOST_STATUS",
+      "PENDING_ALL_STATUSES"
+    ],
+    "event_vocabulary": [
+      "queue_delivery",
+      "issue_status",
+      "apply_earlier_delivery",
+      "apply_last_delivery",
+      "reset_leader_work"
+    ],
+    "invariant_vocabulary": [
+      "preserve_every_deferred_status_in_order_after_last_delivery",
+      "publish_status_immediately_without_pending_delivery",
+      "do_not_flush_on_an_earlier_delivery",
+      "clear_reply_tracking_on_last_delivery"
+    ]
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "outcome_tokens": [
+    "NO_WORK",
+    "TICK",
+    "CONTROL",
+    "BATCH",
+    "ALARM_EARLY",
+    "ONE_LEFT",
+    "TWO_LEFT",
+    "THREE_LEFT"
+  ],
+  "scenarios": [
+    {
+      "id": "redundant",
+      "description": "The six-step timer is already running. Feed its Start control to Update. Classify the returned work. A redundant start should not schedule more work."
+    },
+    {
+      "id": "pause",
+      "description": "Stop the active six-step timer via Update. Classify the returned work. Pausing should not schedule another callback."
+    },
+    {
+      "id": "while_paused",
+      "description": "After pause, deliver a callback from before the pause. Classify returned work. The paused timer should ignore the tick."
+    },
+    {
+      "id": "resume",
+      "description": "From the paused state, apply Toggle. Classify returned work. A resume should produce a single ticking stream."
+    },
+    {
+      "id": "repeat_resume",
+      "description": "Deliver the very same resume control again before the new tick arrives. Classify work from the second delivery. No extra stream is wanted."
+    },
+    {
+      "id": "foreign_stop",
+      "description": "Send the Stop control for a different timer to the active countdown. Classify work. Other timers must not be affected."
+    },
+    {
+      "id": "alarm",
+      "description": "Start with three intervals. Consume the first two successive scheduled ticks, then deliver that same second message again. Does the timer expire and schedule its alarm early or correctly retain one interval without more work?"
+    },
+    {
+      "id": "normal_expiry",
+      "description": "In a fresh three-step countdown, apply the first three successive ticks exactly once. Classify the work returned by the third. Normal expiry should deliver the usual batch including the alarm."
+    },
+    {
+      "id": "expired_start",
+      "description": "After normal expiry inspect Start itself (before Update). A timed-out timer should produce no command."
+    },
+    {
+      "id": "lag",
+      "description": "Start with six intervals. Apply three successive scheduled ticks. Redeliver the second tick after the third. How many intervals remain? Only fresh ticks should count."
+    }
+  ]
+}
