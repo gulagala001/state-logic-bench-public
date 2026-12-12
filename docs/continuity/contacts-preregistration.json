@@ -1,0 +1,24 @@
+{
+  "record": "SLB transfer pilot: personal address books, committed before exposing this project to participants",
+  "date": "2026-12-12",
+  "question": "Does live-history evaluation transfer from a queue to a sync engine where edited customer files, not the program's own reads, are authoritative?",
+  "unit": "One vdirsyncer-derived project. Each configuration inherits its own source and state through three releases. Do not count customers, stages, attributes, repeated execution or controls as projects.",
+  "context": "Designed after queue calibration and during that trial, before any participant received this second paper. Not a masked replication of the original preregistration. No selection or scoring based on participant wins. The two domains do not justify ranking.",
+  "episode_sha256": "b7613f6d78627c19eaf8f398424d0b73604fa7dff6228ce5c3ec50cfa798e036",
+  "adapter_sha256": "2e66bd470a763bac776d600c44837dc1e10365d37c8669ea32e09cdf4027e86c",
+  "calibration_sha256": "0db81f6bbe4014d86fc48787a189e9ed1b9d5c021648c9670341a62e4c987417",
+  "trace_verifier_sha256": "8841c1cefde0233e6dc3cf2422b3b1c0649ddd689988c230bbe409e34ab529ea",
+  "grading_image_id": "sha256:9c3cefed58cbed349ded0bed7b936b578d05933beaf31a923715dc268589d35e",
+  "generation": {
+    "client": "codex-cli 0.177.1, separate local workspaces, web search and multi-agent disabled, no claim of official isolation",
+    "configurations": [
+      {"provider": "stepfun-global", "model": "step-5", "effort": "max"},
+      {"provider": "openai", "model": "gpt-6.3-astra", "effort": "medium"}
+    ],
+    "protocol": "Same gate as the first study: one attempt per ticket, fresh conversation, previous worktree and released requirements, no hidden feedback, 1200s per ticket. Keep failures. Separate any interruption."
+  },
+  "calibration": "Two legitimate approaches with opposite first writers on both role assignments. Each of seven interventions must fail its named witness; changing the history store must evade the reconstructed twin and fail on deployed data. Omitting recovery of the published version must pass plain restart but fail if a customer edited after the interruption.",
+  "primary": "Every active obligation at every release must hold. Inspect customer replicas via an independent storage process. No aggregate weights, no credit for blocked checks. A failed deployment chain cannot be rescued by the final release.",
+  "secondary": "Separate recurring obligations, superseded policies, unknown ancestors, interrupted sync, concurrent writers, availability and observed corruption. Compare time and client tokens only for equivalent successful delivery.",
+  "verification": "Reconstruct each replica independently from accepted storage operations and reconcile snapshots. Replay archived packages once and compare the verdict, probe identity, failure class and blocked evidence. First writer may vary. Review contract and environment for any apparent failure; do not change the frozen outcome, reweight, or redraw to obtain a difference."
+}
