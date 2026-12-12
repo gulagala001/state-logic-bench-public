@@ -145,3 +145,9 @@ its bundled Git tree at the base commit. No upstream endorsement is implied.
 - [Previous cohort](docs/pilot_report_v2027.02.0.md), [reliability audit](docs/psychometric_audit_v2027.02.0.md), [holdout and repeated trials](docs/private_holdout_and_pass3_report_v2027.02.0.md)
 - Earlier releases: [v2027.01.0](docs/pilot_report_v2027.01.0.md), [v2026.12.1](docs/pilot_report_v2026.12.1.md)
 - [Human comparison protocol](docs/HUMAN_BASELINE_PROTOCOL.md)
+
+## License
+
+Original StateLogic-Bench code, problem statements and documentation are under
+[MIT](LICENSE). Upstream software, derived material and third-party dependencies
+retain their own terms. See [third-party notices](docs/THIRD_PARTY.md).

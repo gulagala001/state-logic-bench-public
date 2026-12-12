@@ -1,0 +1,44 @@
+diff --git a/src/vdirsyncer/sync/contacts.py b/src/vdirsyncer/sync/contacts.py
+--- a/src/vdirsyncer/sync/contacts.py
++++ b/src/vdirsyncer/sync/contacts.py
+@@ -79,7 +79,30 @@
+     return result
+ 
+ 
++def resume(record, a, b):
++    # One side may have applied our unpublished result, even without a reply.
++    if "publishing" not in record or a is None or b is None:
++        return None
++    goal, left, right = record["publishing"]
++    for received, pending, own, other in ((a, b, left, right), (b, a, right, left)):
++        if image(received) == goal and own != goal:
++            merged = received.copy()
++            updates = image(pending)
++            for key in updates.keys() | other.keys():
++                if updates.get(key) == other.get(key):
++                    continue
++                if key in pending:
++                    merged[key] = pending[key]
++                else:
++                    merged.pop(key, None)
++            return merged
++    return None
++
++
+ def choose(uid, before, rows, record, a, b):
++    continued = resume(record, a, b)
++    if continued is not None:
++        return continued
+     if a == b:
+         return a
+     base = record.get("base")
+@@ -117,6 +140,9 @@
+         record = memory.read(uid)
+         try:
+             target = choose(uid, before, rows, record, x, y)
++            if target is not None and x is not None and y is not None and x != y:
++                record["publishing"] = [image(target), image(x), image(y)]
++                memory.put(uid, record)
+             first = await publish(a, uid, target, rows[0])
+             second = await publish(b, uid, target, rows[1])
+             memory.put(uid, {"base": image(target)} if target is not None else {})

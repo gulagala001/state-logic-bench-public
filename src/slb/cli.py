@@ -922,7 +922,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_audit.add_argument("--out", default=None, help="Optional output file path")
     p_audit.set_defaults(func=_cmd_audit_stats)
 
-    from .continuity.runner import register as register_continuity
+    from .continuity.entry import register as register_continuity
     register_continuity(sub)
     return parser
 

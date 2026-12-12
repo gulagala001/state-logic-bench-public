@@ -1,0 +1,13 @@
+{
+  "id": "contacts",
+  "version": "research-1",
+  "upstream": "https://github.com/pimutils/vdirsyncer",
+  "base_commit": "ceee70d1a15bab19b9691beff86d23bf072ea7dc",
+  "tickets": [1, 2, 3],
+  "seed": "two-books",
+  "contestant_deadline_seconds_per_ticket": 1200,
+  "generation": "one attempt for each request; fresh conversations; shared worktree, unchanged installed books and status between releases; no hidden verdicts or future tickets",
+  "evidence": "original filesystem adapter owns customer data in one isolated container; an independent process in the other container runs the submitted sync engine over a relayed storage interface; contract checks read replicas, not status tables",
+  "obligations": "Every active probe must pass; storage failures require investigation. No partial weighted score or model inference from dependent actions.",
+  "comparison": "One project, repeated execution only for verifying the instrument. Evaluate all precommitted conditions, independent of who wins."
+}

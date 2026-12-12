@@ -1,7 +1,9 @@
 [project]
 name = "state-logic-bench"
 version = "0.1.0"
-description = "StateLogic-Bench: automated three-stage state-machine logic benchmark"
+description = "StateLogic-Bench: evaluating software correctness through changes, conflicts and recovery"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "pyyaml>=6.0.2",

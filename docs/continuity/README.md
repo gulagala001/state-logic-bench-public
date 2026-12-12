@@ -7,6 +7,8 @@
 [Method & limitations](method.md) · [Inputs](../../examples/continuity/litequeue/BRIEF.md) ·
 [Observed results](observations.json) · [Replayable answers](../../examples/continuity/answers/litequeue/)
 
+[另一个业务场景：两台设备同步通讯录](contacts.md) · [公开答卷跨机回放](https://github.com/gulagala001/state-logic-bench-public/actions/runs/48957045657)
+
 ## 看一张订单跨越四次上线
 
 | 时间 | 工单 | 客户手里留下什么 |

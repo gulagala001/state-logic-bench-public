@@ -1,0 +1,17 @@
+diff --git a/src/vdirsyncer/sync/contacts.py b/src/vdirsyncer/sync/contacts.py
+--- a/src/vdirsyncer/sync/contacts.py
++++ b/src/vdirsyncer/sync/contacts.py
+@@ -89,11 +89,11 @@
+         if base is not None:
+             if image(survivor) == base:
+                 return None
+-            return survivor
++            raise SyncConflict(ident=uid)
+         if before[present] is not None:
+             if before[present].hash == rows[present][0].hash:
+                 return None
+-            return survivor
++            raise SyncConflict(ident=uid)
+         return survivor
+     if base is not None:
+         return combine(uid, a, b, base)

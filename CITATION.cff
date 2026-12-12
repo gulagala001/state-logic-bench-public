@@ -5,3 +5,4 @@ authors:
   - name: StateLogic-Bench Team
 repository-code: "https://github.com/gulagala001/state-logic-bench-public"
 type: software
+license: MIT

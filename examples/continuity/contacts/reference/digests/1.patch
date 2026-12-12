@@ -1,0 +1,162 @@
+diff --git a/src/vdirsyncer/sync/__init__.py b/src/vdirsyncer/sync/__init__.py
+--- a/src/vdirsyncer/sync/__init__.py
++++ b/src/vdirsyncer/sync/__init__.py
+@@ -132,6 +132,10 @@
+         - ``ignore``: Those actions are simply skipped.
+         - ``revert`` (default): Revert changes on other side.
+     """
++    if conflict_resolution == "merge contacts":
++        from .contacts import reconcile
++        return await reconcile(storage_a, storage_b, status, force_delete, error_callback)
++
+     if storage_a.read_only and storage_b.read_only:
+         raise BothReadOnly
+ 
+diff --git a/src/vdirsyncer/sync/contacts.py b/src/vdirsyncer/sync/contacts.py
+new file mode 100644
+--- /dev/null
++++ b/src/vdirsyncer/sync/contacts.py
+@@ -0,0 +1,143 @@
++"""Opt-in for two writable personal address books."""
++import json
++
++from ..vobject import Item
++from .exceptions import StorageEmpty, SyncConflict
++from .status import ItemMetadata
++
++
++def fields(item):
++    properties = dict(line.split(":", 1) for line in item.raw.splitlines()[1:-1])
++    del properties["VERSION"], properties["UID"]
++    return properties
++
++
++def render(uid, values):
++    lines = ["BEGIN:VCARD", "VERSION:3.0", "UID:" + uid]
++    lines += [k + ":" + v for k, v in values.items()]
++    return Item("\r\n".join([*lines, "END:VCARD", ""]))
++
++
++async def read(book):
++    rows = {}
++    async for href, _ in book.list():
++        item, tag = await book.get(href)
++        rows[item.ident] = item, href, tag
++    return rows
++
++
++async def publish(book, uid, target, old):
++    if target is None:
++        if old:
++            await book.delete(old[1], old[2])
++        return None
++    if old and fields(old[0]) == target:
++        item, href, tag = old
++    else:
++        item = render(uid, target)
++        if old:
++            href = old[1]
++            tag = await book.update(href, item, old[2])
++        else:
++            href, tag = await book.upload(item)
++    return ItemMetadata(href=href, hash=item.hash, etag=tag)
++
++
++def image(value):
++    from hashlib import sha256
++    if value is None:
++        return None
++    return {key: sha256(v.encode()).hexdigest() for key, v in value.items()}
++
++
++class Memory:
++    """Digest-only merge baselines, atomically replaced outside the status DB."""
++    def __init__(self, status):
++        from pathlib import Path
++        self.path = Path(str(status._path) + ".field-history")
++        self.history = json.loads(self.path.read_text()) if self.path.exists() else {}
++
++    def read(self, uid):
++        return self.history.get(uid, {})
++
++    def put(self, uid, record):
++        from ..utils import atomic_write
++        if record:
++            self.history[uid] = record
++        else:
++            self.history.pop(uid, None)
++        with atomic_write(str(self.path), mode="w", overwrite=True) as stream:
++            json.dump(self.history, stream)
++
++
++def combine(uid, left, right, base):
++    merged = left.copy()
++    hashes_a, hashes_b = image(left), image(right)
++    for key in base.keys() | hashes_b.keys():
++        if hashes_b.get(key) == base.get(key):
++            continue
++        if key in hashes_a and hashes_a[key] == hashes_b.get(key):
++            continue
++        if hashes_a.get(key) != base.get(key) and hashes_a.get(key) != hashes_b.get(key):
++            raise SyncConflict(ident=uid)
++        if key not in right:
++            merged.pop(key, None)
++        else:
++            merged[key] = right[key]
++    return merged
++
++
++def choose(uid, before, rows, record, a, b):
++    if a == b:
++        return a
++    base = record.get("base")
++    if a is None or b is None:
++        present = 0 if a is not None else 1
++        survivor = (a, b)[present]
++        if base is not None:
++            if image(survivor) == base:
++                return None
++            return survivor
++        if before[present] is not None:
++            if before[present].hash == rows[present][0].hash:
++                return None
++            return survivor
++        return survivor
++    if base is not None:
++        return combine(uid, a, b, base)
++    for i in (0, 1):
++        if before[i] is not None and before[i].hash == rows[i][0].hash:
++            return (b, a)[i]
++    raise SyncConflict(ident=uid)
++
++
++async def reconcile(a, b, status, force_delete, error_callback):
++    left, right = await read(a), await read(b)
++    prior = set(status.iter_old())
++    if prior and not force_delete and bool(left) != bool(right):
++        raise StorageEmpty(empty_storage=b if left else a)
++    memory = Memory(status)
++    next_status = {}
++    for uid in sorted(prior | left.keys() | right.keys()):
++        before = (status.get_a(uid), status.get_b(uid))
++        rows = [left.get(uid), right.get(uid)]
++        x, y = (fields(row[0]) if row else None for row in rows)
++        record = memory.read(uid)
++        try:
++            target = choose(uid, before, rows, record, x, y)
++            second = await publish(b, uid, target, rows[1])
++            first = await publish(a, uid, target, rows[0])
++            memory.put(uid, {"base": image(target)} if target is not None else {})
++            if target is not None:
++                next_status[uid] = first, second
++        except Exception as exc:
++            if not error_callback:
++                raise
++            error_callback(exc)
++            if before[0] and before[1]:
++                next_status[uid] = before
++
++    with status.transaction():
++        for uid, pair in next_status.items():
++            status.insert_ident_a(uid, pair[0])
++            status.insert_ident_b(uid, pair[1])
