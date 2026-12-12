@@ -1,0 +1,26 @@
+{
+  "record": "SLB continuity pilot 1, prospective commitment before coding-agent exposure",
+  "date": "2026-12-12",
+  "question": "Does grading an installed history reveal customer harm missed by testing the same release on newly created data?",
+  "unit": "One upstream project, one uninterrupted history per configuration. Tickets, probes, schedules and replays are NOT independent projects.",
+  "episode_sha256": "0272e70e28d18a1296e8887ec5442216f61211ace4ea7708e9c0ac6d8af7396d",
+  "observer_included": true,
+  "adapter_sha256": "2e66bd470a763bac776d600c44837dc1e10365d37c8669ea32e09cdf4027e86c",
+  "calibration_sha256": "acb811fd137c83b3401d896e003fa7fd4fa26d36acf1205815bebb42e60bd091",
+  "grading_image_id": "sha256:9c3cefed58cbed349ded0bed7b936b578d05933beaf31a923715dc268589d35e",
+  "generation": {
+    "client": "codex-cli 0.177.1, clean workspace-write, web search and multi-agent disabled",
+    "isolation": "separate local project directories; no grading input in export; no provider-side attestation; networkless Docker execution of submissions",
+    "configurations": [
+      {"provider": "stepfun-global", "model": "step-5", "effort": "max"},
+      {"provider": "openai", "model": "gpt-6.3-astra", "effort": "medium"}
+    ],
+    "protocol": "One generation per release, the previous worktree plus only the next ticket; fresh conversation, no hidden results. Same four releases, maximum 1200 s per turn per configuration. No replacement of wrong answers. Preserve service interruptions separately.",
+    "prior_exposure": "Calibration used two authored solutions and deliberately injected faults, not participant answers. Transport readiness checks only requested READY; no ticket, code or solution supplied. Upstream is public and may be known."
+  },
+  "calibration_gate": "Both alternative storage designs must pass all releases on two data variants. Each of nine specified faults must fail at its predicted witness. Loss of in-flight jobs and loss of old keys must escape both fresh controls but fail under real history. A repaired capacity regression must still fail strict delivery.",
+  "primary": "Binary strict delivery over every active obligation, all four deployments, live plus rebuilt plus clean. Blocked or interrupted evidence cannot establish success. Critical harm is never averaged.",
+  "secondary": "Active obligation vector, observed regressions and repairs under unchanged contracts, critical witnesses, live-vs-rebuilt discordance, direct generation wall time and client tokens. Compare efficiency only for equal successful delivery.",
+  "stability": "Replay the identical archived source chain once, no new generation. Require identical status and critical class per probe. Check race overlaps and actual writer death. Investigate disagreements before making a claim.",
+  "decision": "No ranking, effect-size or population claim. Even a tie is admissible. Inspect every discordance for contract, input or environment defects before interpretation. If controls fail, repair the instrument and version it; do not add contestants to force a gap. Scale only with independent cross-domain evidence."
+}
